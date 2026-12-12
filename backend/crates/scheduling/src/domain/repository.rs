@@ -39,6 +39,15 @@ pub trait ScheduleRepository: Send + Sync {
 
     async fn add_exception(&self, exception: &ScheduleException) -> Result<(), SchedulingError>;
 
+    /// Fija el límite diario de sobrecupos del médico en la clínica. `false` si el
+    /// médico no tiene horario en esa clínica.
+    async fn set_walk_in_limit(
+        &self,
+        organization_id: &Uuid,
+        practitioner_user_id: &Uuid,
+        limit: u16,
+    ) -> Result<bool, SchedulingError>;
+
     /// Borra la excepción si es de ese horario.
     async fn remove_exception(
         &self,
@@ -57,6 +66,17 @@ pub trait AppointmentRepository: Send + Sync {
         reminder: &Reminder,
     ) -> Result<(), SchedulingError>;
 
+    /// Inserta un sobrecupo (sin recordatorio) si el médico no alcanzó su límite diario
+    /// en la clínica. Cuenta los sobrecupos «llegó» con llegada en `[day_start, day_end)`
+    /// bajo un bloqueo del horario del médico, así dos registros simultáneos no superan
+    /// el límite. Responde [`SchedulingError::WalkInLimitReached`] si no queda lugar.
+    async fn insert_walk_in(
+        &self,
+        appointment: &Appointment,
+        day_start: Instant,
+        day_end: Instant,
+    ) -> Result<(), SchedulingError>;
+
     /// Cita por id, solo dentro de la red.
     async fn find(
         &self,
@@ -68,7 +88,8 @@ pub trait AppointmentRepository: Send + Sync {
     /// está ocupado, responde [`SchedulingError::SlotUnavailable`] y nada cambia.
     async fn update(&self, appointment: &Appointment) -> Result<(), SchedulingError>;
 
-    /// Horarios ocupados del médico en toda su red entre `from` y `to`.
+    /// Horarios ocupados del médico en toda su red entre `from` y `to` (solo citas
+    /// programadas: un sobrecupo no ocupa cupo).
     async fn busy(
         &self,
         network_id: &Uuid,
@@ -77,7 +98,7 @@ pub trait AppointmentRepository: Send + Sync {
         to: Instant,
     ) -> Result<Vec<(Instant, Instant)>, SchedulingError>;
 
-    /// Citas activas del médico en la clínica que se cruzan con el rango.
+    /// Citas programadas activas del médico en la clínica que se cruzan con el rango.
     async fn count_active(
         &self,
         organization_id: &Uuid,

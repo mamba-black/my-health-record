@@ -3,7 +3,7 @@
 //! La exclusión de citas vive en la base (`ex_appointment_practitioner_overlap`): si
 //! una escritura la viola, se responde [`SchedulingError::SlotUnavailable`].
 
-use crate::domain::appointment::{Appointment, AppointmentStatus, DocumentCheck};
+use crate::domain::appointment::{Appointment, AppointmentKind, AppointmentStatus, DocumentCheck};
 use crate::domain::calendar::{Instant, format_local_time, parse_local_time};
 use crate::domain::error::SchedulingError;
 use crate::domain::reminder::{Reminder, ReminderStatus};
@@ -142,10 +142,10 @@ pub struct PgScheduleRepository {
     pub(crate) db: Db,
 }
 
-const SCHEDULE_COLUMNS: &str = "select id, network_id, organization_id, practitioner_user_id, slot_minutes from scheduling.schedule";
+const SCHEDULE_COLUMNS: &str = "select id, network_id, organization_id, practitioner_user_id, slot_minutes, max_walk_ins_per_day from scheduling.schedule";
 
 fn schedule_types() -> Vec<Type> {
-    vec![Type::Uuid, Type::Uuid, Type::Uuid, Type::Uuid, Type::I16]
+    vec![Type::Uuid, Type::Uuid, Type::Uuid, Type::Uuid, Type::I16, Type::I16]
 }
 
 async fn load_schedules(
@@ -167,6 +167,7 @@ async fn load_schedules(
         let organization_id = row.uuid()?;
         let practitioner_user_id = row.uuid()?;
         let slot_minutes = u16::try_from(row.i64()?).unwrap_or(30);
+        let max_walk_ins_per_day = u16::try_from(row.i64()?).unwrap_or(0);
         let blocks = query(
             executor,
             "select weekday, to_char(start_time, 'HH24:MI'), to_char(end_time, 'HH24:MI') \
@@ -197,6 +198,7 @@ async fn load_schedules(
             practitioner_user_id,
             slot_minutes,
             blocks,
+            max_walk_ins_per_day,
         });
     }
     Ok(schedules)
@@ -351,6 +353,26 @@ impl ScheduleRepository for PgScheduleRepository {
         .map(|_| ())
     }
 
+    async fn set_walk_in_limit(
+        &self,
+        organization_id: &Uuid,
+        practitioner_user_id: &Uuid,
+        limit: u16,
+    ) -> Result<bool, SchedulingError> {
+        Ok(execute(
+            &mut self.db.clone(),
+            "update scheduling.schedule set max_walk_ins_per_day = $3, updated_at = now() \
+             where organization_id = $1 and practitioner_user_id = $2",
+            vec![
+                (*organization_id).into(),
+                (*practitioner_user_id).into(),
+                Value::I16(i16::try_from(limit).unwrap_or(0)),
+            ],
+        )
+        .await?
+            > 0)
+    }
+
     async fn remove_exception(
         &self,
         schedule_id: &Uuid,
@@ -374,7 +396,8 @@ pub struct PgAppointmentRepository {
 
 const APPOINTMENT_COLUMNS: &str = "select id, network_id, organization_id, practitioner_user_id, \
      patient_id, lower(period), upper(period), status, version, booked_by, cancelled_by, \
-     cancelled_at, arrived_by, arrived_at, document_check, noshow_by, noshow_at \
+     cancelled_at, arrived_by, arrived_at, document_check, noshow_by, noshow_at, kind, \
+     rejected_by, rejected_at \
      from scheduling.appointment";
 
 fn appointment_types() -> Vec<Type> {
@@ -391,6 +414,9 @@ fn appointment_types() -> Vec<Type> {
         Type::Uuid,
         Type::Uuid,
         Type::Timestamp,
+        Type::Uuid,
+        Type::Timestamp,
+        Type::String,
         Type::Uuid,
         Type::Timestamp,
         Type::String,
@@ -424,6 +450,13 @@ fn map_appointment(mut row: Row) -> Result<Appointment, SchedulingError> {
             .and_then(|code| DocumentCheck::from_code(&code)),
         noshow_by: row.opt_uuid()?,
         noshow_at: row.opt_instant()?,
+        kind: {
+            let code = row.string()?;
+            AppointmentKind::from_code(&code)
+                .ok_or_else(|| conversion(&format!("tipo de cita desconocido: {code}")))?
+        },
+        rejected_by: row.opt_uuid()?,
+        rejected_at: row.opt_instant()?,
     })
 }
 
@@ -481,6 +514,80 @@ impl AppointmentRepository for PgAppointmentRepository {
         .map(|_| ())
     }
 
+    async fn insert_walk_in(
+        &self,
+        a: &Appointment,
+        day_start: Instant,
+        day_end: Instant,
+    ) -> Result<(), SchedulingError> {
+        let mut db = self.db.clone();
+        let mut tx = db
+            .transaction()
+            .await
+            .map_err(|e| db_error("Error al abrir la transacción del sobrecupo", e))?;
+        // El bloqueo de la fila del horario serializa los sobrecupos del mismo médico en
+        // la clínica: el conteo y la inserción no se intercalan con otro registro.
+        let limit = query(
+            &mut tx,
+            "select max_walk_ins_per_day from scheduling.schedule \
+             where organization_id = $1 and practitioner_user_id = $2 for update",
+            vec![a.organization_id.into(), a.practitioner_user_id.into()],
+            vec![Type::I16],
+        )
+        .await?
+        .pop()
+        .ok_or_else(|| SchedulingError::NotFound("El médico no atiende en esta clínica".into()))?
+        .i64()?;
+        let used = query(
+            &mut tx,
+            "select count(*) from scheduling.appointment \
+             where organization_id = $1 and practitioner_user_id = $2 and kind = 'WALK_IN' \
+               and status = 'ARRIVED' and arrived_at >= $3 and arrived_at < $4",
+            vec![
+                a.organization_id.into(),
+                a.practitioner_user_id.into(),
+                day_start.into(),
+                day_end.into(),
+            ],
+            vec![Type::I64],
+        )
+        .await?
+        .pop()
+        .map(|mut row| row.i64())
+        .transpose()?
+        .unwrap_or(0);
+        if used >= limit {
+            return Err(SchedulingError::WalkInLimitReached(
+                u16::try_from(limit).unwrap_or(0),
+            ));
+        }
+        execute(
+            &mut tx,
+            "insert into scheduling.appointment \
+               (id, network_id, organization_id, practitioner_user_id, patient_id, period, \
+                kind, status, version, booked_by, arrived_by, arrived_at, document_check) \
+             values ($1, $2, $3, $4, $5, tstzrange($6, $7, '[)'), $8, $9, 1, $10, $10, $6, \
+                     nullif($11, ''))",
+            vec![
+                a.id.into(),
+                a.network_id.into(),
+                a.organization_id.into(),
+                a.practitioner_user_id.into(),
+                a.patient_id.into(),
+                a.start.into(),
+                a.end.into(),
+                a.kind.code().to_string().into(),
+                a.status.code().to_string().into(),
+                a.booked_by.into(),
+                opt(a.document_check.map(|check| check.code())),
+            ],
+        )
+        .await?;
+        tx.commit()
+            .await
+            .map_err(|e| db_error("Error al guardar el sobrecupo", e))
+    }
+
     async fn find(
         &self,
         network_id: &Uuid,
@@ -502,7 +609,8 @@ impl AppointmentRepository for PgAppointmentRepository {
                version = version + 1, cancelled_by = nullif($6, '')::uuid, \
                cancelled_at = nullif($7, '')::timestamptz, arrived_by = nullif($8, '')::uuid, \
                arrived_at = nullif($9, '')::timestamptz, document_check = nullif($10, ''), \
-               noshow_by = nullif($11, '')::uuid, noshow_at = nullif($12, '')::timestamptz \
+               noshow_by = nullif($11, '')::uuid, noshow_at = nullif($12, '')::timestamptz, \
+               rejected_by = nullif($14, '')::uuid, rejected_at = nullif($15, '')::timestamptz \
              where network_id = $1 and id = $2 and version = $13",
             vec![
                 a.network_id.into(),
@@ -518,6 +626,8 @@ impl AppointmentRepository for PgAppointmentRepository {
                 opt(a.noshow_by),
                 opt(a.noshow_at),
                 Value::I32(a.version),
+                opt(a.rejected_by),
+                opt(a.rejected_at),
             ],
         )
         .await?;
@@ -537,7 +647,7 @@ impl AppointmentRepository for PgAppointmentRepository {
         query(
             &mut self.db.clone(),
             "select lower(period), upper(period) from scheduling.appointment \
-             where network_id = $1 and practitioner_user_id = $2 \
+             where network_id = $1 and practitioner_user_id = $2 and kind = 'SCHEDULED' \
                and status in ('BOOKED', 'ARRIVED') and period && tstzrange($3, $4, '[)')",
             vec![
                 (*network_id).into(),
@@ -563,7 +673,7 @@ impl AppointmentRepository for PgAppointmentRepository {
         let count = query(
             &mut self.db.clone(),
             "select count(*) from scheduling.appointment \
-             where organization_id = $1 and practitioner_user_id = $2 \
+             where organization_id = $1 and practitioner_user_id = $2 and kind = 'SCHEDULED' \
                and status in ('BOOKED', 'ARRIVED') and period && tstzrange($3, $4, '[)')",
             vec![
                 (*organization_id).into(),

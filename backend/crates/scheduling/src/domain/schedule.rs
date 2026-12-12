@@ -12,6 +12,22 @@ use uuid::Uuid;
 /// Ventana máxima de reserva por defecto.
 pub const BOOKING_WINDOW_DAYS: i64 = 60;
 
+/// Sobrecupos diarios por médico y clínica, si la clínica no fija otro límite.
+pub const DEFAULT_WALK_INS_PER_DAY: u16 = 3;
+
+/// Límite máximo configurable de sobrecupos diarios.
+pub const MAX_WALK_INS_PER_DAY: u16 = 50;
+
+/// Valida el límite diario de sobrecupos (entre 0 y [`MAX_WALK_INS_PER_DAY`]).
+pub fn walk_in_limit(limit: u16) -> Result<u16, SchedulingError> {
+    if limit > MAX_WALK_INS_PER_DAY {
+        return Err(SchedulingError::Invalid(format!(
+            "El límite de sobrecupos diarios debe estar entre 0 y {MAX_WALK_INS_PER_DAY}"
+        )));
+    }
+    Ok(limit)
+}
+
 /// Nombre del día ISO.
 pub fn weekday_name(weekday: Weekday) -> &'static str {
     match weekday {
@@ -42,6 +58,8 @@ pub struct Schedule {
     pub practitioner_user_id: Uuid,
     pub slot_minutes: u16,
     pub blocks: Vec<TimeBlock>,
+    /// Sobrecupos diarios permitidos. Lo fija el dueño o un administrador, no el médico.
+    pub max_walk_ins_per_day: u16,
 }
 
 impl Schedule {
@@ -97,7 +115,32 @@ impl Schedule {
             practitioner_user_id,
             slot_minutes,
             blocks,
+            max_walk_ins_per_day: DEFAULT_WALK_INS_PER_DAY,
         })
+    }
+
+    /// Periodo de un sobrecupo que empieza `now`: exige que el médico esté dentro de una
+    /// franja de hoy (hora local de la clínica) y que ninguna excepción cubra `now`.
+    /// Dura lo que una cita del horario; no reserva nada.
+    pub fn walk_in_period(
+        &self,
+        zone: &Zone,
+        exceptions: &[ScheduleException],
+        now: Instant,
+    ) -> Result<(Instant, Instant), SchedulingError> {
+        let zoned = now.to_zoned(zone.clone());
+        let today = zoned.date();
+        let minute = i32::from(zoned.hour()) * 60 + i32::from(zoned.minute());
+        let on_duty = self.blocks.iter().any(|block| {
+            block.weekday == weekday_of(today)
+                && minutes_of(block.start) <= minute
+                && minute < minutes_of(block.end)
+        });
+        let excused = exceptions.iter().any(|e| e.start <= now && now < e.end);
+        if !on_duty || excused {
+            return Err(SchedulingError::PractitionerOffDuty);
+        }
+        Ok((now, plus_minutes(now, i64::from(self.slot_minutes))))
     }
 
     /// Primer cruce con el horario del mismo médico en otra clínica de su red: día y
@@ -276,6 +319,45 @@ mod tests {
             start: t(from.0, from.1),
             end: t(to.0, to.1),
         }
+    }
+
+    /// «Médico fuera de turno» y «Médico con excepción de hoy».
+    #[test]
+    fn sobrecupo_solo_con_el_medico_de_turno() {
+        let zone = lima();
+        let day = monday();
+        let s = schedule(20, vec![block(1, (9, 0), (13, 0))]).unwrap();
+        let now = instant(day, 10, 7, &zone);
+        let (start, end) = s.walk_in_period(&zone, &[], now).expect("de turno");
+        assert_eq!(start, now);
+        assert_eq!(start.duration_until(end).as_mins(), 20);
+        assert!(matches!(
+            s.walk_in_period(&zone, &[], instant(day, 13, 0, &zone)),
+            Err(SchedulingError::PractitionerOffDuty)
+        ));
+        let tuesday = day.tomorrow().unwrap();
+        assert!(s.walk_in_period(&zone, &[], instant(tuesday, 10, 0, &zone)).is_err());
+        let exception = ScheduleException::new(
+            Uuid::now_v7(),
+            s.id,
+            instant(day, 10, 0, &zone),
+            instant(day, 11, 0, &zone),
+            None,
+        )
+        .unwrap();
+        assert!(matches!(
+            s.walk_in_period(&zone, &[exception], now),
+            Err(SchedulingError::PractitionerOffDuty)
+        ));
+    }
+
+    #[test]
+    fn limite_de_sobrecupos() {
+        let s = schedule(30, vec![block(1, (9, 0), (10, 0))]).unwrap();
+        assert_eq!(s.max_walk_ins_per_day, DEFAULT_WALK_INS_PER_DAY);
+        assert_eq!(walk_in_limit(5).unwrap(), 5);
+        assert_eq!(walk_in_limit(0).unwrap(), 0);
+        assert!(walk_in_limit(MAX_WALK_INS_PER_DAY + 1).is_err());
     }
 
     fn schedule(slot_minutes: u16, blocks: Vec<TimeBlock>) -> Result<Schedule, SchedulingError> {

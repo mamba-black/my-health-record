@@ -155,3 +155,35 @@ sequenceDiagram
         App-->>User: Mostrar Aviso ("Contacta a Recepción para actualizar un DNI verificado")
     end
 ```
+
+## Caso de Uso 7: Atención Inmediata con Sobrecupo
+Un paciente llega a la clínica sin cita. Recepción lo registra como sobrecupo del médico de turno: queda «llegó» de inmediato, sin ocupar cupo de la agenda, y el médico puede rechazarlo. Cada médico tiene un límite diario de sobrecupos (3 por defecto) que solo fija el dueño o un administrador.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Rec as Recepción
+    actor Doc as Médico
+    participant Api as SchedulingApi
+    participant Sched as crates/scheduling
+    participant DB as PostgreSQL
+
+    Rec->>Api: RegisterWalkIn(clínica, médico, paciente, DNI verificado)
+    Api->>Sched: register (RegisterWalkIn)
+    Sched->>Sched: ¿Médico de turno ahora? (franja de hoy, sin excepción)
+    alt Fuera de turno
+        Sched-->>Rec: FAILED_PRECONDITION «El médico no está de turno»
+    else De turno
+        Sched->>DB: SELECT … FOR UPDATE del horario + conteo de sobrecupos de hoy
+        alt Límite alcanzado
+            DB-->>Rec: RESOURCE_EXHAUSTED «Se alcanzó el límite de sobrecupos»
+        else Hay lugar
+            DB-->>Sched: Cita WALK_IN en estado ARRIVED (sin recordatorio)
+            Sched-->>Rec: Sobrecupo en la cola de llegados
+        end
+    end
+    opt El médico no puede atenderlo
+        Doc->>Api: RejectWalkIn(cita)
+        Api-->>Rec: Sobrecupo REJECTED: sale de la cola y libera un lugar del límite
+    end
+```

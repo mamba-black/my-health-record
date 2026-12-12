@@ -326,6 +326,9 @@ impl BookingUseCases {
         start: Instant,
     ) -> Result<Appointment, SchedulingError> {
         let (mut appointment, clinic) = self.actionable(ctx, appointment_id).await?;
+        if appointment.is_walk_in() {
+            return Err(SchedulingError::WalkInNotAllowed);
+        }
         if practitioner_user_id != appointment.practitioner_user_id {
             return Err(SchedulingError::DifferentPractitioner);
         }

@@ -5,13 +5,41 @@ use crate::domain::calendar::{Instant, Zone, local_date};
 use crate::domain::error::SchedulingError;
 use uuid::Uuid;
 
-/// Estado de la cita (FHIR `booked`, `arrived`, `cancelled`, `noshow`).
+/// Tipo de cita: programada en un cupo, o sobrecupo de atención inmediata.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AppointmentKind {
+    /// Reservada en un cupo del horario. Ocupa el horario del médico.
+    Scheduled,
+    /// Sobrecupo: el paciente llegó sin cita. No ocupa cupo y nace «llegó».
+    WalkIn,
+}
+
+impl AppointmentKind {
+    pub fn code(self) -> &'static str {
+        match self {
+            AppointmentKind::Scheduled => "SCHEDULED",
+            AppointmentKind::WalkIn => "WALK_IN",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "SCHEDULED" => Some(AppointmentKind::Scheduled),
+            "WALK_IN" => Some(AppointmentKind::WalkIn),
+            _ => None,
+        }
+    }
+}
+
+/// Estado de la cita (FHIR `booked`, `arrived`, `cancelled`, `noshow`; `REJECTED` es
+/// el sobrecupo que el médico no aceptó).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AppointmentStatus {
     Booked,
     Arrived,
     Cancelled,
     NoShow,
+    Rejected,
 }
 
 impl AppointmentStatus {
@@ -21,6 +49,7 @@ impl AppointmentStatus {
             AppointmentStatus::Arrived => "ARRIVED",
             AppointmentStatus::Cancelled => "CANCELLED",
             AppointmentStatus::NoShow => "NOSHOW",
+            AppointmentStatus::Rejected => "REJECTED",
         }
     }
 
@@ -30,6 +59,7 @@ impl AppointmentStatus {
             "ARRIVED" => Some(AppointmentStatus::Arrived),
             "CANCELLED" => Some(AppointmentStatus::Cancelled),
             "NOSHOW" => Some(AppointmentStatus::NoShow),
+            "REJECTED" => Some(AppointmentStatus::Rejected),
             _ => None,
         }
     }
@@ -75,6 +105,7 @@ pub struct Appointment {
     pub patient_id: Uuid,
     pub start: Instant,
     pub end: Instant,
+    pub kind: AppointmentKind,
     pub status: AppointmentStatus,
     /// Versión para el control de concurrencia optimista.
     pub version: i32,
@@ -86,6 +117,8 @@ pub struct Appointment {
     pub document_check: Option<DocumentCheck>,
     pub noshow_by: Option<Uuid>,
     pub noshow_at: Option<Instant>,
+    pub rejected_by: Option<Uuid>,
+    pub rejected_at: Option<Instant>,
 }
 
 impl Appointment {
@@ -107,6 +140,7 @@ impl Appointment {
             patient_id,
             start: slot.0,
             end: slot.1,
+            kind: AppointmentKind::Scheduled,
             status: AppointmentStatus::Booked,
             version: 1,
             booked_by,
@@ -117,7 +151,63 @@ impl Appointment {
             document_check: None,
             noshow_by: None,
             noshow_at: None,
+            rejected_by: None,
+            rejected_at: None,
         }
+    }
+
+    /// Sobrecupo de atención inmediata: empieza ahora, dura lo que una cita del
+    /// horario vigente y nace «llegó», registrado por quien lo crea.
+    pub fn walk_in(
+        network_id: Uuid,
+        organization_id: Uuid,
+        practitioner_user_id: Uuid,
+        patient_id: Uuid,
+        period: (Instant, Instant),
+        by: Uuid,
+        document_check: Option<DocumentCheck>,
+    ) -> Self {
+        let mut appointment = Self::book(
+            network_id,
+            organization_id,
+            practitioner_user_id,
+            patient_id,
+            period,
+            by,
+        );
+        appointment.kind = AppointmentKind::WalkIn;
+        appointment.status = AppointmentStatus::Arrived;
+        appointment.arrived_by = Some(by);
+        appointment.arrived_at = Some(period.0);
+        appointment.document_check = document_check;
+        appointment
+    }
+
+    pub fn is_walk_in(&self) -> bool {
+        self.kind == AppointmentKind::WalkIn
+    }
+
+    /// Un sobrecupo no se reprograma ni se marca «no asistió».
+    fn reject_walk_in(&self) -> Result<(), SchedulingError> {
+        if self.is_walk_in() {
+            return Err(SchedulingError::WalkInNotAllowed);
+        }
+        Ok(())
+    }
+
+    /// El médico no acepta el sobrecupo: sale de la cola y deja de contar para el
+    /// límite diario. Solo sobrecupos que siguen «llegó».
+    pub fn reject(&mut self, by: Uuid, now: Instant) -> Result<(), SchedulingError> {
+        if !self.is_walk_in() {
+            return Err(SchedulingError::NotAWalkIn);
+        }
+        if self.status != AppointmentStatus::Arrived {
+            return Err(SchedulingError::InvalidState);
+        }
+        self.status = AppointmentStatus::Rejected;
+        self.rejected_by = Some(by);
+        self.rejected_at = Some(now);
+        Ok(())
     }
 
     fn require_future_booking(&self, now: Instant) -> Result<(), SchedulingError> {
@@ -131,8 +221,15 @@ impl Appointment {
     }
 
     /// Cancela una cita que todavía no empieza. El cupo vuelve a ofrecerse.
+    /// Un sobrecupo se cancela mientras sigue «llegó» (el paciente se retiró).
     pub fn cancel(&mut self, by: Uuid, now: Instant) -> Result<(), SchedulingError> {
-        self.require_future_booking(now)?;
+        if self.is_walk_in() {
+            if self.status != AppointmentStatus::Arrived {
+                return Err(SchedulingError::InvalidState);
+            }
+        } else {
+            self.require_future_booking(now)?;
+        }
         self.status = AppointmentStatus::Cancelled;
         self.cancelled_by = Some(by);
         self.cancelled_at = Some(now);
@@ -147,6 +244,7 @@ impl Appointment {
         slot: (Instant, Instant),
         now: Instant,
     ) -> Result<(), SchedulingError> {
+        self.reject_walk_in()?;
         self.require_future_booking(now)?;
         if practitioner_user_id != self.practitioner_user_id
             || organization_id != self.organization_id
@@ -181,6 +279,7 @@ impl Appointment {
 
     /// Marca la inasistencia, solo después de la hora de inicio. No libera el cupo.
     pub fn mark_no_show(&mut self, by: Uuid, now: Instant) -> Result<(), SchedulingError> {
+        self.reject_walk_in()?;
         if self.status != AppointmentStatus::Booked {
             return Err(SchedulingError::InvalidState);
         }
@@ -303,5 +402,71 @@ mod tests {
         .expect("mismo día");
         assert_eq!(a.status, AppointmentStatus::Arrived);
         assert_eq!(a.document_check, Some(DocumentCheck::Match));
+    }
+
+    fn walk_in() -> Appointment {
+        let now = time(10, 5);
+        Appointment::walk_in(
+            Uuid::now_v7(),
+            Uuid::now_v7(),
+            Uuid::now_v7(),
+            Uuid::now_v7(),
+            (now, plus_minutes(now, 30)),
+            Uuid::now_v7(),
+            Some(DocumentCheck::Match),
+        )
+    }
+
+    /// El sobrecupo nace «llegó», con la hora de llegada y quien lo registró.
+    #[test]
+    fn sobrecupo_nace_llego() {
+        let a = walk_in();
+        assert_eq!(a.kind, AppointmentKind::WalkIn);
+        assert_eq!(a.status, AppointmentStatus::Arrived);
+        assert_eq!(a.arrived_at, Some(time(10, 5)));
+        assert_eq!(a.arrived_by, Some(a.booked_by));
+        assert_eq!(a.document_check, Some(DocumentCheck::Match));
+    }
+
+    /// «Médico rechaza un sobrecupo» y «Rechazo de una cita programada».
+    #[test]
+    fn solo_se_rechazan_sobrecupos_que_siguen_llego() {
+        let by = Uuid::now_v7();
+        let mut a = walk_in();
+        a.reject(by, time(10, 10)).expect("sobrecupo");
+        assert_eq!(a.status, AppointmentStatus::Rejected);
+        assert_eq!(a.rejected_by, Some(by));
+        assert!(matches!(
+            a.reject(by, time(10, 11)),
+            Err(SchedulingError::InvalidState)
+        ));
+        assert!(matches!(
+            appointment().reject(by, time(9, 0)),
+            Err(SchedulingError::NotAWalkIn)
+        ));
+    }
+
+    /// «Intento de reprogramar un sobrecupo»; tampoco «no asistió».
+    #[test]
+    fn sobrecupo_no_se_reprograma_ni_marca_no_asistio() {
+        let mut a = walk_in();
+        let (practitioner, organization) = (a.practitioner_user_id, a.organization_id);
+        assert!(matches!(
+            a.reschedule(practitioner, organization, (time(11, 0), time(11, 30)), time(10, 6)),
+            Err(SchedulingError::WalkInNotAllowed)
+        ));
+        assert!(matches!(
+            a.mark_no_show(Uuid::now_v7(), time(10, 30)),
+            Err(SchedulingError::WalkInNotAllowed)
+        ));
+    }
+
+    /// «Paciente se retira»: se cancela aunque ya «llegó» y empezó.
+    #[test]
+    fn sobrecupo_se_cancela_si_el_paciente_se_retira() {
+        let mut a = walk_in();
+        a.cancel(Uuid::now_v7(), time(10, 20)).expect("cancelar");
+        assert_eq!(a.status, AppointmentStatus::Cancelled);
+        assert!(a.cancel(Uuid::now_v7(), time(10, 21)).is_err());
     }
 }

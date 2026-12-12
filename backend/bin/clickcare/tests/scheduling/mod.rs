@@ -45,8 +45,9 @@ async fn migra_la_agenda_hasta_v8(#[future(awt)] test_env: &'static TestEnv) {
 mod repositories {
     use crate::{TestEnv, test_env};
     use rstest::*;
-    use scheduling::domain::appointment::Appointment;
-    use scheduling::domain::calendar::{Instant, plus_minutes};
+    use scheduling::domain::appointment::{Appointment, AppointmentStatus};
+    use scheduling::domain::calendar::{Instant, local_time, plus_minutes};
+    use scheduling::domain::schedule::{Schedule, TimeBlock};
     use scheduling::domain::error::SchedulingError;
     use scheduling::domain::reminder::Reminder;
     use scheduling::infrastructure::config::{Repositories, repositories};
@@ -171,6 +172,176 @@ mod repositories {
             .await
             .expect("otra red no se compara");
     }
+    /// Horario guardado del médico en la clínica (lunes a domingo, 00:00–23:30).
+    async fn schedule(
+        r: &Repositories,
+        network: Uuid,
+        clinic: Uuid,
+        practitioner: Uuid,
+    ) -> Schedule {
+        let blocks = (1..=7)
+            .map(|weekday| TimeBlock {
+                weekday,
+                start: local_time(0, 0).expect("hora"),
+                end: local_time(23, 30).expect("hora"),
+            })
+            .collect();
+        let schedule = Schedule::new(Uuid::now_v7(), network, clinic, practitioner, 30, blocks)
+            .expect("horario");
+        r.schedules
+            .save(&schedule, &|_| Ok(()))
+            .await
+            .expect("guardar horario");
+        schedule
+    }
+
+    fn walk_in(network: Uuid, clinic: Uuid, practitioner: Uuid, start: Instant) -> Appointment {
+        Appointment::walk_in(
+            network,
+            clinic,
+            practitioner,
+            Uuid::now_v7(),
+            (start, plus_minutes(start, 30)),
+            Uuid::now_v7(),
+            None,
+        )
+    }
+
+    fn day_of(start: Instant) -> (Instant, Instant) {
+        (plus_minutes(start, -60), plus_minutes(start, 60))
+    }
+
+    /// «Dos registros simultáneos con un solo lugar libre»: solo uno se registra.
+    #[rstest]
+    #[tokio::test]
+    async fn sobrecupos_simultaneos(#[future(awt)] test_env: &'static TestEnv) {
+        let r = repos(test_env).await;
+        let (network, clinic, practitioner) = (Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7());
+        schedule(&r, network, clinic, practitioner).await;
+        assert!(
+            r.schedules
+                .set_walk_in_limit(&clinic, &practitioner, 1)
+                .await
+                .expect("límite")
+        );
+        let start = future_start();
+        let (from, to) = day_of(start);
+        let a = walk_in(network, clinic, practitioner, start);
+        let b = walk_in(network, clinic, practitioner, start);
+        let (first, second) = tokio::join!(
+            r.appointments.insert_walk_in(&a, from, to),
+            r.appointments.insert_walk_in(&b, from, to)
+        );
+        assert_eq!(
+            [first.is_ok(), second.is_ok()].iter().filter(|ok| **ok).count(),
+            1,
+            "{first:?} {second:?}"
+        );
+        assert!(
+            matches!(first, Err(SchedulingError::WalkInLimitReached(1)))
+                || matches!(second, Err(SchedulingError::WalkInLimitReached(1)))
+        );
+    }
+
+    /// «El sobrecupo no ocupa cupo»: convive con la cita programada, no aparece como
+    /// horario ocupado, y al rechazarlo libera el límite diario.
+    #[rstest]
+    #[tokio::test]
+    async fn sobrecupo_no_ocupa_cupo_y_el_rechazo_libera(
+        #[future(awt)] test_env: &'static TestEnv,
+    ) {
+        let r = repos(test_env).await;
+        let (network, clinic, practitioner) = (Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7());
+        let saved = schedule(&r, network, clinic, practitioner).await;
+        r.schedules
+            .set_walk_in_limit(&clinic, &practitioner, 1)
+            .await
+            .expect("límite");
+        // Guardar otra vez el horario no cambia el límite.
+        r.schedules
+            .save(&saved, &|_| Ok(()))
+            .await
+            .expect("guardar de nuevo");
+        assert_eq!(
+            r.schedules
+                .find(&clinic, &practitioner)
+                .await
+                .expect("leer")
+                .expect("existe")
+                .max_walk_ins_per_day,
+            1
+        );
+
+        let start = future_start();
+        let (from, to) = day_of(start);
+        let (booked, reminder) = appointment(network, clinic, practitioner, start);
+        r.appointments
+            .insert(&booked, &reminder)
+            .await
+            .expect("cita programada");
+        let first = walk_in(network, clinic, practitioner, start);
+        r.appointments
+            .insert_walk_in(&first, from, to)
+            .await
+            .expect("el sobrecupo convive con la cita");
+        let busy = r
+            .appointments
+            .busy(&network, &practitioner, from, to)
+            .await
+            .expect("ocupados");
+        assert_eq!(busy, vec![(booked.start, booked.end)]);
+
+        let second = walk_in(network, clinic, practitioner, start);
+        assert!(matches!(
+            r.appointments.insert_walk_in(&second, from, to).await,
+            Err(SchedulingError::WalkInLimitReached(1))
+        ));
+        let mut rejected = r
+            .appointments
+            .find(&network, &first.id)
+            .await
+            .expect("leer")
+            .expect("existe");
+        assert!(rejected.is_walk_in());
+        rejected
+            .reject(practitioner, start)
+            .expect("regla de dominio");
+        r.appointments.update(&rejected).await.expect("rechazar");
+        let stored = r
+            .appointments
+            .find(&network, &first.id)
+            .await
+            .expect("leer")
+            .expect("existe");
+        assert_eq!(stored.status, AppointmentStatus::Rejected);
+        assert_eq!(stored.rejected_by, Some(practitioner));
+        r.appointments
+            .insert_walk_in(&second, from, to)
+            .await
+            .expect("el rechazo libera el lugar");
+    }
+
+    /// Sin horario del médico en la clínica no hay límite que fijar ni sobrecupo.
+    #[rstest]
+    #[tokio::test]
+    async fn sobrecupo_sin_horario(#[future(awt)] test_env: &'static TestEnv) {
+        let r = repos(test_env).await;
+        let (network, clinic, practitioner) = (Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7());
+        assert!(
+            !r.schedules
+                .set_walk_in_limit(&clinic, &practitioner, 2)
+                .await
+                .expect("límite")
+        );
+        let start = future_start();
+        let (from, to) = day_of(start);
+        assert!(matches!(
+            r.appointments
+                .insert_walk_in(&walk_in(network, clinic, practitioner, start), from, to)
+                .await,
+            Err(SchedulingError::NotFound(_))
+        ));
+    }
 }
 
 /// Flujo completo por gRPC contra el servidor de pruebas (grupos 4.3, 5, 6, 7 y 8).
@@ -285,6 +456,187 @@ mod api {
             .into_iter()
             .map(|slot| slot.start)
             .collect()
+    }
+
+    /// Sobrecupos por gRPC (walk-in-attention, tarea 3.2): la dueña fija el límite,
+    /// registra sobrecupos hasta alcanzarlo y el médico rechaza uno, lo que libera un
+    /// lugar. Solo recepción registra y solo el médico de la agenda rechaza.
+    #[rstest]
+    #[tokio::test]
+    async fn sobrecupos_por_grpc(#[future(awt)] test_env: &'static TestEnv) {
+        let env = test_env;
+        let owner = sign_up(env, "DuenaSobrecupo", SignUpIntent::IntentClinicOwner).await;
+        let subdomain = format!("sobrecupo-{}", owner.user_id.simple());
+        let organization_id = ClinicApiClient::connect(env.grpc_addr.clone())
+            .await
+            .unwrap()
+            .create_clinic(authed(
+                CreateClinicRequest {
+                    name: "Clínica Sobrecupo".into(),
+                    subdomain: subdomain.clone(),
+                    given_name: "Dueña".into(),
+                    ..Default::default()
+                },
+                &owner.access_token,
+            ))
+            .await
+            .expect("crear clínica")
+            .into_inner()
+            .organization_id;
+        let doctor = sign_up_in(
+            env,
+            "MedicaTurno",
+            SignUpIntent::IntentPractitioner,
+            Some(&subdomain),
+        )
+        .await;
+        sql(
+            env,
+            format!(
+                "update administration.organization set status = 'ACTIVE' where id = '{organization_id}';
+                 insert into administration.membership
+                   (id, organization_id, user_id, role, status, license_confirmed_at)
+                 values ('{}', '{organization_id}', '{}', 'PRACTITIONER', 'ACTIVE', now());",
+                Uuid::now_v7(),
+                doctor.user_id
+            ),
+        )
+        .await;
+        // De turno todo el día, todos los días: el sobrecupo usa la hora real.
+        let blocks = (1..=7)
+            .map(|weekday| TimeBlockInfo {
+                weekday,
+                start: "00:00".into(),
+                end: "23:59".into(),
+            })
+            .collect();
+        api(env)
+            .await
+            .set_weekly_schedule(authed(
+                SetWeeklyScheduleRequest {
+                    organization_id: organization_id.clone(),
+                    slot_minutes: 5,
+                    blocks,
+                },
+                &doctor.access_token,
+            ))
+            .await
+            .expect("horario");
+
+        let limit = |token: &str, value: i32| {
+            authed(
+                SetWalkInLimitRequest {
+                    organization_id: organization_id.clone(),
+                    practitioner_user_id: doctor.user_id.to_string(),
+                    max_walk_ins_per_day: value,
+                },
+                token,
+            )
+        };
+        let denied = api(env)
+            .await
+            .set_walk_in_limit(limit(&doctor.access_token, 9))
+            .await
+            .expect_err("el médico no fija su límite");
+        assert_eq!(denied.code(), Code::PermissionDenied);
+        let schedule = api(env)
+            .await
+            .set_walk_in_limit(limit(&owner.access_token, 2))
+            .await
+            .expect("la dueña fija el límite")
+            .into_inner();
+        assert_eq!(schedule.max_walk_ins_per_day, 2);
+
+        let register = |token: &str| {
+            authed(
+                RegisterWalkInRequest {
+                    organization_id: organization_id.clone(),
+                    practitioner_user_id: doctor.user_id.to_string(),
+                    patient: Some(register_walk_in_request::Patient::NewPatient(
+                        NewPatientInfo {
+                            given_name: "Rosa".into(),
+                            family_name: "Quispe".into(),
+                            identifier: Some(Identifier {
+                                identifier_type: Some(identifier::IdentifierType::Dni(dni())),
+                            }),
+                            phone: "987654321".into(),
+                            ..Default::default()
+                        },
+                    )),
+                    document_check: DocumentCheck::Unspecified as i32,
+                },
+                token,
+            )
+        };
+        let not_reception = api(env)
+            .await
+            .register_walk_in(register(&doctor.access_token))
+            .await
+            .expect_err("el médico no registra sobrecupos");
+        assert_eq!(not_reception.code(), Code::PermissionDenied);
+
+        let mut registered = Vec::new();
+        for _ in 0..2 {
+            let appointment = api(env)
+                .await
+                .register_walk_in(register(&owner.access_token))
+                .await
+                .expect("sobrecupo")
+                .into_inner()
+                .appointment
+                .expect("cita");
+            assert_eq!(appointment.kind(), AppointmentKind::WalkIn);
+            assert_eq!(appointment.status(), AppointmentStatus::Arrived);
+            assert!(appointment.arrived_at.is_some());
+            registered.push(appointment);
+        }
+        let full = api(env)
+            .await
+            .register_walk_in(register(&owner.access_token))
+            .await
+            .expect_err("límite alcanzado");
+        assert_eq!(full.code(), Code::ResourceExhausted);
+
+        let reject = |token: &str| {
+            authed(
+                AppointmentIdRequest {
+                    appointment_id: registered[0].id.clone(),
+                },
+                token,
+            )
+        };
+        let not_doctor = api(env)
+            .await
+            .reject_walk_in(reject(&owner.access_token))
+            .await
+            .expect_err("solo el médico rechaza");
+        assert_eq!(not_doctor.code(), Code::PermissionDenied);
+        let rejected = api(env)
+            .await
+            .reject_walk_in(reject(&doctor.access_token))
+            .await
+            .expect("rechazo")
+            .into_inner();
+        assert_eq!(rejected.status(), AppointmentStatus::Rejected);
+        api(env)
+            .await
+            .register_walk_in(register(&owner.access_token))
+            .await
+            .expect("el rechazo libera un lugar");
+
+        let reschedule = api(env)
+            .await
+            .reschedule_appointment(authed(
+                RescheduleAppointmentRequest {
+                    appointment_id: registered[1].id.clone(),
+                    practitioner_user_id: doctor.user_id.to_string(),
+                    start: registered[1].end.clone(),
+                },
+                &owner.access_token,
+            ))
+            .await
+            .expect_err("un sobrecupo no se reprograma");
+        assert_eq!(reschedule.code(), Code::FailedPrecondition);
     }
 
     #[rstest]

@@ -5,7 +5,7 @@ use crate::application::integration::{
     NotificationSender, PatientRef, PatientRegistry, PractitionerInfo, ReminderScheduler,
 };
 use crate::application::state::{SchedulingConfig, SchedulingState};
-use crate::domain::appointment::Appointment;
+use crate::domain::appointment::{Appointment, AppointmentStatus};
 use crate::domain::calendar::{Instant, overlaps};
 use crate::domain::error::SchedulingError;
 use crate::domain::reminder::{Reminder, ReminderMessage, ReminderStatus};
@@ -48,6 +48,14 @@ impl ScheduleRepository for InMemorySchedules {
 
     async fn save(&self, s: &Schedule, check: OverlapCheck<'_>) -> Result<(), SchedulingError> {
         let mut schedules = lock(&self.schedules);
+        // Como en la base, guardar el horario no cambia el límite de sobrecupos.
+        let limit = schedules
+            .iter()
+            .find(|o| {
+                o.organization_id == s.organization_id
+                    && o.practitioner_user_id == s.practitioner_user_id
+            })
+            .map(|o| o.max_walk_ins_per_day);
         let others: Vec<Schedule> = schedules
             .iter()
             .filter(|o| {
@@ -62,7 +70,10 @@ impl ScheduleRepository for InMemorySchedules {
             !(o.organization_id == s.organization_id
                 && o.practitioner_user_id == s.practitioner_user_id)
         });
-        schedules.push(s.clone());
+        schedules.push(Schedule {
+            max_walk_ins_per_day: limit.unwrap_or(s.max_walk_ins_per_day),
+            ..s.clone()
+        });
         Ok(())
     }
 
@@ -79,6 +90,18 @@ impl ScheduleRepository for InMemorySchedules {
         Ok(())
     }
 
+    async fn set_walk_in_limit(&self, o: &Uuid, p: &Uuid, l: u16) -> Result<bool, SchedulingError> {
+        let mut schedules = lock(&self.schedules);
+        let Some(schedule) = schedules
+            .iter_mut()
+            .find(|s| s.organization_id == *o && s.practitioner_user_id == *p)
+        else {
+            return Ok(false);
+        };
+        schedule.max_walk_ins_per_day = l;
+        Ok(true)
+    }
+
     async fn remove_exception(&self, s: &Uuid, e: &Uuid) -> Result<bool, SchedulingError> {
         let mut exceptions = lock(&self.exceptions);
         let before = exceptions.len();
@@ -92,14 +115,18 @@ impl ScheduleRepository for InMemorySchedules {
 pub struct InMemoryAppointments {
     pub appointments: Mutex<Vec<Appointment>>,
     pub reminders: Mutex<Vec<(Reminder, Option<Instant>)>>,
+    /// Horarios de donde sale el límite diario de sobrecupos.
+    pub schedules: Option<Arc<InMemorySchedules>>,
 }
 
 impl InMemoryAppointments {
     fn clashes(all: &[Appointment], a: &Appointment) -> bool {
         a.status.is_active()
+            && !a.is_walk_in()
             && all.iter().any(|o| {
                 o.id != a.id
                     && o.status.is_active()
+                    && !o.is_walk_in()
                     && o.network_id == a.network_id
                     && o.practitioner_user_id == a.practitioner_user_id
                     && overlaps((o.start, o.end), (a.start, a.end))
@@ -130,6 +157,43 @@ impl AppointmentRepository for InMemoryAppointments {
         }
         all.push(a.clone());
         lock(&self.reminders).push((r.clone(), None));
+        Ok(())
+    }
+
+    async fn insert_walk_in(
+        &self,
+        a: &Appointment,
+        day_start: Instant,
+        day_end: Instant,
+    ) -> Result<(), SchedulingError> {
+        let limit = self
+            .schedules
+            .as_ref()
+            .and_then(|schedules| {
+                lock(&schedules.schedules)
+                    .iter()
+                    .find(|s| {
+                        s.organization_id == a.organization_id
+                            && s.practitioner_user_id == a.practitioner_user_id
+                    })
+                    .map(|s| s.max_walk_ins_per_day)
+            })
+            .ok_or_else(|| SchedulingError::NotFound("El médico no atiende en esta clínica".into()))?;
+        let mut all = lock(&self.appointments);
+        let used = all
+            .iter()
+            .filter(|o| {
+                o.organization_id == a.organization_id
+                    && o.practitioner_user_id == a.practitioner_user_id
+                    && o.is_walk_in()
+                    && o.status == AppointmentStatus::Arrived
+                    && o.arrived_at.is_some_and(|at| at >= day_start && at < day_end)
+            })
+            .count();
+        if used >= usize::from(limit) {
+            return Err(SchedulingError::WalkInLimitReached(limit));
+        }
+        all.push(a.clone());
         Ok(())
     }
 
@@ -168,6 +232,7 @@ impl AppointmentRepository for InMemoryAppointments {
             .filter(|a| {
                 a.network_id == *n
                     && a.practitioner_user_id == *p
+                    && !a.is_walk_in()
                     && a.status.is_active()
                     && overlaps((a.start, a.end), (from, to))
             })
@@ -187,6 +252,7 @@ impl AppointmentRepository for InMemoryAppointments {
             .filter(|a| {
                 a.organization_id == *o
                     && a.practitioner_user_id == *p
+                    && !a.is_walk_in()
                     && a.status.is_active()
                     && overlaps((a.start, a.end), (from, to))
             })
@@ -592,9 +658,13 @@ pub struct Doubles {
 
 impl Doubles {
     pub fn new(now: Instant) -> Self {
+        let schedules: Arc<InMemorySchedules> = Arc::default();
         Self {
-            schedules: Arc::default(),
-            appointments: Arc::default(),
+            appointments: Arc::new(InMemoryAppointments {
+                schedules: Some(schedules.clone()),
+                ..InMemoryAppointments::default()
+            }),
+            schedules,
             clinics: Arc::default(),
             patients: Arc::default(),
             identity: Arc::default(),

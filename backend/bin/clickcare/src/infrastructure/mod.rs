@@ -63,9 +63,7 @@ pub async fn start_server(
     let services = build_services(
         database_url,
         user::infrastructure::config::DIOverrides::default(),
-    )
-    .await?;
-    let administration = services.administration;
+    ).await?; let administration = services.administration;
     let authenticator = services.authenticator;
     let patient_service_server =
         PatientApiServer::with_interceptor(services.patient_api, authenticator.interceptor());
@@ -326,6 +324,11 @@ async fn build_scheduling(
             ),
             Arc::new(
                 ::scheduling::application::reception_usecase::ReceptionUseCases::new(
+                    scheduling_state.clone(),
+                ),
+            ),
+            Arc::new(
+                ::scheduling::application::walk_in_usecase::WalkInUseCases::new(
                     scheduling_state.clone(),
                 ),
             ),

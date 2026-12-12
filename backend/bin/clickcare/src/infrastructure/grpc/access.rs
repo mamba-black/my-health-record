@@ -240,5 +240,7 @@ pub fn action_to_proto(action: ProtectedAction) -> grpc::ProtectedAction {
         ProtectedAction::CheckIn => P::ActionCheckIn,
         ProtectedAction::LinkPatientAccount => P::ActionLinkPatientAccount,
         ProtectedAction::UnlinkPatientAccount => P::ActionUnlinkPatientAccount,
+        ProtectedAction::RegisterWalkIn => P::ActionRegisterWalkIn,
+        ProtectedAction::RejectWalkIn => P::ActionRejectWalkIn,
     }
 }

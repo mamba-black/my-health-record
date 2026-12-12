@@ -11,7 +11,8 @@ use scheduling::application::booking_usecase::{AppointmentView, BookingUseCases,
 use scheduling::application::integration::{LinkSuggestion, NewPatientData};
 use scheduling::application::reception_usecase::ReceptionUseCases;
 use scheduling::application::schedule_usecase::ScheduleUseCases;
-use scheduling::domain::appointment::{AppointmentStatus, DocumentCheck};
+use scheduling::application::walk_in_usecase::WalkInUseCases;
+use scheduling::domain::appointment::{AppointmentKind, AppointmentStatus, DocumentCheck};
 use scheduling::domain::calendar::{Instant, format_local_time, parse_local_time};
 use scheduling::domain::error::SchedulingError;
 use scheduling::domain::schedule::{Schedule, ScheduleException, TimeBlock};
@@ -28,6 +29,7 @@ fn to_status(error: SchedulingError, organization_id: Option<Uuid>) -> Status {
         E::Denied(denied) => denied_to_status(denied, organization_id),
         E::NotFound(message) => Status::not_found(message),
         E::SlotUnavailable | E::Conflict => Status::aborted(error.to_string()),
+        E::WalkInLimitReached(_) => Status::resource_exhausted(error.to_string()),
         E::Invalid(_) | E::MissingPatientData(_) | E::SlotNotOffered | E::DifferentPractitioner => {
             Status::invalid_argument(error.to_string())
         }
@@ -36,6 +38,9 @@ fn to_status(error: SchedulingError, organization_id: Option<Uuid>) -> Status {
         | E::AlreadyStarted
         | E::NotStarted
         | E::NotToday
+        | E::WalkInNotAllowed
+        | E::NotAWalkIn
+        | E::PractitionerOffDuty
         | E::InvalidState => Status::failed_precondition(error.to_string()),
         E::Unknown(error) => Status::internal(error.to_string()),
     }
@@ -100,6 +105,7 @@ fn schedule_response(
             })
             .collect(),
         timezone,
+        max_walk_ins_per_day: schedule.map_or(0, |s| i32::from(s.max_walk_ins_per_day)),
     }
 }
 
@@ -109,6 +115,7 @@ fn status_to_proto(status: AppointmentStatus) -> grpc::AppointmentStatus {
         AppointmentStatus::Arrived => grpc::AppointmentStatus::Arrived,
         AppointmentStatus::Cancelled => grpc::AppointmentStatus::Cancelled,
         AppointmentStatus::NoShow => grpc::AppointmentStatus::Noshow,
+        AppointmentStatus::Rejected => grpc::AppointmentStatus::Rejected,
     }
 }
 
@@ -131,6 +138,52 @@ fn appointment_info(view: AppointmentView) -> grpc::AppointmentInfo {
             Some(DocumentCheck::Mismatch) => grpc::DocumentCheck::Mismatch,
             None => grpc::DocumentCheck::Unspecified,
         } as i32,
+        kind: match a.kind {
+            AppointmentKind::Scheduled => grpc::AppointmentKind::Scheduled,
+            AppointmentKind::WalkIn => grpc::AppointmentKind::WalkIn,
+        } as i32,
+        arrived_at: a.arrived_at.map(|at| at.to_string()),
+    }
+}
+
+/// Paciente de una reserva o de un sobrecupo, como llega por gRPC.
+enum PatientInput {
+    Id(String),
+    New(grpc::NewPatientInfo),
+}
+
+fn patient_choice(input: Option<PatientInput>) -> Result<PatientChoice, Status> {
+    match input {
+        Some(PatientInput::Id(id)) => Ok(PatientChoice::Existing(parse_id(&id, "El paciente")?)),
+        Some(PatientInput::New(p)) => {
+            let (document_type, document_value) = match p
+                .identifier
+                .and_then(|identifier| identifier.identifier_type)
+            {
+                Some(grpc::identifier::IdentifierType::Dni(v)) => ("DNI", v),
+                Some(grpc::identifier::IdentifierType::Ce(v)) => ("CE", v),
+                Some(grpc::identifier::IdentifierType::Passport(v)) => ("PASSPORT", v),
+                None => ("DNI", String::new()),
+            };
+            Ok(PatientChoice::New(NewPatientData {
+                given_name: p.given_name,
+                family_name: p.family_name,
+                second_family_name: p.second_family_name,
+                document_type: document_type.to_string(),
+                document_value,
+                phone: p.phone,
+                birth_date: p.birth_date,
+            }))
+        }
+        None => Err(Status::invalid_argument("Indica el paciente")),
+    }
+}
+
+fn document_check_from(raw: i32) -> Option<DocumentCheck> {
+    match grpc::DocumentCheck::try_from(raw) {
+        Ok(grpc::DocumentCheck::Match) => Some(DocumentCheck::Match),
+        Ok(grpc::DocumentCheck::Mismatch) => Some(DocumentCheck::Mismatch),
+        _ => None,
     }
 }
 
@@ -233,6 +286,7 @@ pub struct SchedulingApiImpl {
     schedules: Arc<ScheduleUseCases>,
     booking: Arc<BookingUseCases>,
     reception: Arc<ReceptionUseCases>,
+    walk_ins: Arc<WalkInUseCases>,
     access: Arc<AccessContextBuilder>,
 }
 
@@ -241,12 +295,14 @@ impl SchedulingApiImpl {
         schedules: Arc<ScheduleUseCases>,
         booking: Arc<BookingUseCases>,
         reception: Arc<ReceptionUseCases>,
+        walk_ins: Arc<WalkInUseCases>,
         access: Arc<AccessContextBuilder>,
     ) -> Self {
         Self {
             schedules,
             booking,
             reception,
+            walk_ins,
             access,
         }
     }
@@ -266,6 +322,21 @@ impl SchedulingApiImpl {
             .await
             .map(appointment_info)
             .map_err(|e| to_status(e, None))
+    }
+
+    async fn check_in_response(
+        &self,
+        result: scheduling::application::reception_usecase::CheckInResult,
+    ) -> Result<Response<grpc::CheckInResponse>, Status> {
+        Ok(Response::new(grpc::CheckInResponse {
+            appointment: Some(self.view(result.appointment).await?),
+            account_verified: result.account_verified,
+            link_suggestions: result
+                .link_suggestions
+                .into_iter()
+                .map(suggestion_info)
+                .collect(),
+        }))
     }
 
     async fn schedule_of(
@@ -388,32 +459,10 @@ impl SchedulingApi for SchedulingApiImpl {
         let ctx = self.ctx(&request).await?;
         let request = request.into_inner();
         let organization_id = parse_id(&request.organization_id, "La clínica")?;
-        let patient = match request.patient {
-            Some(grpc::book_for_patient_request::Patient::PatientId(id)) => {
-                PatientChoice::Existing(parse_id(&id, "El paciente")?)
-            }
-            Some(grpc::book_for_patient_request::Patient::NewPatient(p)) => {
-                let (document_type, document_value) = match p
-                    .identifier
-                    .and_then(|identifier| identifier.identifier_type)
-                {
-                    Some(grpc::identifier::IdentifierType::Dni(v)) => ("DNI", v),
-                    Some(grpc::identifier::IdentifierType::Ce(v)) => ("CE", v),
-                    Some(grpc::identifier::IdentifierType::Passport(v)) => ("PASSPORT", v),
-                    None => ("DNI", String::new()),
-                };
-                PatientChoice::New(NewPatientData {
-                    given_name: p.given_name,
-                    family_name: p.family_name,
-                    second_family_name: p.second_family_name,
-                    document_type: document_type.to_string(),
-                    document_value,
-                    phone: p.phone,
-                    birth_date: p.birth_date,
-                })
-            }
-            None => return Err(Status::invalid_argument("Indica el paciente")),
-        };
+        let patient = patient_choice(request.patient.map(|patient| match patient {
+            grpc::book_for_patient_request::Patient::PatientId(id) => PatientInput::Id(id),
+            grpc::book_for_patient_request::Patient::NewPatient(p) => PatientInput::New(p),
+        }))?;
         let appointment = self
             .booking
             .book_for_patient(
@@ -504,25 +553,85 @@ impl SchedulingApi for SchedulingApiImpl {
     ) -> Result<Response<grpc::CheckInResponse>, Status> {
         let ctx = self.ctx(&request).await?;
         let request = request.into_inner();
-        let check = match grpc::DocumentCheck::try_from(request.document_check) {
-            Ok(grpc::DocumentCheck::Match) => Some(DocumentCheck::Match),
-            Ok(grpc::DocumentCheck::Mismatch) => Some(DocumentCheck::Mismatch),
-            _ => None,
-        };
+        let check = document_check_from(request.document_check);
         let result = self
             .reception
             .check_in(&ctx, parse_id(&request.appointment_id, "La cita")?, check)
             .await
             .map_err(|e| to_status(e, None))?;
-        Ok(Response::new(grpc::CheckInResponse {
-            appointment: Some(self.view(result.appointment).await?),
-            account_verified: result.account_verified,
-            link_suggestions: result
-                .link_suggestions
-                .into_iter()
-                .map(suggestion_info)
-                .collect(),
-        }))
+        self.check_in_response(result).await
+    }
+
+    async fn register_walk_in(
+        &self,
+        request: Request<grpc::RegisterWalkInRequest>,
+    ) -> Result<Response<grpc::CheckInResponse>, Status> {
+        let ctx = self.ctx(&request).await?;
+        let request = request.into_inner();
+        let organization_id = parse_id(&request.organization_id, "La clínica")?;
+        let patient = patient_choice(request.patient.map(|patient| match patient {
+            grpc::register_walk_in_request::Patient::PatientId(id) => PatientInput::Id(id),
+            grpc::register_walk_in_request::Patient::NewPatient(p) => PatientInput::New(p),
+        }))?;
+        let result = self
+            .walk_ins
+            .register(
+                &ctx,
+                organization_id,
+                parse_id(&request.practitioner_user_id, "El médico")?,
+                patient,
+                document_check_from(request.document_check),
+            )
+            .await
+            .map_err(|e| to_status(e, Some(organization_id)))?;
+        self.check_in_response(result).await
+    }
+
+    async fn reject_walk_in(
+        &self,
+        request: Request<grpc::AppointmentIdRequest>,
+    ) -> Result<Response<grpc::AppointmentInfo>, Status> {
+        let ctx = self.ctx(&request).await?;
+        let appointment = self
+            .walk_ins
+            .reject(
+                &ctx,
+                parse_id(&request.get_ref().appointment_id, "La cita")?,
+            )
+            .await
+            .map_err(|e| to_status(e, None))?;
+        Ok(Response::new(self.view(appointment).await?))
+    }
+
+    async fn set_walk_in_limit(
+        &self,
+        request: Request<grpc::SetWalkInLimitRequest>,
+    ) -> Result<Response<grpc::ScheduleResponse>, Status> {
+        let ctx = self.ctx(&request).await?;
+        let request = request.into_inner();
+        let organization_id = parse_id(&request.organization_id, "La clínica")?;
+        let limit = u16::try_from(request.max_walk_ins_per_day)
+            .map_err(|_| Status::invalid_argument("El límite de sobrecupos no es válido"))?;
+        let schedule = self
+            .walk_ins
+            .set_limit(
+                &ctx,
+                organization_id,
+                parse_id(&request.practitioner_user_id, "El médico")?,
+                limit,
+            )
+            .await
+            .map_err(|e| to_status(e, Some(organization_id)))?;
+        let timezone = self
+            .schedules
+            .clinic_timezone(organization_id)
+            .await
+            .map_err(|e| to_status(e, Some(organization_id)))?;
+        Ok(Response::new(schedule_response(
+            Some(&schedule),
+            &[],
+            timezone,
+        )))
     }
 
     async fn mark_no_show(

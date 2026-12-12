@@ -116,6 +116,10 @@ pub enum ProtectedAction {
     LinkPatientAccount,
     /// Deshacer un vínculo equivocado.
     UnlinkPatientAccount,
+    /// Registrar un sobrecupo de atención inmediata (recepción).
+    RegisterWalkIn,
+    /// Rechazar un sobrecupo de la propia agenda (el médico).
+    RejectWalkIn,
 }
 
 /// Rol de un usuario dentro de una clínica.
@@ -579,9 +583,10 @@ fn required_membership<'a>(
         .map(Some),
         // Buscar y ver los datos de contacto: el médico y recepción.
         A::SearchPatients | A::ViewPatient => active(&[Practitioner, Receptionist]),
-        A::RegisterPatient | A::CheckIn | A::LinkPatientAccount => {
+        A::RegisterPatient | A::CheckIn | A::LinkPatientAccount | A::RegisterWalkIn => {
             active(&[Owner, Admin, Receptionist])
         }
+        A::RejectWalkIn => active(&[Practitioner]),
         A::ManageSchedule | A::OpenFirstEncounter | A::RecordEncounter | A::IssuePrescription => {
             active(&[Practitioner])
         }
@@ -823,6 +828,16 @@ mod tests {
         vec![membership(Receptionist, Active, false)], Some(ClinicActive), Ok(()))]
     #[case::vincular_paciente(A::LinkPatientAccount, all_person_fields(), vec![], Some(ClinicActive),
         Err(AccessDenied::Forbidden))]
+    #[case::sobrecupo_recepcion(A::RegisterWalkIn, fields(&[]),
+        vec![membership(Receptionist, Active, false)], Some(ClinicActive), Ok(()))]
+    #[case::sobrecupo_medico(A::RegisterWalkIn, all_person_fields(),
+        vec![membership(Practitioner, Active, true)], Some(ClinicActive), Err(AccessDenied::Forbidden))]
+    #[case::sobrecupo_clinica_pendiente(A::RegisterWalkIn, fields(&[]),
+        vec![membership(Admin, Active, false)], Some(PendingSetup), Err(AccessDenied::ClinicNotActive))]
+    #[case::rechazo_medico(A::RejectWalkIn, fields(&[]),
+        vec![membership(Practitioner, Active, false)], Some(ClinicActive), Ok(()))]
+    #[case::rechazo_recepcion(A::RejectWalkIn, fields(&[]),
+        vec![membership(Receptionist, Active, false)], Some(ClinicActive), Err(AccessDenied::Forbidden))]
     #[case::desvincular_dueno(A::UnlinkPatientAccount, fields(&[]),
         vec![membership(Owner, Active, false)], Some(ClinicActive), Ok(()))]
     #[case::desvincular_admin(A::UnlinkPatientAccount, fields(&[]),

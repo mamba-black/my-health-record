@@ -1051,3 +1051,322 @@ async fn caida_a_mitad_del_envio() {
         Delivery::Sent
     );
 }
+
+// ─── Sobrecupos (walk-in-attention) ─────────────────────────────────────────
+
+use crate::application::walk_in_usecase::WalkInUseCases;
+use crate::domain::appointment::AppointmentKind;
+
+impl World {
+    fn walk_ins(&self) -> WalkInUseCases {
+        WalkInUseCases::new(self.d.state())
+    }
+
+    fn receptionist(&self) -> RequestContext {
+        member(
+            self.network,
+            Uuid::now_v7(),
+            self.clinic.id,
+            MembershipRole::Receptionist,
+            false,
+        )
+    }
+
+    fn owner(&self) -> RequestContext {
+        member(
+            self.network,
+            Uuid::now_v7(),
+            self.clinic.id,
+            MembershipRole::Owner,
+            false,
+        )
+    }
+
+    async fn walk_in(
+        &self,
+        ctx: &RequestContext,
+        patient: PatientChoice,
+    ) -> Result<crate::application::reception_usecase::CheckInResult, SchedulingError> {
+        self.walk_ins()
+            .register(ctx, self.clinic.id, self.doctor, patient, None)
+            .await
+    }
+}
+
+/// «Paciente sin cuenta llega sin cita», «Paciente que ya es de la clínica» y «Médico
+/// con todos los cupos ocupados».
+#[tokio::test]
+async fn sobrecupo_de_paciente_nuevo_y_existente() {
+    let w = World::new();
+    w.publish_schedule().await;
+    // La cita programada de las 10:00 ocupa el cupo en el que llega el sobrecupo.
+    w.book_monday(&w.patient(), 10).await;
+    w.d.clock.set(monday(10, 5));
+    let reception = w.receptionist();
+    let first = w
+        .walk_in(&reception, PatientChoice::New(new_patient("987654321")))
+        .await
+        .expect("sobrecupo");
+    let a = &first.appointment;
+    assert_eq!(a.kind, AppointmentKind::WalkIn);
+    assert_eq!(a.status, AppointmentStatus::Arrived);
+    assert_eq!(a.start, monday(10, 5));
+    assert_eq!(a.arrived_at, Some(monday(10, 5)));
+    assert_eq!(a.arrived_by, Some(reception.user_id));
+    assert!(
+        w.d.appointments.reminder_of(&a.id).is_none(),
+        "un sobrecupo no genera recordatorio"
+    );
+
+    let again = w
+        .walk_in(&reception, PatientChoice::Existing(a.patient_id))
+        .await
+        .expect("paciente existente");
+    assert_eq!(again.appointment.patient_id, a.patient_id);
+}
+
+/// «Recepción verifica el DNI al registrar el sobrecupo».
+#[tokio::test]
+async fn sobrecupo_con_verificacion_del_dni() {
+    let w = World::new();
+    w.publish_schedule().await;
+    let me = w.patient();
+    let mine = w.book_monday(&me, 11).await;
+    w.d.clock.set(monday(9, 30));
+    let result = w
+        .walk_ins()
+        .register(
+            &w.receptionist(),
+            w.clinic.id,
+            w.doctor,
+            PatientChoice::Existing(mine.patient_id),
+            Some(DocumentCheck::Match),
+        )
+        .await
+        .expect("sobrecupo verificado");
+    assert!(result.account_verified);
+    assert_eq!(*w.d.identity.verified.lock().unwrap(), vec![me.user_id]);
+}
+
+/// «Médico fuera de turno», «Médico con excepción de hoy» y médico sin permiso.
+#[tokio::test]
+async fn sobrecupo_solo_con_el_medico_de_turno() {
+    let w = World::new();
+    w.publish_schedule().await;
+    let reception = w.receptionist();
+    // 08:00: el turno empieza a las 09:00.
+    assert!(matches!(
+        w.walk_in(&reception, PatientChoice::New(new_patient("9"))).await,
+        Err(SchedulingError::PractitionerOffDuty)
+    ));
+    w.schedules()
+        .add_exception(
+            &w.doctor_ctx(),
+            w.clinic.id,
+            monday(11, 0),
+            monday(12, 0),
+            Some("Junta médica".into()),
+        )
+        .await
+        .unwrap();
+    w.d.clock.set(monday(11, 15));
+    assert!(matches!(
+        w.walk_in(&reception, PatientChoice::New(new_patient("9"))).await,
+        Err(SchedulingError::PractitionerOffDuty)
+    ));
+    w.d.clock.set(monday(12, 15));
+    assert!(matches!(
+        w.walk_in(&w.doctor_ctx(), PatientChoice::New(new_patient("9")))
+            .await,
+        Err(SchedulingError::Denied(AccessDenied::Forbidden))
+    ));
+}
+
+/// «Cuarto sobrecupo con el límite por defecto», «Un rechazo libera el cupo diario»,
+/// «Paciente se retira» y «Clínica cambia el límite».
+#[tokio::test]
+async fn limite_diario_de_sobrecupos() {
+    let w = World::new();
+    w.publish_schedule().await;
+    w.d.clock.set(monday(9, 10));
+    let reception = w.receptionist();
+    let mut ids = Vec::new();
+    for _ in 0..3 {
+        let r = w
+            .walk_in(&reception, PatientChoice::New(new_patient("9")))
+            .await
+            .expect("dentro del límite");
+        ids.push(r.appointment.id);
+    }
+    assert!(matches!(
+        w.walk_in(&reception, PatientChoice::New(new_patient("9"))).await,
+        Err(SchedulingError::WalkInLimitReached(3))
+    ));
+
+    w.walk_ins()
+        .reject(&w.doctor_ctx(), ids[0])
+        .await
+        .expect("rechazo del médico");
+    w.walk_in(&reception, PatientChoice::New(new_patient("9")))
+        .await
+        .expect("el rechazo libera un lugar");
+
+    let cancelled = w
+        .booking()
+        .cancel(&reception, ids[1])
+        .await
+        .expect("el paciente se retira");
+    assert_eq!(cancelled.status, AppointmentStatus::Cancelled);
+    w.walk_in(&reception, PatientChoice::New(new_patient("9")))
+        .await
+        .expect("la cancelación libera un lugar");
+
+    // El día siguiente el conteo vuelve a empezar.
+    w.d.clock.set(days_later(monday(9, 10), 1));
+    w.walk_in(&reception, PatientChoice::New(new_patient("9")))
+        .await
+        .expect("otro día");
+
+    let schedule = w
+        .walk_ins()
+        .set_limit(&w.owner(), w.clinic.id, w.doctor, 5)
+        .await
+        .expect("el dueño fija el límite");
+    assert_eq!(schedule.max_walk_ins_per_day, 5);
+    for _ in 0..4 {
+        w.walk_in(&reception, PatientChoice::New(new_patient("9")))
+            .await
+            .expect("hasta 5");
+    }
+    assert!(matches!(
+        w.walk_in(&reception, PatientChoice::New(new_patient("9"))).await,
+        Err(SchedulingError::WalkInLimitReached(5))
+    ));
+}
+
+/// El límite lo fija el dueño o un administrador, no el médico ni recepción; y guardar
+/// el horario no lo cambia.
+#[tokio::test]
+async fn quien_fija_el_limite() {
+    let w = World::new();
+    w.publish_schedule().await;
+    assert!(matches!(
+        w.walk_ins()
+            .set_limit(&w.doctor_ctx(), w.clinic.id, w.doctor, 9)
+            .await,
+        Err(SchedulingError::Denied(AccessDenied::Forbidden))
+    ));
+    assert!(matches!(
+        w.walk_ins()
+            .set_limit(&w.receptionist(), w.clinic.id, w.doctor, 9)
+            .await,
+        Err(SchedulingError::Denied(AccessDenied::Forbidden))
+    ));
+    assert!(matches!(
+        w.walk_ins()
+            .set_limit(&w.admin(), w.clinic.id, w.doctor, 51)
+            .await,
+        Err(SchedulingError::Invalid(_))
+    ));
+    assert!(matches!(
+        w.walk_ins()
+            .set_limit(&w.admin(), w.clinic.id, Uuid::now_v7(), 4)
+            .await,
+        Err(SchedulingError::NotFound(_))
+    ));
+    w.walk_ins()
+        .set_limit(&w.admin(), w.clinic.id, w.doctor, 4)
+        .await
+        .unwrap();
+    w.publish_schedule().await;
+    let (schedule, _) = w
+        .schedules()
+        .get_schedule(&w.doctor_ctx(), w.clinic.id)
+        .await
+        .unwrap();
+    assert_eq!(schedule.unwrap().max_walk_ins_per_day, 4);
+}
+
+/// «Disponibilidad no cambia».
+#[tokio::test]
+async fn sobrecupo_no_cambia_la_disponibilidad() {
+    let w = World::new();
+    w.publish_schedule().await;
+    w.d.clock.set(monday(9, 10));
+    let before = w
+        .schedules()
+        .public_availability("san-borja", w.doctor, monday(0, 0), monday(23, 0))
+        .await
+        .unwrap();
+    w.walk_in(&w.receptionist(), PatientChoice::New(new_patient("9")))
+        .await
+        .unwrap();
+    let after = w
+        .schedules()
+        .public_availability("san-borja", w.doctor, monday(0, 0), monday(23, 0))
+        .await
+        .unwrap();
+    assert_eq!(before, after);
+}
+
+/// «Médico rechaza un sobrecupo», «Rechazo de un sobrecupo ajeno», «Rechazo de una
+/// cita programada» e «Intento de reprogramar un sobrecupo».
+#[tokio::test]
+async fn rechazo_de_sobrecupos() {
+    let w = World::new();
+    w.publish_schedule().await;
+    let other_doctor = Uuid::now_v7();
+    add_doctor(&w.d, w.clinic.id, other_doctor, "Dr. Rojas");
+    let other_ctx = member(
+        w.network,
+        other_doctor,
+        w.clinic.id,
+        MembershipRole::Practitioner,
+        true,
+    );
+    let scheduled = w.book_monday(&w.patient(), 12).await;
+    w.d.clock.set(monday(9, 10));
+    let walk_in = w
+        .walk_in(&w.receptionist(), PatientChoice::New(new_patient("9")))
+        .await
+        .unwrap()
+        .appointment;
+
+    assert!(matches!(
+        w.walk_ins().reject(&other_ctx, walk_in.id).await,
+        Err(SchedulingError::Denied(AccessDenied::Forbidden))
+    ));
+    assert!(matches!(
+        w.walk_ins().reject(&w.receptionist(), walk_in.id).await,
+        Err(SchedulingError::Denied(AccessDenied::Forbidden))
+    ));
+    assert!(matches!(
+        w.walk_ins().reject(&w.doctor_ctx(), scheduled.id).await,
+        Err(SchedulingError::NotAWalkIn)
+    ));
+    assert!(matches!(
+        w.booking()
+            .reschedule(&w.admin(), walk_in.id, w.doctor, monday(11, 0))
+            .await,
+        Err(SchedulingError::WalkInNotAllowed)
+    ));
+
+    let rejected = w
+        .walk_ins()
+        .reject(&w.doctor_ctx(), walk_in.id)
+        .await
+        .unwrap();
+    assert_eq!(rejected.status, AppointmentStatus::Rejected);
+    assert_eq!(rejected.rejected_by, Some(w.doctor));
+    let seen = w
+        .booking()
+        .clinic_appointments(&w.admin(), w.clinic.id, monday(0, 0), monday(23, 0))
+        .await
+        .unwrap();
+    assert!(
+        seen.iter()
+            .any(|v| v.appointment.id == walk_in.id
+                && v.appointment.status == AppointmentStatus::Rejected),
+        "recepción lo ve como rechazado"
+    );
+}

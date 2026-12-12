@@ -35,6 +35,14 @@ pub enum SchedulingError {
     NotToday,
     #[error("Solo se reprograma con el mismo médico: cancela y reserva de nuevo")]
     DifferentPractitioner,
+    #[error("Un sobrecupo no se reprograma ni se marca como «no asistió»")]
+    WalkInNotAllowed,
+    #[error("Solo se rechazan sobrecupos")]
+    NotAWalkIn,
+    #[error("El médico no está de turno en esta clínica en este momento")]
+    PractitionerOffDuty,
+    #[error("Se alcanzó el límite de {0} sobrecupos del médico para hoy")]
+    WalkInLimitReached(u16),
     #[error("La cita no está en un estado que permita esta acción")]
     InvalidState,
     #[error("La cita cambió mientras la editabas: vuelve a intentarlo")]

@@ -19,6 +19,42 @@ pub struct CheckInResult {
     pub link_suggestions: Vec<LinkSuggestion>,
 }
 
+/// Efecto de la verificación presencial del documento al registrar una llegada (también
+/// la de un sobrecupo): si coincide, deja verificado el registro de la clínica y la
+/// cuenta del paciente; sin cuenta, sugiere las cuentas de la red con ese documento.
+pub(crate) async fn verify_on_arrival(
+    state: &SchedulingState,
+    ctx: &RequestContext,
+    clinic: &ClinicInfo,
+    appointment: Appointment,
+) -> Result<CheckInResult, SchedulingError> {
+    let mut result = CheckInResult {
+        account_verified: false,
+        link_suggestions: Vec::new(),
+        appointment,
+    };
+    if result.appointment.document_check == Some(DocumentCheck::Match) {
+        let patient_id = result.appointment.patient_id;
+        state
+            .patients
+            .mark_document_verified(&patient_id, &ctx.user_id)
+            .await?;
+        match state.patients.account_of(&patient_id).await? {
+            Some(user_id) => {
+                state.identity.verify_document(&user_id).await?;
+                result.account_verified = true;
+            }
+            None => {
+                result.link_suggestions = state
+                    .patients
+                    .suggest_links(&clinic.network_id, &clinic.id, &patient_id)
+                    .await?;
+            }
+        }
+    }
+    Ok(result)
+}
+
 /// Casos de uso de recepción.
 pub struct ReceptionUseCases {
     state: SchedulingState,
@@ -67,31 +103,7 @@ impl ReceptionUseCases {
         self.state.appointments.update(&appointment).await?;
         appointment.version += 1;
 
-        let mut result = CheckInResult {
-            appointment,
-            account_verified: false,
-            link_suggestions: Vec::new(),
-        };
-        if document_check == Some(DocumentCheck::Match) {
-            let patient_id = result.appointment.patient_id;
-            self.state
-                .patients
-                .mark_document_verified(&patient_id, &ctx.user_id)
-                .await?;
-            match self.state.patients.account_of(&patient_id).await? {
-                Some(user_id) => {
-                    self.state.identity.verify_document(&user_id).await?;
-                    result.account_verified = true;
-                }
-                None => {
-                    result.link_suggestions = self
-                        .state
-                        .patients
-                        .suggest_links(&clinic.network_id, &clinic.id, &patient_id)
-                        .await?;
-                }
-            }
-        }
+        let result = verify_on_arrival(&self.state, ctx, &clinic, appointment).await?;
         info!(
             "Llegada registrada: cita={} por user={}",
             result.appointment.id, ctx.user_id

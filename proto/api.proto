@@ -123,6 +123,14 @@ service SchedulingApi {
     rpc CheckIn (CheckInRequest) returns (CheckInResponse) {}
     rpc MarkNoShow (AppointmentIdRequest) returns (AppointmentInfo) {}
 
+    /// Recepción registra un sobrecupo de atención inmediata: el paciente llegó sin
+    /// cita y el médico está de turno (`ACTION_REGISTER_WALK_IN`). Nace «llegó».
+    rpc RegisterWalkIn (RegisterWalkInRequest) returns (CheckInResponse) {}
+    /// El médico rechaza un sobrecupo de su propia agenda (`ACTION_REJECT_WALK_IN`).
+    rpc RejectWalkIn (AppointmentIdRequest) returns (AppointmentInfo) {}
+    /// El dueño o un administrador fija el límite diario de sobrecupos de un médico.
+    rpc SetWalkInLimit (SetWalkInLimitRequest) returns (ScheduleResponse) {}
+
     /// Cuentas con el mismo documento que un paciente registrado sin cuenta.
     rpc SuggestPatientLinks (PatientLinkRequest) returns (LinkSuggestions) {}
     /// Vincula, con el documento físico a la vista, un paciente sin cuenta con su cuenta.
@@ -204,7 +212,7 @@ message SignUpRequest {
 enum SignUpIntent {
     INTENT_UNSPECIFIED = 0;
     INTENT_CLINIC_OWNER = 1;
-    INTENT_PRACTITIONER = 2;
+    INTENT_PRACTITIONER = 2; // Con `create_clinic` crea su propia clínica; sin él, se une a una por su enlace
     INTENT_PATIENT = 3;
     INTENT_RECEPTIONIST = 4; // Recepción de una clínica existente: no crea clínicas
 }
@@ -323,6 +331,8 @@ enum ProtectedAction {
     ACTION_CHECK_IN = 22;
     ACTION_LINK_PATIENT_ACCOUNT = 23;
     ACTION_UNLINK_PATIENT_ACCOUNT = 24;
+    ACTION_REGISTER_WALK_IN = 25;
+    ACTION_REJECT_WALK_IN = 26;
 }
 
 /// Detalle de un error FAILED_PRECONDITION: la acción y los datos que le faltan.
@@ -555,7 +565,7 @@ message Person {
     repeated Identifier identifier = 3; // Documentos oficiales (ej. DNI)
     repeated HumanName name = 4;        // Nombres de la persona
     repeated ContactPoint telecom = 5;  // Vías de contacto (email, teléfono)
-    
+
     enum Gender {
         GENDER_UNSPECIFIED = 0;
         MALE = 1;
@@ -712,6 +722,8 @@ message ScheduleResponse {
     repeated TimeBlockInfo blocks = 3;
     repeated ScheduleExceptionInfo exceptions = 4;
     string timezone = 5;
+    /// Sobrecupos diarios permitidos (lo fija el dueño o un administrador).
+    int32 max_walk_ins_per_day = 6;
 }
 
 message AddScheduleExceptionRequest {
@@ -757,6 +769,15 @@ enum AppointmentStatus {
     APPOINTMENT_STATUS_ARRIVED = 2;
     APPOINTMENT_STATUS_CANCELLED = 3;
     APPOINTMENT_STATUS_NOSHOW = 4;
+    /// Sobrecupo que el médico no aceptó.
+    APPOINTMENT_STATUS_REJECTED = 5;
+}
+
+/// Cita programada en un cupo, o sobrecupo de atención inmediata.
+enum AppointmentKind {
+    APPOINTMENT_KIND_UNSPECIFIED = 0;
+    APPOINTMENT_KIND_SCHEDULED = 1;
+    APPOINTMENT_KIND_WALK_IN = 2;
 }
 
 enum DocumentCheck {
@@ -778,6 +799,9 @@ message AppointmentInfo {
     string end = 10;
     AppointmentStatus status = 11;
     DocumentCheck document_check = 12;
+    AppointmentKind kind = 13;
+    /// Hora de llegada (RFC 3339), si llegó: ordena la cola de llegados.
+    optional string arrived_at = 14;
 }
 
 message AppointmentList {
@@ -811,6 +835,23 @@ message LinkSuggestionInfo {
     string user_id = 1;
     string name = 2;
     string email = 3;
+}
+
+message RegisterWalkInRequest {
+    string organization_id = 1;
+    string practitioner_user_id = 2;
+    oneof patient {
+        string patient_id = 3;
+        NewPatientInfo new_patient = 4;
+    }
+    DocumentCheck document_check = 5;
+}
+
+message SetWalkInLimitRequest {
+    string organization_id = 1;
+    string practitioner_user_id = 2;
+    /// Entre 0 y 50.
+    int32 max_walk_ins_per_day = 3;
 }
 
 message CheckInResponse {
