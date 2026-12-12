@@ -103,7 +103,17 @@ bun run check           # Verificación de tipos con svelte-check
 2. **Commits y Pull Requests**:
    * Formato Conventional Commits (`feat:`, `fix:`, `refactor:`, `chore:`, etc.).
 3. **Seguimiento de Tareas**:
-   * Usar **`bd` (Beads)** para gestión de tareas e issues. No usar TODOs informales en markdown.
+   * Usar **`brd` (braid)** para gestión de tareas e issues (ver la sección *braid workflow*). No usar TODOs informales en markdown.
+4. **Herramientas de los agentes: MCP de RustRover primero**:
+   * Usar siempre el MCP de **RustRover** (`mcp__rustrover__*`) para todo lo que cubra: leer
+     (`read_file`), buscar (`search_text`, `search_regex`, `search_file`, `search_symbol`),
+     editar (`apply_patch`, `rename_refactoring`), formatear (`reformat_file`), revisar
+     problemas (`get_file_problems`, `lint_files`), compilar (`build_project`), ejecutar
+     configuraciones (`execute_run_configuration`), consultar la base (`execute_sql_query`) y
+     revisar git (`git_status`).
+   * Recurrir a la shell u otras herramientas solo para lo que el MCP no cubre (por ejemplo
+     `cargo test`, `cargo clippy`, `bun`, `brd`, `git commit`, `podman`) o cuando RustRover no
+     esté disponible.
 
 <!-- braid:agents:start v8 -->
 ## braid workflow
