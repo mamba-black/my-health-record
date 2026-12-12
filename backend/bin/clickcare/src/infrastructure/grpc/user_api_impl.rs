@@ -94,6 +94,7 @@ impl UserApi for UserApiImpl {
     ///
     /// - Un dueño nace con su propia Organization raíz, y su cuenta queda en ella: no
     ///   depende del enlace por el que se registró ni comparte red con otros dueños.
+    ///   También el médico que elige crear su propia clínica en vez de unirse a una.
     /// - El resto (pacientes y personal) queda en la red de la clínica cuyo enlace usó.
     #[tracing::instrument(skip(self, sign_up_request))]
     async fn sign_up(
@@ -103,8 +104,10 @@ impl UserApi for UserApiImpl {
         #[allow(deprecated)]
         let is_owner = match sign_up_request.get_ref().intent() {
             SignUpIntent::IntentClinicOwner => true,
-            SignUpIntent::IntentUnspecified => sign_up_request.get_ref().create_clinic,
-            _ => false,
+            SignUpIntent::IntentPractitioner | SignUpIntent::IntentUnspecified => {
+                sign_up_request.get_ref().create_clinic
+            }
+            SignUpIntent::IntentPatient | SignUpIntent::IntentReceptionist => false,
         };
         let (network_id, owner_root) = if is_owner {
             let request = sign_up_request.get_ref();

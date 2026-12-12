@@ -124,6 +124,17 @@ impl SignUpIntent {
             SignUpIntent::Unspecified => Role::Patient,
         }
     }
+
+    /// Si el registro abre la clínica propia de la cuenta (y con ella su Organization
+    /// raíz). El dueño siempre la abre; el médico, si elige «crear mi propia clínica» en
+    /// vez de unirse a una por su enlace; sin intención, `create_clinic` (cliente heredado).
+    pub fn creates_clinic(self, create_clinic: bool) -> bool {
+        match self {
+            SignUpIntent::ClinicOwner => true,
+            SignUpIntent::Practitioner | SignUpIntent::Unspecified => create_clinic,
+            SignUpIntent::Patient | SignUpIntent::Receptionist => false,
+        }
+    }
 }
 
 impl User {
@@ -309,6 +320,22 @@ mod tests {
         assert_eq!(
             SignUpIntent::Receptionist.preferred_role(true),
             Role::Receptionist
+        );
+    }
+
+    /// El médico puede crear su propia clínica en el alta; paciente y recepción nunca.
+    #[test]
+    fn quien_abre_su_propia_clinica_en_el_registro() {
+        assert!(SignUpIntent::ClinicOwner.creates_clinic(false));
+        assert!(SignUpIntent::Practitioner.creates_clinic(true));
+        assert!(!SignUpIntent::Practitioner.creates_clinic(false));
+        assert!(SignUpIntent::Unspecified.creates_clinic(true));
+        assert!(!SignUpIntent::Patient.creates_clinic(true));
+        assert!(!SignUpIntent::Receptionist.creates_clinic(true));
+        // El médico que crea su clínica sigue orientado como médico.
+        assert_eq!(
+            SignUpIntent::Practitioner.preferred_role(true),
+            Role::Practitioner
         );
     }
 }

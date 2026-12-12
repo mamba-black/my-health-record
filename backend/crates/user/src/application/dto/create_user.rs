@@ -66,8 +66,7 @@ pub enum CreateUserError {
 
 impl From<CreateUserCommand> for Result<User, ClickCareError> {
     fn from(command: CreateUserCommand) -> Self {
-        let is_owner = command.intent == SignUpIntent::ClinicOwner
-            || (command.intent == SignUpIntent::Unspecified && command.create_clinic);
+        let is_owner = command.intent.creates_clinic(command.create_clinic);
         User::new(
             command.user_id,
             command.network_id,

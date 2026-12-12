@@ -21,12 +21,22 @@ let birthDate = $state("");
 let address = $state("");
 let dni = $state("");
 let selectedIntent = $state<SignUpIntent>(SignUpIntent.INTENT_PATIENT);
+/** Clínica por cuyo enlace o subdominio llegó la persona (vacío si llegó por el login general). */
+const arrivedFromClinic = rememberedClinicLink();
 /** Enlace (subdominio) de la clínica existente a la que pide entrar el personal. */
-let clinicLink = $state("");
+let clinicLink = $state(arrivedFromClinic);
+/** El médico elige entre unirse a una clínica por su enlace o crear la suya. */
+let practitionerPath = $state<"join" | "create">("join");
 
 const isReceptionist = $derived(selectedIntent === SignUpIntent.INTENT_RECEPTIONIST);
+const isPractitioner = $derived(selectedIntent === SignUpIntent.INTENT_PRACTITIONER);
+/** Abre su propia clínica: el dueño siempre; el médico si lo elige. */
+const createsClinic = $derived(
+  selectedIntent === SignUpIntent.INTENT_CLINIC_OWNER ||
+    (isPractitioner && practitionerPath === "create"),
+);
 const asksForClinic = $derived(
-  isReceptionist || selectedIntent === SignUpIntent.INTENT_PRACTITIONER,
+  isReceptionist || (isPractitioner && practitionerPath === "join"),
 );
 
 /** Acepta «san-borja», «san-borja.midominio.com» o la URL completa de la clínica. */
@@ -71,11 +81,11 @@ const handleSignUpSubmit = async (event: Event) => {
   }
   const clinicSubdomain = subdomainOf(clinicLink);
   // La cuenta queda en la organización de la clínica por cuyo enlace entró (el personal
-  // la escribe; el paciente llega desde `/c/<subdominio>`). El dueño nace con la suya.
-  const organizationLink =
-    selectedIntent === SignUpIntent.INTENT_CLINIC_OWNER
-      ? ""
-      : (asksForClinic && clinicSubdomain) || rememberedClinicLink();
+  // la escribe; el paciente llega desde `/c/<subdominio>`). Quien crea su clínica nace
+  // con su propia organización.
+  const organizationLink = createsClinic
+    ? ""
+    : (asksForClinic && clinicSubdomain) || rememberedClinicLink();
   if (asksForClinic && clinicSubdomain && (!familyName.trim() || !trimmedDni)) {
     errorMessage =
       "Para pedir entrar a una clínica indica tu apellido paterno y tu DNI: la clínica los revisa para aprobar tu ingreso.";
@@ -111,7 +121,7 @@ const handleSignUpSubmit = async (event: Event) => {
       address: address.trim(),
       birthDate: trimmedBirthDate,
       displayName: `${trimmedGivenName} ${familyName.trim()}`.trim(),
-      createClinic: selectedIntent === SignUpIntent.INTENT_CLINIC_OWNER,
+      createClinic: createsClinic,
       intent: selectedIntent,
       // El personal que indica una clínica queda en la organización de esa clínica.
     }, organizationLink || undefined);
@@ -121,13 +131,16 @@ const handleSignUpSubmit = async (event: Event) => {
       throw new Error("El servidor no abrió la sesión tras el registro.");
     }
     // El personal que indicó una clínica sigue en «Mis clínicas», donde se envía su
-    // solicitud de ingreso y queda a la espera de que el dueño la apruebe.
+    // solicitud de ingreso y queda a la espera de que el dueño la apruebe. El médico que
+    // creó la suya también va allí, a configurarla.
     const redirectTo =
       asksForClinic && clinicSubdomain
         ? `${MY_CLINICS}?solicitar=${encodeURIComponent(clinicSubdomain)}&rol=${
             isReceptionist ? "recepcionista" : "medico"
           }`
-        : undefined;
+        : isPractitioner && createsClinic
+          ? MY_CLINICS
+          : undefined;
     setAuthSession(response.session, trimmedGivenName, redirectTo);
   } catch (error) {
     log.error("Error al registrar usuario:", error);
@@ -188,10 +201,59 @@ const handleSignUpSubmit = async (event: Event) => {
       </select>
     </div>
 
+    {#if isPractitioner}
+      <fieldset>
+        <legend class="block text-sm font-medium text-gray-700 mb-1">
+          ¿Dónde atenderás? *
+        </legend>
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <label
+            class="flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2 text-sm {practitionerPath ===
+            'join'
+              ? 'border-cyan-600 bg-cyan-50'
+              : 'border-gray-300'}"
+          >
+            <input
+              bind:group={practitionerPath}
+              class="mt-0.5"
+              name="signup-practitioner-path"
+              type="radio"
+              value="join"
+            />
+            <span>
+              <span class="block font-medium text-gray-900">Unirme a una clínica</span>
+              <span class="block text-xs text-gray-500">Con el enlace que te pasó la clínica.</span>
+            </span>
+          </label>
+          <label
+            class="flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2 text-sm {practitionerPath ===
+            'create'
+              ? 'border-cyan-600 bg-cyan-50'
+              : 'border-gray-300'}"
+          >
+            <input
+              bind:group={practitionerPath}
+              class="mt-0.5"
+              name="signup-practitioner-path"
+              type="radio"
+              value="create"
+            />
+            <span>
+              <span class="block font-medium text-gray-900">Crear mi propia clínica</span>
+              <span class="block text-xs text-gray-500">
+                Quedas como dueño; la configuras después en «Mis clínicas».
+              </span>
+            </span>
+          </label>
+        </div>
+      </fieldset>
+    {/if}
+
     {#if asksForClinic}
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-1" for="signup-clinic">
           Enlace de la clínica
+
         </label>
         <input
           bind:value={clinicLink}
@@ -203,6 +265,9 @@ const handleSignUpSubmit = async (event: Event) => {
         <p class="mt-1 text-xs text-gray-500">
           {#if isReceptionist}
             La recepción no crea clínicas: entras a una que ya existe.
+          {/if}
+          {#if arrivedFromClinic && subdomainOf(clinicLink) === arrivedFromClinic}
+            Es la clínica por la que llegaste.
           {/if}
           Pides entrar y el dueño o un administrador aprueba tu ingreso. Si te invitaron por
           correo, déjalo vacío: verás la invitación en «Mis clínicas».

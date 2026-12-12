@@ -1,7 +1,7 @@
 use crate::application::dto::create_user::CreateUserError::{UnknownError, UserAlreadyExists};
 use crate::application::dto::create_user::*;
+use crate::domain::user::User;
 use crate::domain::user::user_repository::UserRepository;
-use crate::domain::user::{SignUpIntent, User};
 use app_core::application::integration::event_publisher::IntegrationEventPublisher;
 use app_core::domain::error::ClickCareError;
 use app_core::domain::event::{FounderRegistered, UserCreatedEvent};
@@ -72,8 +72,7 @@ impl CreateUserUseCase {
             return Err(UserAlreadyExists(ClickCareError::generic(msg)));
         }
 
-        let is_clinic_owner = command.intent == SignUpIntent::ClinicOwner
-            || (command.intent == SignUpIntent::Unspecified && command.create_clinic);
+        let is_clinic_owner = command.intent.creates_clinic(command.create_clinic);
 
         let user: Result<User, ClickCareError> = command.into();
         let user = user?;
@@ -131,6 +130,7 @@ impl CreateUserUseCase {
 mod tests {
     use super::*;
     use crate::domain::user::Identifier::DNI;
+    use crate::domain::user::SignUpIntent;
     use crate::testing::MockUserRepositoryImpl;
     use app_core::domain::event::DomainEvent;
     use async_trait::async_trait;
