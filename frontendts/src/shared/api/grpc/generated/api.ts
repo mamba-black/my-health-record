@@ -1351,6 +1351,12 @@ export interface ScheduleResponse {
      * @generated from protobuf field: string timezone = 5
      */
     timezone: string;
+    /**
+     * / Sobrecupos diarios permitidos (lo fija el dueño o un administrador).
+     *
+     * @generated from protobuf field: int32 max_walk_ins_per_day = 6
+     */
+    maxWalkInsPerDay: number;
 }
 /**
  * @generated from protobuf message grpc.AddScheduleExceptionRequest
@@ -1519,6 +1525,28 @@ export interface AppointmentInfo {
      * @generated from protobuf field: grpc.DocumentCheck document_check = 12
      */
     documentCheck: DocumentCheck;
+    /**
+     * @generated from protobuf field: grpc.AppointmentKind kind = 13
+     */
+    kind: AppointmentKind;
+    /**
+     * / Hora de llegada (RFC 3339), si llegó: ordena la cola de llegados.
+     *
+     * @generated from protobuf field: optional string arrived_at = 14
+     */
+    arrivedAt?: string;
+    /**
+     * / Asistencia confirmada. Una cita reservada sin confirmar sigue ocupando su cupo.
+     *
+     * @generated from protobuf field: bool confirmed = 15
+     */
+    confirmed: boolean;
+    /**
+     * / Desde cuándo (RFC 3339) puede confirmarla el paciente.
+     *
+     * @generated from protobuf field: string confirm_from = 16
+     */
+    confirmFrom: string;
 }
 /**
  * @generated from protobuf message grpc.AppointmentList
@@ -1606,6 +1634,60 @@ export interface LinkSuggestionInfo {
      * @generated from protobuf field: string email = 3
      */
     email: string;
+}
+/**
+ * @generated from protobuf message grpc.RegisterWalkInRequest
+ */
+export interface RegisterWalkInRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+    /**
+     * @generated from protobuf field: string practitioner_user_id = 2
+     */
+    practitionerUserId: string;
+    /**
+     * @generated from protobuf oneof: patient
+     */
+    patient: {
+        oneofKind: "patientId";
+        /**
+         * @generated from protobuf field: string patient_id = 3
+         */
+        patientId: string;
+    } | {
+        oneofKind: "newPatient";
+        /**
+         * @generated from protobuf field: grpc.NewPatientInfo new_patient = 4
+         */
+        newPatient: NewPatientInfo;
+    } | {
+        oneofKind: undefined;
+    };
+    /**
+     * @generated from protobuf field: grpc.DocumentCheck document_check = 5
+     */
+    documentCheck: DocumentCheck;
+}
+/**
+ * @generated from protobuf message grpc.SetWalkInLimitRequest
+ */
+export interface SetWalkInLimitRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+    /**
+     * @generated from protobuf field: string practitioner_user_id = 2
+     */
+    practitionerUserId: string;
+    /**
+     * / Entre 0 y 50.
+     *
+     * @generated from protobuf field: int32 max_walk_ins_per_day = 3
+     */
+    maxWalkInsPerDay: number;
 }
 /**
  * @generated from protobuf message grpc.CheckInResponse
@@ -1708,6 +1790,8 @@ export enum SignUpIntent {
      */
     INTENT_CLINIC_OWNER = 1,
     /**
+     * Con `create_clinic` crea su propia clínica; sin él, se une a una por su enlace
+     *
      * @generated from protobuf enum value: INTENT_PRACTITIONER = 2;
      */
     INTENT_PRACTITIONER = 2,
@@ -1989,7 +2073,15 @@ export enum ProtectedAction {
     /**
      * @generated from protobuf enum value: ACTION_UNLINK_PATIENT_ACCOUNT = 24;
      */
-    ACTION_UNLINK_PATIENT_ACCOUNT = 24
+    ACTION_UNLINK_PATIENT_ACCOUNT = 24,
+    /**
+     * @generated from protobuf enum value: ACTION_REGISTER_WALK_IN = 25;
+     */
+    ACTION_REGISTER_WALK_IN = 25,
+    /**
+     * @generated from protobuf enum value: ACTION_REJECT_WALK_IN = 26;
+     */
+    ACTION_REJECT_WALK_IN = 26
 }
 /**
  * @generated from protobuf enum grpc.MembershipRole
@@ -2091,7 +2183,32 @@ export enum AppointmentStatus {
     /**
      * @generated from protobuf enum value: APPOINTMENT_STATUS_NOSHOW = 4;
      */
-    NOSHOW = 4
+    NOSHOW = 4,
+    /**
+     * / Sobrecupo que el médico no aceptó.
+     *
+     * @generated from protobuf enum value: APPOINTMENT_STATUS_REJECTED = 5;
+     */
+    REJECTED = 5
+}
+/**
+ * / Cita programada en un cupo, o sobrecupo de atención inmediata.
+ *
+ * @generated from protobuf enum grpc.AppointmentKind
+ */
+export enum AppointmentKind {
+    /**
+     * @generated from protobuf enum value: APPOINTMENT_KIND_UNSPECIFIED = 0;
+     */
+    UNSPECIFIED = 0,
+    /**
+     * @generated from protobuf enum value: APPOINTMENT_KIND_SCHEDULED = 1;
+     */
+    SCHEDULED = 1,
+    /**
+     * @generated from protobuf enum value: APPOINTMENT_KIND_WALK_IN = 2;
+     */
+    WALK_IN = 2
 }
 /**
  * @generated from protobuf enum grpc.DocumentCheck
@@ -5420,7 +5537,8 @@ class ScheduleResponse$Type extends MessageType<ScheduleResponse> {
             { no: 2, name: "slot_minutes", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
             { no: 3, name: "blocks", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => TimeBlockInfo },
             { no: 4, name: "exceptions", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => ScheduleExceptionInfo },
-            { no: 5, name: "timezone", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 5, name: "timezone", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 6, name: "max_walk_ins_per_day", kind: "scalar", T: 5 /*ScalarType.INT32*/ }
         ]);
     }
     create(value?: PartialMessage<ScheduleResponse>): ScheduleResponse {
@@ -5430,6 +5548,7 @@ class ScheduleResponse$Type extends MessageType<ScheduleResponse> {
         message.blocks = [];
         message.exceptions = [];
         message.timezone = "";
+        message.maxWalkInsPerDay = 0;
         if (value !== undefined)
             reflectionMergePartial<ScheduleResponse>(this, message, value);
         return message;
@@ -5453,6 +5572,9 @@ class ScheduleResponse$Type extends MessageType<ScheduleResponse> {
                     break;
                 case /* string timezone */ 5:
                     message.timezone = reader.string();
+                    break;
+                case /* int32 max_walk_ins_per_day */ 6:
+                    message.maxWalkInsPerDay = reader.int32();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -5481,6 +5603,9 @@ class ScheduleResponse$Type extends MessageType<ScheduleResponse> {
         /* string timezone = 5; */
         if (message.timezone !== "")
             writer.tag(5, WireType.LengthDelimited).string(message.timezone);
+        /* int32 max_walk_ins_per_day = 6; */
+        if (message.maxWalkInsPerDay !== 0)
+            writer.tag(6, WireType.Varint).int32(message.maxWalkInsPerDay);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -5862,7 +5987,11 @@ class AppointmentInfo$Type extends MessageType<AppointmentInfo> {
             { no: 9, name: "start", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 10, name: "end", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 11, name: "status", kind: "enum", T: () => ["grpc.AppointmentStatus", AppointmentStatus, "APPOINTMENT_STATUS_"] },
-            { no: 12, name: "document_check", kind: "enum", T: () => ["grpc.DocumentCheck", DocumentCheck, "DOCUMENT_CHECK_"] }
+            { no: 12, name: "document_check", kind: "enum", T: () => ["grpc.DocumentCheck", DocumentCheck, "DOCUMENT_CHECK_"] },
+            { no: 13, name: "kind", kind: "enum", T: () => ["grpc.AppointmentKind", AppointmentKind, "APPOINTMENT_KIND_"] },
+            { no: 14, name: "arrived_at", kind: "scalar", opt: true, T: 9 /*ScalarType.STRING*/ },
+            { no: 15, name: "confirmed", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 16, name: "confirm_from", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     create(value?: PartialMessage<AppointmentInfo>): AppointmentInfo {
@@ -5878,6 +6007,9 @@ class AppointmentInfo$Type extends MessageType<AppointmentInfo> {
         message.end = "";
         message.status = 0;
         message.documentCheck = 0;
+        message.kind = 0;
+        message.confirmed = false;
+        message.confirmFrom = "";
         if (value !== undefined)
             reflectionMergePartial<AppointmentInfo>(this, message, value);
         return message;
@@ -5922,6 +6054,18 @@ class AppointmentInfo$Type extends MessageType<AppointmentInfo> {
                     break;
                 case /* grpc.DocumentCheck document_check */ 12:
                     message.documentCheck = reader.int32();
+                    break;
+                case /* grpc.AppointmentKind kind */ 13:
+                    message.kind = reader.int32();
+                    break;
+                case /* optional string arrived_at */ 14:
+                    message.arrivedAt = reader.string();
+                    break;
+                case /* bool confirmed */ 15:
+                    message.confirmed = reader.bool();
+                    break;
+                case /* string confirm_from */ 16:
+                    message.confirmFrom = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -5971,6 +6115,18 @@ class AppointmentInfo$Type extends MessageType<AppointmentInfo> {
         /* grpc.DocumentCheck document_check = 12; */
         if (message.documentCheck !== 0)
             writer.tag(12, WireType.Varint).int32(message.documentCheck);
+        /* grpc.AppointmentKind kind = 13; */
+        if (message.kind !== 0)
+            writer.tag(13, WireType.Varint).int32(message.kind);
+        /* optional string arrived_at = 14; */
+        if (message.arrivedAt !== undefined)
+            writer.tag(14, WireType.LengthDelimited).string(message.arrivedAt);
+        /* bool confirmed = 15; */
+        if (message.confirmed !== false)
+            writer.tag(15, WireType.Varint).bool(message.confirmed);
+        /* string confirm_from = 16; */
+        if (message.confirmFrom !== "")
+            writer.tag(16, WireType.LengthDelimited).string(message.confirmFrom);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -6357,6 +6513,153 @@ class LinkSuggestionInfo$Type extends MessageType<LinkSuggestionInfo> {
  * @generated MessageType for protobuf message grpc.LinkSuggestionInfo
  */
 export const LinkSuggestionInfo = new LinkSuggestionInfo$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class RegisterWalkInRequest$Type extends MessageType<RegisterWalkInRequest> {
+    constructor() {
+        super("grpc.RegisterWalkInRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "practitioner_user_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "patient_id", kind: "scalar", oneof: "patient", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "new_patient", kind: "message", oneof: "patient", T: () => NewPatientInfo },
+            { no: 5, name: "document_check", kind: "enum", T: () => ["grpc.DocumentCheck", DocumentCheck, "DOCUMENT_CHECK_"] }
+        ]);
+    }
+    create(value?: PartialMessage<RegisterWalkInRequest>): RegisterWalkInRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        message.practitionerUserId = "";
+        message.patient = { oneofKind: undefined };
+        message.documentCheck = 0;
+        if (value !== undefined)
+            reflectionMergePartial<RegisterWalkInRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: RegisterWalkInRequest): RegisterWalkInRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                case /* string practitioner_user_id */ 2:
+                    message.practitionerUserId = reader.string();
+                    break;
+                case /* string patient_id */ 3:
+                    message.patient = {
+                        oneofKind: "patientId",
+                        patientId: reader.string()
+                    };
+                    break;
+                case /* grpc.NewPatientInfo new_patient */ 4:
+                    message.patient = {
+                        oneofKind: "newPatient",
+                        newPatient: NewPatientInfo.internalBinaryRead(reader, reader.uint32(), options, (message.patient as any).newPatient)
+                    };
+                    break;
+                case /* grpc.DocumentCheck document_check */ 5:
+                    message.documentCheck = reader.int32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: RegisterWalkInRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        /* string practitioner_user_id = 2; */
+        if (message.practitionerUserId !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.practitionerUserId);
+        /* string patient_id = 3; */
+        if (message.patient.oneofKind === "patientId")
+            writer.tag(3, WireType.LengthDelimited).string(message.patient.patientId);
+        /* grpc.NewPatientInfo new_patient = 4; */
+        if (message.patient.oneofKind === "newPatient")
+            NewPatientInfo.internalBinaryWrite(message.patient.newPatient, writer.tag(4, WireType.LengthDelimited).fork(), options).join();
+        /* grpc.DocumentCheck document_check = 5; */
+        if (message.documentCheck !== 0)
+            writer.tag(5, WireType.Varint).int32(message.documentCheck);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.RegisterWalkInRequest
+ */
+export const RegisterWalkInRequest = new RegisterWalkInRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class SetWalkInLimitRequest$Type extends MessageType<SetWalkInLimitRequest> {
+    constructor() {
+        super("grpc.SetWalkInLimitRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "practitioner_user_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "max_walk_ins_per_day", kind: "scalar", T: 5 /*ScalarType.INT32*/ }
+        ]);
+    }
+    create(value?: PartialMessage<SetWalkInLimitRequest>): SetWalkInLimitRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        message.practitionerUserId = "";
+        message.maxWalkInsPerDay = 0;
+        if (value !== undefined)
+            reflectionMergePartial<SetWalkInLimitRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: SetWalkInLimitRequest): SetWalkInLimitRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                case /* string practitioner_user_id */ 2:
+                    message.practitionerUserId = reader.string();
+                    break;
+                case /* int32 max_walk_ins_per_day */ 3:
+                    message.maxWalkInsPerDay = reader.int32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: SetWalkInLimitRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        /* string practitioner_user_id = 2; */
+        if (message.practitionerUserId !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.practitionerUserId);
+        /* int32 max_walk_ins_per_day = 3; */
+        if (message.maxWalkInsPerDay !== 0)
+            writer.tag(3, WireType.Varint).int32(message.maxWalkInsPerDay);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.SetWalkInLimitRequest
+ */
+export const SetWalkInLimitRequest = new SetWalkInLimitRequest$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class CheckInResponse$Type extends MessageType<CheckInResponse> {
     constructor() {
@@ -6758,9 +7061,13 @@ export const SchedulingApi = new ServiceType("grpc.SchedulingApi", [
     { name: "ListMyAppointments", options: {}, I: ListMyAppointmentsRequest, O: AppointmentList },
     { name: "ListClinicAppointments", options: {}, I: ListClinicAppointmentsRequest, O: AppointmentList },
     { name: "CancelAppointment", options: {}, I: AppointmentIdRequest, O: AppointmentInfo },
+    { name: "ConfirmAttendance", options: {}, I: AppointmentIdRequest, O: AppointmentInfo },
     { name: "RescheduleAppointment", options: {}, I: RescheduleAppointmentRequest, O: AppointmentInfo },
     { name: "CheckIn", options: {}, I: CheckInRequest, O: CheckInResponse },
     { name: "MarkNoShow", options: {}, I: AppointmentIdRequest, O: AppointmentInfo },
+    { name: "RegisterWalkIn", options: {}, I: RegisterWalkInRequest, O: CheckInResponse },
+    { name: "RejectWalkIn", options: {}, I: AppointmentIdRequest, O: AppointmentInfo },
+    { name: "SetWalkInLimit", options: {}, I: SetWalkInLimitRequest, O: ScheduleResponse },
     { name: "SuggestPatientLinks", options: {}, I: PatientLinkRequest, O: LinkSuggestions },
     { name: "LinkPatientAccount", options: {}, I: LinkPatientAccountRequest, O: PatientLinkResponse },
     { name: "UnlinkPatientAccount", options: {}, I: UnlinkPatientAccountRequest, O: PatientLinkResponse }

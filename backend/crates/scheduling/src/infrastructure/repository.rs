@@ -397,7 +397,7 @@ pub struct PgAppointmentRepository {
 const APPOINTMENT_COLUMNS: &str = "select id, network_id, organization_id, practitioner_user_id, \
      patient_id, lower(period), upper(period), status, version, booked_by, cancelled_by, \
      cancelled_at, arrived_by, arrived_at, document_check, noshow_by, noshow_at, kind, \
-     rejected_by, rejected_at \
+     rejected_by, rejected_at, confirmed_at, confirmed_by \
      from scheduling.appointment";
 
 fn appointment_types() -> Vec<Type> {
@@ -422,6 +422,8 @@ fn appointment_types() -> Vec<Type> {
         Type::String,
         Type::Uuid,
         Type::Timestamp,
+        Type::Timestamp,
+        Type::Uuid,
     ]
 }
 
@@ -457,6 +459,8 @@ fn map_appointment(mut row: Row) -> Result<Appointment, SchedulingError> {
         },
         rejected_by: row.opt_uuid()?,
         rejected_at: row.opt_instant()?,
+        confirmed_at: row.opt_instant()?,
+        confirmed_by: row.opt_uuid()?,
     })
 }
 
@@ -490,8 +494,9 @@ impl AppointmentRepository for PgAppointmentRepository {
             "with a as ( \
                insert into scheduling.appointment \
                  (id, network_id, organization_id, practitioner_user_id, patient_id, period, \
-                  status, version, booked_by) \
-               values ($1, $2, $3, $4, $5, tstzrange($6, $7, '[)'), $8, 1, $9) \
+                  status, version, booked_by, confirmed_at, confirmed_by) \
+               values ($1, $2, $3, $4, $5, tstzrange($6, $7, '[)'), $8, 1, $9, \
+                       nullif($13, '')::timestamptz, nullif($14, '')::uuid) \
                returning id) \
              insert into scheduling.reminder (id, network_id, appointment_id, due_at, status) \
              select $10, $2, a.id, $11, $12 from a",
@@ -508,6 +513,8 @@ impl AppointmentRepository for PgAppointmentRepository {
                 reminder.id.into(),
                 reminder.due_at.into(),
                 reminder.status.code().to_string().into(),
+                opt(appointment.confirmed_at),
+                opt(appointment.confirmed_by),
             ],
         )
         .await
@@ -610,7 +617,8 @@ impl AppointmentRepository for PgAppointmentRepository {
                cancelled_at = nullif($7, '')::timestamptz, arrived_by = nullif($8, '')::uuid, \
                arrived_at = nullif($9, '')::timestamptz, document_check = nullif($10, ''), \
                noshow_by = nullif($11, '')::uuid, noshow_at = nullif($12, '')::timestamptz, \
-               rejected_by = nullif($14, '')::uuid, rejected_at = nullif($15, '')::timestamptz \
+               rejected_by = nullif($14, '')::uuid, rejected_at = nullif($15, '')::timestamptz, \
+               confirmed_at = nullif($16, '')::timestamptz, confirmed_by = nullif($17, '')::uuid \
              where network_id = $1 and id = $2 and version = $13",
             vec![
                 a.network_id.into(),
@@ -628,6 +636,8 @@ impl AppointmentRepository for PgAppointmentRepository {
                 Value::I32(a.version),
                 opt(a.rejected_by),
                 opt(a.rejected_at),
+                opt(a.confirmed_at),
+                opt(a.confirmed_by),
             ],
         )
         .await?;

@@ -161,10 +161,19 @@ onMount(() => {
         <li class="py-3 flex flex-wrap items-center justify-between gap-3" data-appointment={a.id}>
           <div>
             <p class="font-medium text-gray-900">{formatTime(a.start, DEFAULT_TIMEZONE)} · {a.patientName ?? "Paciente"}</p>
-            <p class="text-sm text-gray-600">{a.practitionerName} · <span data-status>{APPOINTMENT_STATUS_LABELS[a.status]}</span></p>
+            <p class="text-sm text-gray-600">{a.practitionerName} · <span data-status>{APPOINTMENT_STATUS_LABELS[a.status]}</span>
+              {#if a.status === AppointmentStatus.BOOKED && isUpcoming(a.start)}
+                · <span class={a.confirmed ? "text-emerald-700" : "text-amber-700"} data-confirmation>{a.confirmed ? "Confirmada" : "Sin confirmar"}</span>
+              {/if}
+            </p>
           </div>
           {#if isReception && a.status === AppointmentStatus.BOOKED}
             <div class="flex flex-wrap items-center gap-2">
+              {#if !a.confirmed && isUpcoming(a.start)}
+                <button class="rounded-md border border-cyan-600 px-3 py-1 text-sm text-cyan-700" disabled={busy} onclick={() => act(() => schedulingApi.confirmAttendance(a.id), "Marcaste la cita como confirmada.")} type="button">
+                  Marcar confirmada
+                </button>
+              {/if}
               <select
                 aria-label="Documento del paciente"
                 class="rounded border border-gray-300 px-2 py-1 text-sm"

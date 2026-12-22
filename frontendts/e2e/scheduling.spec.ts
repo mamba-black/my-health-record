@@ -182,3 +182,32 @@ test("Recepción vincula un paciente registrado sin cuenta y él ve su cita ante
   await patientPage.goto("/appointments");
   await expect(patientPage.locator(`li[data-appointment="${appointmentId}"]`)).toBeVisible();
 });
+
+test("La cita con anticipación queda sin confirmar y recepción la confirma", async ({
+  page,
+}, testInfo) => {
+  const doctor = scheduledDoctor("confirma", testInfo.parallelIndex);
+  await signInAs(page, "patient-complete", workerEmail("agenda-confirma", testInfo.parallelIndex));
+  await page.goto(CLINIC);
+  await page.getByRole("tab", { name: doctor }).click();
+  // El último cupo de la ventana pública está a varios días.
+  const slot = page.getByTestId("slot-picker").locator("button[data-slot]").last();
+  const start = await slot.getAttribute("data-slot");
+  await slot.click();
+  await expect(page.getByText("Tu cita quedó reservada.")).toBeVisible();
+
+  await page.goto("/appointments");
+  const item = page.locator("li[data-appointment]").first();
+  await expect(item.locator("[data-confirmation]")).toHaveText("Te pediremos confirmar un día antes");
+  await expect(item.getByRole("button", { name: "Confirmar asistencia" })).toBeHidden();
+  await expect(page.getByRole("link", { name: "Reservar cita" })).toHaveAttribute("href", CLINIC);
+  const id = await item.getAttribute("data-appointment");
+
+  await signInAs(page, "receptionist-active", workerEmail("agenda-rec-confirma", testInfo.parallelIndex));
+  await page.goto("/clinic-agenda");
+  await page.getByLabel("Día").fill(new Date(start as string).toLocaleDateString("en-CA"));
+  const row = page.locator(`li[data-appointment="${id}"]`);
+  await expect(row.locator("[data-confirmation]")).toHaveText("Sin confirmar");
+  await row.getByRole("button", { name: "Marcar confirmada" }).click();
+  await expect(row.locator("[data-confirmation]")).toHaveText("Confirmada");
+});

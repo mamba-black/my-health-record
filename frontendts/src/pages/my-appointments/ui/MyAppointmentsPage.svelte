@@ -8,7 +8,8 @@ import {
 } from "$entities/appointment";
 import { SlotPicker } from "$features/book-appointment";
 import { type AppointmentInfo, AppointmentStatus, type SlotInfo, schedulingApi } from "$shared/api";
-import { log } from "$shared/lib";
+import { CLINIC_PUBLIC_PREFIX } from "$shared/config";
+import { log, rememberedClinicLink } from "$shared/lib";
 
 let appointments = $state<AppointmentInfo[]>([]);
 let loading = $state(true);
@@ -60,11 +61,35 @@ const reschedule = (a: AppointmentInfo, slot: SlotInfo) =>
     `Tu cita pasó al ${formatDateTime(slot.start, DEFAULT_TIMEZONE)}.`,
   );
 
+/** Clínicas donde puede reservar: la del enlace por el que entró y las de sus citas. */
+const bookingClinics = $derived.by(() => {
+  const clinics = new Map<string, string>();
+  const remembered = rememberedClinicLink();
+  if (remembered) clinics.set(remembered, "");
+  for (const a of appointments) clinics.set(a.clinicSubdomain, a.clinicName);
+  return [...clinics].map(([subdomain, name]) => ({ subdomain, name }));
+});
+
+/** Solo se pide confirmar desde un día antes (lo fija el servidor). */
+const canConfirm = (a: AppointmentInfo) =>
+  changeable(a) && !a.confirmed && Date.now() >= new Date(a.confirmFrom).getTime();
+
 onMount(load);
 </script>
 
 <div class="max-w-3xl mx-auto">
-  <h1 class="text-2xl font-semibold text-gray-900">Mis citas</h1>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h1 class="text-2xl font-semibold text-gray-900">Mis citas</h1>
+    {#if !loading}
+      <div class="flex flex-wrap gap-2">
+        {#each bookingClinics as c (c.subdomain)}
+          <a class="rounded-md bg-cyan-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-cyan-700" href="{CLINIC_PUBLIC_PREFIX}{c.subdomain}">
+            {bookingClinics.length > 1 ? `Reservar cita en ${c.name || c.subdomain}` : "Reservar cita"}
+          </a>
+        {/each}
+      </div>
+    {/if}
+  </div>
   {#if message}
     <p class="mt-4 p-3 rounded-md bg-emerald-50 border border-emerald-200 text-sm text-emerald-800" role="status">{message}</p>
   {/if}
@@ -85,9 +110,28 @@ onMount(load);
               <p class="font-medium text-gray-900 capitalize">{formatDateTime(a.start)}</p>
               <p class="text-sm text-gray-600">{a.practitionerName} · {a.clinicName}</p>
               <p class="text-xs text-gray-500" data-status>{APPOINTMENT_STATUS_LABELS[a.status]}</p>
+              {#if changeable(a)}
+                <p class="text-xs {a.confirmed ? 'text-emerald-700' : 'text-amber-700'}" data-confirmation>
+                  {a.confirmed
+                    ? "Asistencia confirmada"
+                    : canConfirm(a)
+                      ? "Falta que confirmes tu asistencia"
+                      : "Te pediremos confirmar un día antes"}
+                </p>
+              {/if}
             </div>
             {#if changeable(a)}
               <div class="flex gap-2">
+                {#if canConfirm(a)}
+                  <button
+                    class="rounded-md bg-cyan-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-cyan-700"
+                    disabled={busy}
+                    onclick={() => act(() => schedulingApi.confirmAttendance(a.id), "Confirmaste tu asistencia.")}
+                    type="button"
+                  >
+                    Confirmar asistencia
+                  </button>
+                {/if}
                 <button
                   class="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
                   disabled={busy}

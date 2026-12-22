@@ -29,6 +29,8 @@ pub enum SchedulingError {
     SlotNotOffered,
     #[error("La cita ya empezó")]
     AlreadyStarted,
+    #[error("Podrás confirmar tu asistencia desde un día antes de la cita")]
+    TooEarlyToConfirm,
     #[error("La cita todavía no empieza")]
     NotStarted,
     #[error("La llegada solo se registra el día de la cita")]
