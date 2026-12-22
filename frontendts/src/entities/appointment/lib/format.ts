@@ -6,6 +6,7 @@ export const APPOINTMENT_STATUS_LABELS: Record<AppointmentStatus, string> = {
   [AppointmentStatus.ARRIVED]: "Llegó",
   [AppointmentStatus.CANCELLED]: "Cancelada",
   [AppointmentStatus.NOSHOW]: "No asistió",
+  [AppointmentStatus.REJECTED]: "Rechazada",
 };
 
 /** Zona por defecto de las clínicas. */

@@ -23,7 +23,7 @@
 ## Decisions
 
 ### 1. Tabla propia `clinic_invitation`, no una membresía INVITED
-La invitación existe antes de saber quién la canjeará, así que no puede ser una fila de `membership`, que exige `user_id`. La migración `V11__invitaciones.sql` crea:
+La invitación existe antes de saber quién la canjeará, así que no puede ser una fila de `membership`, que exige `user_id`. La migración `V12__invitaciones.sql` crea:
 
 ```
 clinic_invitation(
@@ -86,4 +86,4 @@ Se usa la tabla `invitation_redeem_failure(user_id uuid, failed_at timestamptz)`
 
 ## Migration Plan
 
-`V11__invitaciones.sql` solo agrega tablas, no toca datos existentes. Se aplica con refinery al arrancar el backend, como `V9`. Para deshacerlo basta borrar las dos tablas y volver a la versión anterior del binario: ninguna otra tabla depende de ellas.
+`V12__invitaciones.sql` solo agrega tablas, no toca datos existentes. Se aplica con refinery al arrancar el backend, como `V9`. Para deshacerlo basta borrar las dos tablas y volver a la versión anterior del binario: ninguna otra tabla depende de ellas.

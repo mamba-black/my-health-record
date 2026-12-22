@@ -5,6 +5,7 @@ import type {
   CheckInResponse,
   DocumentCheck,
   LinkSuggestionInfo,
+  RegisterWalkInRequest,
   PublicClinic,
   PublicPractitioner,
   ScheduleResponse,
@@ -99,6 +100,19 @@ export const schedulingApi = {
     call(() => schedulingApiClient.rescheduleAppointment({ appointmentId, practitionerUserId, start })),
   checkIn: (appointmentId: string, documentCheck: DocumentCheck): Promise<CheckInResponse> =>
     call(() => schedulingApiClient.checkIn({ appointmentId, documentCheck })),
+  /** Atención inmediata sin cupo: queda como llegada en el turno vigente del médico. */
+  registerWalkIn: (request: RegisterWalkInRequest): Promise<CheckInResponse> =>
+    call(() => schedulingApiClient.registerWalkIn(request)),
+  /** Solo el médico de la agenda rechaza sus sobrecupos. */
+  rejectWalkIn: (appointmentId: string): Promise<AppointmentInfo> =>
+    call(() => schedulingApiClient.rejectWalkIn({ appointmentId })),
+  /** Dueño o administrador: tope diario de sobrecupos del médico (0 a 50). */
+  setWalkInLimit: (
+    organizationId: string,
+    practitionerUserId: string,
+    maxWalkInsPerDay: number,
+  ): Promise<ScheduleResponse> =>
+    call(() => schedulingApiClient.setWalkInLimit({ organizationId, practitionerUserId, maxWalkInsPerDay })),
   markNoShow: (appointmentId: string): Promise<AppointmentInfo> =>
     call(() => schedulingApiClient.markNoShow({ appointmentId })),
   suggestLinks: async (organizationId: string, patientId: string): Promise<LinkSuggestionInfo[]> =>

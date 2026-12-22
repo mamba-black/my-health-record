@@ -25,7 +25,7 @@ Hoy un médico o recepcionista que llega por el enlace de una clínica solo pued
 
 ## Impact
 
-- **Base de datos:** migración `V11` con la tabla `clinic_invitation` (hash del código, clínica, rol, vencimiento, emisor, canje y revocación) y el registro de intentos fallidos.
+- **Base de datos:** migración `V12` con la tabla `clinic_invitation` (hash del código, clínica, rol, vencimiento, emisor, canje y revocación) y el registro de intentos fallidos.
 - **Backend:** `crates/administration` (dominio de la invitación, repositorio con el Model de toasty y casos de uso para emitir, revocar, listar y canjear), `app_core::domain::access` (acciones protegidas `IssueInvitation` y `RedeemInvitation`) y `bin/clickcare` (handlers gRPC).
 - **API (`proto/api.proto`):** RPC `IssueInvitation`, `RevokeInvitation`, `ListInvitations` y `RedeemInvitation`. `SignUpRequest` no cambia: el alta canjea el código justo después, igual que hoy pide entrar.
 - **Frontend:** formulario de alta (`SignUpForm.svelte`), nueva ruta `/c/<subdominio>/unirse`, panel del personal (`features/clinic-staff`) para emitir, copiar y revocar invitaciones, y pruebas e2e.

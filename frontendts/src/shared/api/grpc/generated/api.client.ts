@@ -7,6 +7,8 @@ import type { PatientLinkResponse } from "./api";
 import type { LinkPatientAccountRequest } from "./api";
 import type { LinkSuggestions } from "./api";
 import type { PatientLinkRequest } from "./api";
+import type { SetWalkInLimitRequest } from "./api";
+import type { RegisterWalkInRequest } from "./api";
 import type { CheckInResponse } from "./api";
 import type { CheckInRequest } from "./api";
 import type { RescheduleAppointmentRequest } from "./api";
@@ -576,6 +578,25 @@ export interface ISchedulingApiClient {
      */
     markNoShow(input: AppointmentIdRequest, options?: RpcOptions): UnaryCall<AppointmentIdRequest, AppointmentInfo>;
     /**
+     * / Recepción registra un sobrecupo de atención inmediata: el paciente llegó sin
+     * / cita y el médico está de turno (`ACTION_REGISTER_WALK_IN`). Nace «llegó».
+     *
+     * @generated from protobuf rpc: RegisterWalkIn
+     */
+    registerWalkIn(input: RegisterWalkInRequest, options?: RpcOptions): UnaryCall<RegisterWalkInRequest, CheckInResponse>;
+    /**
+     * / El médico rechaza un sobrecupo de su propia agenda (`ACTION_REJECT_WALK_IN`).
+     *
+     * @generated from protobuf rpc: RejectWalkIn
+     */
+    rejectWalkIn(input: AppointmentIdRequest, options?: RpcOptions): UnaryCall<AppointmentIdRequest, AppointmentInfo>;
+    /**
+     * / El dueño o un administrador fija el límite diario de sobrecupos de un médico.
+     *
+     * @generated from protobuf rpc: SetWalkInLimit
+     */
+    setWalkInLimit(input: SetWalkInLimitRequest, options?: RpcOptions): UnaryCall<SetWalkInLimitRequest, ScheduleResponse>;
+    /**
      * / Cuentas con el mismo documento que un paciente registrado sin cuenta.
      *
      * @generated from protobuf rpc: SuggestPatientLinks
@@ -705,12 +726,40 @@ export class SchedulingApiClient implements ISchedulingApiClient, ServiceInfo {
         return stackIntercept<AppointmentIdRequest, AppointmentInfo>("unary", this._transport, method, opt, input);
     }
     /**
+     * / Recepción registra un sobrecupo de atención inmediata: el paciente llegó sin
+     * / cita y el médico está de turno (`ACTION_REGISTER_WALK_IN`). Nace «llegó».
+     *
+     * @generated from protobuf rpc: RegisterWalkIn
+     */
+    registerWalkIn(input: RegisterWalkInRequest, options?: RpcOptions): UnaryCall<RegisterWalkInRequest, CheckInResponse> {
+        const method = this.methods[12], opt = this._transport.mergeOptions(options);
+        return stackIntercept<RegisterWalkInRequest, CheckInResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * / El médico rechaza un sobrecupo de su propia agenda (`ACTION_REJECT_WALK_IN`).
+     *
+     * @generated from protobuf rpc: RejectWalkIn
+     */
+    rejectWalkIn(input: AppointmentIdRequest, options?: RpcOptions): UnaryCall<AppointmentIdRequest, AppointmentInfo> {
+        const method = this.methods[13], opt = this._transport.mergeOptions(options);
+        return stackIntercept<AppointmentIdRequest, AppointmentInfo>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * / El dueño o un administrador fija el límite diario de sobrecupos de un médico.
+     *
+     * @generated from protobuf rpc: SetWalkInLimit
+     */
+    setWalkInLimit(input: SetWalkInLimitRequest, options?: RpcOptions): UnaryCall<SetWalkInLimitRequest, ScheduleResponse> {
+        const method = this.methods[14], opt = this._transport.mergeOptions(options);
+        return stackIntercept<SetWalkInLimitRequest, ScheduleResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
      * / Cuentas con el mismo documento que un paciente registrado sin cuenta.
      *
      * @generated from protobuf rpc: SuggestPatientLinks
      */
     suggestPatientLinks(input: PatientLinkRequest, options?: RpcOptions): UnaryCall<PatientLinkRequest, LinkSuggestions> {
-        const method = this.methods[12], opt = this._transport.mergeOptions(options);
+        const method = this.methods[15], opt = this._transport.mergeOptions(options);
         return stackIntercept<PatientLinkRequest, LinkSuggestions>("unary", this._transport, method, opt, input);
     }
     /**
@@ -719,7 +768,7 @@ export class SchedulingApiClient implements ISchedulingApiClient, ServiceInfo {
      * @generated from protobuf rpc: LinkPatientAccount
      */
     linkPatientAccount(input: LinkPatientAccountRequest, options?: RpcOptions): UnaryCall<LinkPatientAccountRequest, PatientLinkResponse> {
-        const method = this.methods[13], opt = this._transport.mergeOptions(options);
+        const method = this.methods[16], opt = this._transport.mergeOptions(options);
         return stackIntercept<LinkPatientAccountRequest, PatientLinkResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -728,7 +777,7 @@ export class SchedulingApiClient implements ISchedulingApiClient, ServiceInfo {
      * @generated from protobuf rpc: UnlinkPatientAccount
      */
     unlinkPatientAccount(input: UnlinkPatientAccountRequest, options?: RpcOptions): UnaryCall<UnlinkPatientAccountRequest, PatientLinkResponse> {
-        const method = this.methods[14], opt = this._transport.mergeOptions(options);
+        const method = this.methods[17], opt = this._transport.mergeOptions(options);
         return stackIntercept<UnlinkPatientAccountRequest, PatientLinkResponse>("unary", this._transport, method, opt, input);
     }
 }

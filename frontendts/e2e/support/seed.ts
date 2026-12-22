@@ -11,7 +11,7 @@
 // - practitioner-invited-phone: igual, pero ya tiene teléfono.
 // - patient-with-practitioner-pending: rol preferido paciente y membresía de médico pendiente.
 // - patient-no-document: paciente con nombres, apellido y teléfono, sin documento.
-// - practitioner-scheduled: médico activo con horario de todos los días (00:00–23:30, 30 min)
+// - practitioner-scheduled: médico activo con horario de todos los días (00:00–23:59, 30 min; cubre cualquier hora para los sobrecupos)
 //   en la clínica e2e; su nombre incluye el correo para distinguirlo en paralelo.
 // - receptionist-active: recepcionista activo en la clínica e2e.
 const [scenario, email] = process.argv.slice(2);
@@ -125,7 +125,7 @@ async function publishSchedule(userId: string) {
   for (let weekday = 1; weekday <= 7; weekday++) {
     await sql`
       insert into scheduling.schedule_block (schedule_id, weekday, start_time, end_time)
-      values (${scheduleId}, ${weekday}, '00:00', '23:30')`;
+      values (${scheduleId}, ${weekday}, '00:00', '23:59')`;
   }
 }
 

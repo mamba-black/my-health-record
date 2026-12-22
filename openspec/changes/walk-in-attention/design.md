@@ -58,6 +58,6 @@ El caso de uso no crea fila en `scheduling.reminder` para un sobrecupo.
 
 ## Migration Plan
 
-1. Migración `V10__sobrecupos.sql` (`clinic-invitation-codes` pasa a `V11`: refinery no admite una versión menor que la última aplicada): añade `kind`, `rejected_by` y `rejected_at` a `appointment`, vuelve a crear la restricción `EXCLUDE` con el filtro por `kind`, y añade `max_walk_ins_per_day` a `schedule`. Las filas existentes quedan como `SCHEDULED` y con límite 3.
+1. Migración `V10__sobrecupos.sql` (`clinic-invitation-codes` pasa a `V12`: refinery no admite una versión menor que la última aplicada): añade `kind`, `rejected_by` y `rejected_at` a `appointment`, vuelve a crear la restricción `EXCLUDE` con el filtro por `kind`, y añade `max_walk_ins_per_day` a `schedule`. Las filas existentes quedan como `SCHEDULED` y con límite 3.
 2. Despliegue normal del backend y del frontend; los clientes viejos ignoran los campos nuevos.
 3. Rollback: una migración inversa, solo si no hay sobrecupos, que borra las columnas y restaura la restricción original.

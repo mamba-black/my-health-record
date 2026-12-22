@@ -22,9 +22,9 @@
 
 ## 4. Frontend
 
-- [ ] 4.1 Regenerar el cliente gRPC, añadir `registerWalkIn` y `rejectWalkIn` a `shared/api/scheduling`, y las acciones nuevas a `entities/profile/lib/catalog.ts`. Verificar con `bun run check`
-- [ ] 4.2 En `/clinic-agenda`: botón «Atender ahora» (médico de turno, paciente existente o nuevo, verificación del DNI) que muestra el aviso de límite o de fuera de turno, y la cola de llegados del día ordenada por hora de llegada con la etiqueta «Sobrecupo». Verificar con `bun run check` y a mano en el navegador
-- [ ] 4.3 En la agenda del médico: etiqueta de sobrecupo y acción «Rechazar»; los rechazados se muestran como tales a recepción. En la configuración del horario, el límite diario editable solo por el dueño o un administrador. Verificar con `bun run check`
+- [x] 4.1 Regenerar el cliente gRPC, añadir `registerWalkIn` y `rejectWalkIn` a `shared/api/scheduling`, y las acciones nuevas a `entities/profile/lib/catalog.ts`. Verificar con `bun run check`
+- [x] 4.2 En `/clinic-agenda`: botón «Atender ahora» (médico de turno, paciente existente o nuevo, verificación del DNI) que muestra el aviso de límite o de fuera de turno, y la cola de llegados del día ordenada por hora de llegada con la etiqueta «Sobrecupo». Verificar con `bun run check` y a mano en el navegador
+- [x] 4.3 En la agenda del médico: etiqueta de sobrecupo y acción «Rechazar»; los rechazados se muestran como tales a recepción. En la configuración del horario, el límite diario editable solo por el dueño o un administrador. Verificar con `bun run check`
 - [ ] 4.4 e2e en `frontendts/e2e`: recepción registra un sobrecupo de un paciente sin cuenta, aparece en la cola, el médico lo rechaza y desaparece. Verificar con la suite e2e en verde
 
 ## Workflow follow-up

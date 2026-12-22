@@ -2,7 +2,7 @@
 
 ## 1. Esquema y dependencias
 
-- [ ] 1.1 Crear `backend/migrations/V11__invitaciones.sql` con `clinic_invitation` (índice por `organization_id`, `code_hash` único) e `invitation_redeem_failure` (índice `(user_id, failed_at)`), y reflejarlo en el DBML de `backend/ddl/`. Verificar que el backend arranca y aplica `V11` en el Postgres local (podman `e2e-pg`)
+- [ ] 1.1 Crear `backend/migrations/V12__invitaciones.sql` con `clinic_invitation` (índice por `organization_id`, `code_hash` único) e `invitation_redeem_failure` (índice `(user_id, failed_at)`), y reflejarlo en el DBML de `backend/ddl/`. Verificar que el backend arranca y aplica `V12` en el Postgres local (podman `e2e-pg`)
 - [ ] 1.2 Agregar `sha2` y `rand` (con `OsRng`) a las dependencias del workspace usadas por `crates/administration`. Verificar con `cargo check --workspace`
 
 ## 2. Dominio de la invitación

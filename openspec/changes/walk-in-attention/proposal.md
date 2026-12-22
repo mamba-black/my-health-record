@@ -22,7 +22,7 @@ La agenda (`scheduling-appointments`) solo permite citas futuras en cupos libres
 ## Impact
 
 - **Dependencia:** este cambio se apoya en los requisitos que añade `scheduling-appointments` (agenda, cita, llegada y acciones de agenda). Hay que archivar `scheduling-appointments` antes de archivar este.
-- **Base de datos:** una nueva migración en `backend/migrations/` (`V10`; `clinic-invitation-codes` pasa a `V11`) añade a `scheduling.appointment` el tipo de cita y el estado de rechazo, excluye los sobrecupos de la restricción `EXCLUDE` y añade el límite diario a `scheduling.schedule`.
+- **Base de datos:** una nueva migración en `backend/migrations/` (`V10`; `clinic-invitation-codes` pasa a `V12`) añade a `scheduling.appointment` el tipo de cita y el estado de rechazo, excluye los sobrecupos de la restricción `EXCLUDE` y añade el límite diario a `scheduling.schedule`.
 - **Backend:** el crate `backend/crates/scheduling` (dominio, casos de uso y repositorio), la autorización de acciones en `bin/clickcare` y los nuevos RPC de `proto/api.proto`.
 - **Frontend:** `/clinic-agenda` (registro del sobrecupo y cola de llegados), la agenda del médico (etiqueta y rechazo) y el catálogo de acciones protegidas.
 - **Recordatorios:** un sobrecupo no genera recordatorio.

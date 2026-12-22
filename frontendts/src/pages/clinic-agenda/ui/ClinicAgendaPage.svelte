@@ -7,10 +7,12 @@ import {
   isUpcoming,
 } from "$entities/appointment";
 import { agendaClinics, loadProfileContext, profileContext } from "$entities/session";
-import { BookForPatientForm } from "$features/reception";
+import { BookForPatientForm, WalkInForm } from "$features/reception";
 import {
+  AppointmentKind,
   type AppointmentInfo,
   AppointmentStatus,
+  type CheckInResponse,
   DocumentCheck,
   type LinkSuggestionInfo,
   MembershipRole,
@@ -36,6 +38,15 @@ const isReception = $derived(
       m.status === MembershipStatus.ACTIVE &&
       [MembershipRole.OWNER, MembershipRole.ADMIN, MembershipRole.RECEPTIONIST].includes(m.role),
   ),
+);
+
+const today = () => new Date().toLocaleDateString("en-CA");
+const arrivedAt = (a: AppointmentInfo) => new Date(a.arrivedAt ?? a.start).getTime();
+/** Cola de llegados: en orden de llegada, con los sobrecupos mezclados. */
+const arrivals = $derived(
+  appointments
+    .filter((a) => a.status === AppointmentStatus.ARRIVED)
+    .sort((x, y) => arrivedAt(x) - arrivedAt(y)),
 );
 
 $effect(() => {
@@ -100,6 +111,20 @@ async function link(account: LinkSuggestionInfo) {
   suggestions = null;
 }
 
+async function walkInRegistered(result: CheckInResponse) {
+  errorMessage = null;
+  message = result.accountVerified
+    ? "Registraste el sobrecupo y el documento quedó verificado."
+    : "Registraste el sobrecupo: el paciente quedó en la cola de llegados.";
+  const appointment = result.appointment;
+  suggestions =
+    appointment && result.linkSuggestions.length > 0
+      ? { appointment, accounts: result.linkSuggestions }
+      : null;
+  if (day !== today()) day = today();
+  else await load();
+}
+
 onMount(() => {
   void loadProfileContext();
 });
@@ -147,12 +172,48 @@ onMount(() => {
       </div>
     {/if}
 
+    {#if isReception && clinic && day === today()}
+      <div class="mt-6">
+        {#key clinic.organizationId}
+          <WalkInForm onRegistered={walkInRegistered} organizationId={clinic.organizationId} subdomain={clinic.organizationSubdomain} />
+        {/key}
+      </div>
+    {/if}
+
+    {#if arrivals.length > 0}
+      <section class="mt-6" data-testid="arrivals">
+        <h2 class="text-lg font-semibold text-gray-900">Llegados</h2>
+        <ol class="mt-2 divide-y divide-gray-100 rounded-md border border-gray-200">
+          {#each arrivals as a (a.id)}
+            <li class="px-3 py-2 flex flex-wrap items-center justify-between gap-2" data-arrival={a.id}>
+              <span class="text-sm text-gray-800">
+                {formatTime(a.arrivedAt ?? a.start, DEFAULT_TIMEZONE)} · {a.patientName ?? "Paciente"} · {a.practitionerName}
+                {#if a.kind === AppointmentKind.WALK_IN}
+                  <span class="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800" data-walk-in>Sobrecupo</span>
+                {/if}
+              </span>
+              {#if isReception && a.kind === AppointmentKind.WALK_IN}
+                <button class="rounded-md border border-red-300 px-3 py-1 text-sm text-red-700" disabled={busy} onclick={() => act(() => schedulingApi.cancel(a.id), "Cancelaste el sobrecupo.")} type="button">
+                  Cancelar
+                </button>
+              {/if}
+            </li>
+          {/each}
+        </ol>
+      </section>
+    {/if}
+
     <ul class="mt-6 divide-y divide-gray-200">
       {#each appointments as a (a.id)}
         <li class="py-3 flex flex-wrap items-center justify-between gap-3" data-appointment={a.id}>
           <div>
             <p class="font-medium text-gray-900">{formatTime(a.start, DEFAULT_TIMEZONE)} · {a.patientName ?? "Paciente"}</p>
-            <p class="text-sm text-gray-600">{a.practitionerName} · <span data-status>{APPOINTMENT_STATUS_LABELS[a.status]}</span></p>
+            <p class="text-sm text-gray-600">
+              {a.practitionerName} · <span data-status>{APPOINTMENT_STATUS_LABELS[a.status]}</span>
+              {#if a.kind === AppointmentKind.WALK_IN}
+                <span class="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800">Sobrecupo</span>
+              {/if}
+            </p>
           </div>
           {#if isReception && a.status === AppointmentStatus.BOOKED}
             <div class="flex flex-wrap items-center gap-2">

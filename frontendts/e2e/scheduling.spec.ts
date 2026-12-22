@@ -169,3 +169,35 @@ test("Recepción vincula un paciente registrado sin cuenta y él ve su cita ante
   await patientPage.goto("/appointments");
   await expect(patientPage.locator(`li[data-appointment="${appointmentId}"]`)).toBeVisible();
 });
+
+// `walk-in-attention`: atención inmediata con sobrecupo.
+test("Recepción registra un sobrecupo y el médico lo rechaza", async ({ page, browser }, testInfo) => {
+  const doctor = scheduledDoctor("sobrecupo", testInfo.parallelIndex);
+  await signInAs(page, "receptionist-active", workerEmail("agenda-rec-sobrecupo", testInfo.parallelIndex));
+  await page.goto("/clinic-agenda");
+
+  const form = page.getByTestId("walk-in-form");
+  await form.getByLabel("Nombres del paciente").fill("Lucía");
+  await form.getByLabel("Apellido paterno del paciente").fill("Mamani");
+  await form.getByLabel("DNI del paciente").fill(uniqueDni());
+  await form.getByLabel("Teléfono del paciente").fill("987654322");
+  await form.getByLabel("Médico").selectOption({ label: doctor });
+  await form.getByRole("button", { name: "Atender ahora" }).click();
+  await expect(page.getByRole("status")).toContainText("Registraste el sobrecupo");
+  const arrival = page.getByTestId("arrivals").locator("li", { hasText: "Lucía Mamani" });
+  await expect(arrival.locator("[data-walk-in]")).toHaveText("Sobrecupo");
+
+  // El médico ve el sobrecupo en su agenda y lo rechaza.
+  const doctorPage = await (await browser.newContext()).newPage();
+  await signInExisting(doctorPage, doctorEmail("sobrecupo", testInfo.parallelIndex));
+  await doctorPage.goto("/schedule");
+  const item = doctorPage.locator("li[data-appointment]", { hasText: "Lucía Mamani" });
+  await item.getByRole("button", { name: "Rechazar" }).click();
+  await expect(doctorPage.getByRole("status").last()).toContainText("Rechazaste el sobrecupo");
+  await expect(item.locator("[data-status]")).toHaveText("Rechazada");
+
+  // Ya no aparece en la cola de llegados de recepción.
+  await page.reload();
+  await expect(page.getByTestId("walk-in-form")).toBeVisible();
+  await expect(page.locator("[data-arrival]", { hasText: "Lucía Mamani" })).toHaveCount(0);
+});
