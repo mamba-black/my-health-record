@@ -95,8 +95,21 @@ test("Recepción reserva por un paciente sin cuenta y registra su llegada", asyn
   await form.getByLabel("DNI del paciente").fill(uniqueDni());
   await form.getByLabel("Teléfono del paciente").fill("987654321");
   await form.getByLabel("Médico").selectOption({ label: doctor });
-  await form.locator("button[data-slot]").first().click();
+  const first = form.locator("button[data-slot]").first();
+  const taken = await first.getAttribute("data-slot");
+  await first.click();
   await expect(form.getByRole("status")).toContainText("Reservaste para Rosa Quispe");
+  // El cupo ocupado deja de ofrecerse.
+  await expect(form.locator(`button[data-slot="${taken}"]`)).toHaveCount(0);
+
+  // El mismo paciente vuelve: se busca y se le reserva sin registrarlo otra vez.
+  await form.getByLabel("Buscar paciente registrado").fill("Quispe");
+  await form.getByRole("button", { name: "Buscar" }).click();
+  await form.getByRole("button", { name: "Rosa Quispe" }).first().click();
+  await expect(form.getByTestId("selected-patient")).toContainText("Rosa Quispe");
+  await form.locator("button[data-slot]").first().click();
+  await expect(form.getByTestId("selected-patient")).toBeHidden();
+  await expect(form.getByRole("alert")).toBeHidden();
 });
 
 test("El médico publica su horario y ve el enlace de su clínica", async ({ page }, testInfo) => {

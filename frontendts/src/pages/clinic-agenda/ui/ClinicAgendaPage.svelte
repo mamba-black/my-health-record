@@ -28,6 +28,15 @@ let errorMessage = $state<string | null>(null);
 let checks = $state<Record<string, DocumentCheck>>({});
 let suggestions = $state<{ appointment: AppointmentInfo; accounts: LinkSuggestionInfo[] } | null>(null);
 
+/** El backend solo deja buscar pacientes al médico y a recepción. */
+const canSearch = $derived(
+  ($profileContext?.memberships ?? []).some(
+    (m) =>
+      m.organizationId === selected &&
+      m.status === MembershipStatus.ACTIVE &&
+      [MembershipRole.PRACTITIONER, MembershipRole.RECEPTIONIST].includes(m.role),
+  ),
+);
 const clinic = $derived($agendaClinics.find((m) => m.organizationId === selected));
 const isReception = $derived(
   ($profileContext?.memberships ?? []).some(
@@ -189,6 +198,7 @@ onMount(() => {
       <div class="mt-8">
         {#key clinic.organizationId}
           <BookForPatientForm
+            {canSearch}
             onBooked={() => void load()}
             onlyPractitioner={isReception ? null : ($profileContext?.memberships.find((m) => m.organizationId === selected)?.userId ?? null)}
             organizationId={clinic.organizationId}

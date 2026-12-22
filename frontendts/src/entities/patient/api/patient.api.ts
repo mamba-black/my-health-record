@@ -11,3 +11,17 @@ export async function getPatientById(id: string): Promise<Patient> {
   log.debug("GetPatientById response received:", response);
   return mapGrpcPatientToDomain(response);
 }
+
+/** Busca por nombre o documento en la clínica del subdominio indicado. */
+export async function searchClinicPatients(
+  text: string,
+  clinicSubdomain: string,
+): Promise<Patient[]> {
+  const { response } = await withSession(() =>
+    patientApiClient.searchPatient(
+      { name: text.trim() },
+      { meta: { "x-subdomain": clinicSubdomain } },
+    ),
+  );
+  return response.patients.map(mapGrpcPatientToDomain);
+}
