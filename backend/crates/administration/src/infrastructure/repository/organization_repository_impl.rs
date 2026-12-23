@@ -30,6 +30,7 @@ pub struct OrganizationRecord {
     pub ipress_code: Option<String>,
     pub timezone: String,
     pub address: Option<String>,
+    pub custom_domain: Option<String>,
     #[auto]
     pub created_at: jiff::Timestamp,
     #[update(jiff::Timestamp::now())]
@@ -56,6 +57,7 @@ impl TryFrom<OrganizationRecord> for Organization {
             ipress_code: non_empty(record.ipress_code),
             timezone: record.timezone,
             address: non_empty(record.address),
+            custom_domain: non_empty(record.custom_domain),
         })
     }
 }
@@ -137,6 +139,7 @@ impl OrganizationRepository for OrganizationRepositoryImpl {
             ipress_code: organization.ipress_code.clone(),
             timezone: organization.timezone.clone(),
             address: organization.address.clone(),
+            custom_domain: organization.custom_domain.clone(),
         })
         .exec(&mut self.db.clone())
         .await

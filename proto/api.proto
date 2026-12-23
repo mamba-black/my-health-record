@@ -672,6 +672,8 @@ message ListClinicsRequest {}
 message ClinicOption {
     string subdomain = 1;
     string name = 2;
+    /// Dominio propio de la clínica, si tiene uno.
+    optional string custom_domain = 3;
 }
 
 message PublicClinics {

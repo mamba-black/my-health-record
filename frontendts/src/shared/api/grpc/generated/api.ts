@@ -1191,6 +1191,12 @@ export interface ClinicOption {
      * @generated from protobuf field: string name = 2
      */
     name: string;
+    /**
+     * / Dominio propio de la clínica, si tiene uno.
+     *
+     * @generated from protobuf field: optional string custom_domain = 3
+     */
+    customDomain?: string;
 }
 /**
  * @generated from protobuf message grpc.PublicClinics
@@ -5035,7 +5041,8 @@ class ClinicOption$Type extends MessageType<ClinicOption> {
     constructor() {
         super("grpc.ClinicOption", [
             { no: 1, name: "subdomain", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 2, name: "name", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 2, name: "name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "custom_domain", kind: "scalar", opt: true, T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     create(value?: PartialMessage<ClinicOption>): ClinicOption {
@@ -5057,6 +5064,9 @@ class ClinicOption$Type extends MessageType<ClinicOption> {
                 case /* string name */ 2:
                     message.name = reader.string();
                     break;
+                case /* optional string custom_domain */ 3:
+                    message.customDomain = reader.string();
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -5075,6 +5085,9 @@ class ClinicOption$Type extends MessageType<ClinicOption> {
         /* string name = 2; */
         if (message.name !== "")
             writer.tag(2, WireType.LengthDelimited).string(message.name);
+        /* optional string custom_domain = 3; */
+        if (message.customDomain !== undefined)
+            writer.tag(3, WireType.LengthDelimited).string(message.customDomain);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

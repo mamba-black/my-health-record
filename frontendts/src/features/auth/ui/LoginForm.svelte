@@ -76,7 +76,7 @@ let role = $state<LoginRole>("patient");
 /** Valor del selector para quien no encuentra su clínica: se busca solo por correo. */
 const NOT_LISTED = "-";
 
-// Con subdominio en el host no hay nada que preguntar.
+// Si el host dice la clínica (subdominio o dominio propio) no hay nada que preguntar.
 let hostClinic = $state("");
 let clinics = $state<ClinicOption[]>([]);
 let selectedClinic = $state("");
@@ -193,6 +193,10 @@ const loadClinics = async () => {
   if (hostClinic) return;
   try {
     clinics = await publicSchedulingApi.listClinics();
+    // La clínica puede tener dominio propio: entonces el host ya la dice.
+    const host = window.location.hostname.toLowerCase().replace(/^www\./, "");
+    hostClinic = clinics.find((c) => c.customDomain === host)?.subdomain ?? "";
+    if (hostClinic) return;
     const remembered = rememberedClinicLink();
     if (clinics.some((c) => c.subdomain === remembered)) selectedClinic = remembered;
   } catch (error) {

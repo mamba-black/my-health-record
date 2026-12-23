@@ -20,6 +20,7 @@ pub struct ClinicInfo {
     pub status: ClinicStatus,
     pub zone: Zone,
     pub address: Option<String>,
+    pub custom_domain: Option<String>,
 }
 
 /// Médico activo de una clínica, con lo único que se muestra al público.

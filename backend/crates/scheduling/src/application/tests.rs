@@ -136,6 +136,7 @@ fn add_clinic(d: &Doubles, network: Uuid, subdomain: &str, status: ClinicStatus)
         status,
         zone: lima(),
         address: Some("Av. Aviación 123".into()),
+        custom_domain: None,
     };
     d.clinics.clinics.lock().unwrap().push(clinic.clone());
     clinic

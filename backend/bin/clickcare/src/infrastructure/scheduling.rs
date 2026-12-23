@@ -57,6 +57,7 @@ fn clinic_info(organization: Organization) -> ClinicInfo {
         name: organization.trade_name.unwrap_or(organization.name),
         status: organization.status,
         address: organization.address,
+        custom_domain: organization.custom_domain,
     }
 }
 

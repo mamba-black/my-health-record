@@ -227,6 +227,7 @@ impl PublicSchedulingApi for PublicSchedulingApiImpl {
                 .map(|clinic| grpc::ClinicOption {
                     subdomain: clinic.subdomain,
                     name: clinic.name,
+                    custom_domain: clinic.custom_domain,
                 })
                 .collect(),
         }))

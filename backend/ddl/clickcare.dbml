@@ -112,6 +112,7 @@ Table administration.organization {
   // Ubicación y zona horaria (V8)
   timezone text [not null, default: 'America/Lima']
   address varchar(300)
+  custom_domain text [unique, note: 'Dominio propio en minúsculas']
 
   created_at timestamptz [default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [default: `CURRENT_TIMESTAMP`]

@@ -31,6 +31,8 @@ pub struct Organization {
     pub timezone: String,
     /// Dirección de la clínica (va en los recordatorios).
     pub address: Option<String>,
+    /// Dominio propio (`miclinica.com`), si la clínica tiene uno.
+    pub custom_domain: Option<String>,
 }
 
 /// Zona horaria por defecto de una clínica.
@@ -67,6 +69,7 @@ impl Organization {
             ipress_code: None,
             timezone: DEFAULT_TIMEZONE.to_string(),
             address: None,
+            custom_domain: None,
         }
     }
 
