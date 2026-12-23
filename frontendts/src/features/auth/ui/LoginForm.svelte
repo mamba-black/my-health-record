@@ -7,10 +7,23 @@ import {
   verifyClinicMembership,
 } from "$entities/session";
 import { fieldList, ROLE_HABITUAL_PURPOSE } from "$entities/profile";
-import { type SessionTokens, type SignInResponse, UserApiError } from "$shared/api";
+import {
+  type ClinicOption,
+  publicSchedulingApi,
+  type SessionTokens,
+  type SignInResponse,
+  UserApiError,
+} from "$shared/api";
 import { signInWithGoogle } from "../api/auth.api";
 import { COMPLETE_PROFILE, GOOGLE_CLIENT_ID, PORTAL, SIGNUP } from "$shared/config";
-import { decodeGoogleJwt, log } from "$shared/lib";
+import {
+  clinicSubdomainFromHost,
+  decodeGoogleJwt,
+  log,
+  rememberClinicLink,
+  rememberedClinicLink,
+} from "$shared/lib";
+import { env } from "$env/dynamic/public";
 
 interface GoogleCredentialResponse {
   credential?: string;
@@ -60,7 +73,13 @@ type LoginRole = "patient" | "clinic";
 let { initialRole = "patient" }: { initialRole?: LoginRole } = $props();
 
 let role = $state<LoginRole>("patient");
-let selectedTenant = $state("clinica-san-lucas");
+/** Valor del selector para quien no encuentra su clínica: se busca solo por correo. */
+const NOT_LISTED = "-";
+
+// Con subdominio en el host no hay nada que preguntar.
+let hostClinic = $state("");
+let clinics = $state<ClinicOption[]>([]);
+let selectedClinic = $state("");
 let email = $state("");
 let password = $state("");
 let googleButtonContainer: HTMLDivElement | undefined = $state();
@@ -96,10 +115,16 @@ const handleGoogleCredentialResponse = async (
   log.info("Google GIS/FedCM JWT credential received", claims?.email);
 
   errorMessage = null;
+  if (!hostClinic && role === "clinic" && !selectedClinic) {
+    errorMessage = "Selecciona tu clínica antes de continuar.";
+    return;
+  }
+  const clinic = hostClinic || (selectedClinic === NOT_LISTED ? "" : selectedClinic);
   isSubmitting = true;
 
   try {
-    const result = await signInWithGoogle(idToken);
+    const result = await signInWithGoogle(idToken, clinic || undefined);
+    if (clinic) rememberClinicLink(clinic);
 
     const displayName =
       result.givenName || claims?.given_name || claims?.name || result.email;
@@ -140,11 +165,17 @@ const handleGoogleCredentialResponse = async (
         picture: claims?.picture,
         providerId: "google.com",
       });
+      if (clinic) rememberClinicLink(clinic);
       await goto(SIGNUP);
       return;
     }
 
     log.error("Error durante la validación de usuario con Google:", error);
+    if (error instanceof UserApiError && error.code === "FAILED_PRECONDITION" && !clinic) {
+      errorMessage =
+        "Tu correo está en varias clínicas. Selecciona la tuya y vuelve a intentarlo.";
+      return;
+    }
     errorMessage =
       error instanceof Error
         ? error.message
@@ -154,7 +185,24 @@ const handleGoogleCredentialResponse = async (
   }
 };
 
+const loadClinics = async () => {
+  hostClinic = clinicSubdomainFromHost(
+    window.location.hostname,
+    env.PUBLIC_APP_DOMAIN || "clickcare.com",
+  );
+  if (hostClinic) return;
+  try {
+    clinics = await publicSchedulingApi.listClinics();
+    const remembered = rememberedClinicLink();
+    if (clinics.some((c) => c.subdomain === remembered)) selectedClinic = remembered;
+  } catch (error) {
+    log.error("No se pudo cargar la lista de clínicas", error);
+  }
+};
+
 onMount(() => {
+  void loadClinics();
+
   const initGoogleGis = () => {
     const googleId = getGoogleId();
     if (!googleId) return;
@@ -264,7 +312,7 @@ const loginHandler = (event: Event) => {
   <p class="text-xs text-slate-500 mt-1">
     {role === "patient"
       ? "Accede a tus recetas, resultados de laboratorio y resumen médico IPS."
-      : "Selecciona tu organización (Tenant) e inicia sesión con credenciales clínicas."}
+      : "Selecciona tu clínica e inicia sesión con tu cuenta."}
   </p>
 
   {#if errorMessage}
@@ -280,19 +328,21 @@ const loginHandler = (event: Event) => {
   {/if}
 
   <form onsubmit={loginHandler} class="mt-5 space-y-4">
-    {#if role === "clinic"}
+    {#if !hostClinic}
       <div>
-        <label for="login-tenant" class="block text-xs font-semibold text-slate-700 mb-1">
-          Organización / Tenant Clínico
+        <label for="login-clinic" class="block text-xs font-semibold text-slate-700 mb-1">
+          {role === "clinic" ? "Tu clínica" : "Tu clínica (opcional)"}
         </label>
         <select
-          id="login-tenant"
-          bind:value={selectedTenant}
+          id="login-clinic"
+          bind:value={selectedClinic}
           class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
         >
-          <option value="clinica-san-lucas">Clínica San Lucas (tenant-01)</option>
-          <option value="centro-medico-norte">Centro Médico Norte (tenant-02)</option>
-          <option value="hospital-metropolitano">Hospital Metropolitano (tenant-03)</option>
+          <option value="">Selecciona tu clínica</option>
+          {#each clinics as clinic (clinic.subdomain)}
+            <option value={clinic.subdomain}>{clinic.name}</option>
+          {/each}
+          <option value={NOT_LISTED}>Mi clínica no está en la lista</option>
         </select>
       </div>
     {/if}

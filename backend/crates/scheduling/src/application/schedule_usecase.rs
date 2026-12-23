@@ -164,6 +164,11 @@ impl ScheduleUseCases {
 
     // ─── Público ───────────────────────────────────────────────────────────
 
+    /// Clínicas activas, para elegir la propia al iniciar sesión.
+    pub async fn public_clinics(&self) -> Result<Vec<ClinicInfo>, SchedulingError> {
+        self.state.clinics.active_clinics().await
+    }
+
     /// Clínica por su enlace, en cualquier estado (la página dice si aún no atiende).
     pub async fn public_clinic(&self, subdomain: &str) -> Result<ClinicInfo, SchedulingError> {
         self.state

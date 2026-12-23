@@ -136,6 +136,10 @@ impl OrganizationRepository for InMemoryOrganizationRepository {
             .map(|o| (o.id, o.network_id)))
     }
 
+        async fn find_active(&self) -> Result<Vec<Organization>, ClickCareError> {
+            Ok(Vec::new())
+        }
+
     async fn save(&self, organization: &Organization) -> Result<(), ClickCareError> {
         self.organizations
             .lock()

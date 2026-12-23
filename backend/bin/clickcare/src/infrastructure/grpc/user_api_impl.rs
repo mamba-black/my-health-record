@@ -187,7 +187,12 @@ impl UserApi for UserApiImpl {
             Some(subdomain) => Some(
                 self.subdomain_resolver
                     .resolve_subdomain(&subdomain)
-                    .await?
+                    .await
+                    // NOT_FOUND significa «cuenta sin registrar»: no usarlo aquí.
+                    .map_err(|status| match status.code() {
+                        Code::NotFound => Status::invalid_argument(status.message()),
+                        _ => status,
+                    })?
                     .0,
             ),
             None => None,

@@ -29,6 +29,8 @@ import type { AvailabilityRequest } from "./api";
 import type { PublicPractitioners } from "./api";
 import type { PublicClinic } from "./api";
 import type { ClinicLinkRequest } from "./api";
+import type { PublicClinics } from "./api";
+import type { ListClinicsRequest } from "./api";
 import { ClinicApi } from "./api";
 import type { ClinicMembers } from "./api";
 import type { RequestMembershipRequest } from "./api";
@@ -451,6 +453,12 @@ export class ClinicApiClient implements IClinicApiClient, ServiceInfo {
  */
 export interface IPublicSchedulingApiClient {
     /**
+     * / Clínicas activas, para elegir la propia al iniciar sesión.
+     *
+     * @generated from protobuf rpc: ListClinics
+     */
+    listClinics(input: ListClinicsRequest, options?: RpcOptions): UnaryCall<ListClinicsRequest, PublicClinics>;
+    /**
      * / Clínica por su enlace (subdominio), en cualquier estado.
      *
      * @generated from protobuf rpc: GetClinic
@@ -481,12 +489,21 @@ export class PublicSchedulingApiClient implements IPublicSchedulingApiClient, Se
     constructor(private readonly _transport: RpcTransport) {
     }
     /**
+     * / Clínicas activas, para elegir la propia al iniciar sesión.
+     *
+     * @generated from protobuf rpc: ListClinics
+     */
+    listClinics(input: ListClinicsRequest, options?: RpcOptions): UnaryCall<ListClinicsRequest, PublicClinics> {
+        const method = this.methods[0], opt = this._transport.mergeOptions(options);
+        return stackIntercept<ListClinicsRequest, PublicClinics>("unary", this._transport, method, opt, input);
+    }
+    /**
      * / Clínica por su enlace (subdominio), en cualquier estado.
      *
      * @generated from protobuf rpc: GetClinic
      */
     getClinic(input: ClinicLinkRequest, options?: RpcOptions): UnaryCall<ClinicLinkRequest, PublicClinic> {
-        const method = this.methods[0], opt = this._transport.mergeOptions(options);
+        const method = this.methods[1], opt = this._transport.mergeOptions(options);
         return stackIntercept<ClinicLinkRequest, PublicClinic>("unary", this._transport, method, opt, input);
     }
     /**
@@ -495,7 +512,7 @@ export class PublicSchedulingApiClient implements IPublicSchedulingApiClient, Se
      * @generated from protobuf rpc: ListPractitioners
      */
     listPractitioners(input: ClinicLinkRequest, options?: RpcOptions): UnaryCall<ClinicLinkRequest, PublicPractitioners> {
-        const method = this.methods[1], opt = this._transport.mergeOptions(options);
+        const method = this.methods[2], opt = this._transport.mergeOptions(options);
         return stackIntercept<ClinicLinkRequest, PublicPractitioners>("unary", this._transport, method, opt, input);
     }
     /**
@@ -504,7 +521,7 @@ export class PublicSchedulingApiClient implements IPublicSchedulingApiClient, Se
      * @generated from protobuf rpc: GetAvailability
      */
     getAvailability(input: AvailabilityRequest, options?: RpcOptions): UnaryCall<AvailabilityRequest, Availability> {
-        const method = this.methods[2], opt = this._transport.mergeOptions(options);
+        const method = this.methods[3], opt = this._transport.mergeOptions(options);
         return stackIntercept<AvailabilityRequest, Availability>("unary", this._transport, method, opt, input);
     }
 }

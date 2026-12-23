@@ -31,6 +31,9 @@ pub trait OrganizationRepository: Send + Sync {
         subdomain: &str,
     ) -> Result<Option<(Uuid, Uuid)>, ClickCareError>;
 
+    /// Organizaciones activas, ordenadas por nombre.
+    async fn find_active(&self) -> Result<Vec<Organization>, ClickCareError>;
+
     /// Persiste la organización.
     async fn save(&self, organization: &Organization) -> Result<(), ClickCareError>;
 

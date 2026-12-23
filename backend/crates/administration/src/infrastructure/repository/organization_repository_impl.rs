@@ -104,6 +104,24 @@ impl OrganizationRepository for OrganizationRepositoryImpl {
             )))
     }
 
+    async fn find_active(&self) -> Result<Vec<Organization>, ClickCareError> {
+        let records = OrganizationRecord::all()
+            .filter(
+                OrganizationRecord::fields()
+                    .status()
+                    .eq(ClinicStatus::Active.code().to_string()),
+            )
+            .exec(&mut self.db.clone())
+            .await
+            .map_err(db_error("Error al listar las organizaciones activas".to_string()))?;
+        let mut organizations = records
+            .into_iter()
+            .map(Organization::try_from)
+            .collect::<Result<Vec<_>, _>>()?;
+        organizations.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(organizations)
+    }
+
     async fn save(&self, organization: &Organization) -> Result<(), ClickCareError> {
         toasty::create!(OrganizationRecord {
             id: organization.id,

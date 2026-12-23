@@ -3,6 +3,7 @@ import type {
   AppointmentInfo,
   BookForPatientRequest,
   CheckInResponse,
+  ClinicOption,
   DocumentCheck,
   LinkSuggestionInfo,
   RegisterWalkInRequest,
@@ -34,6 +35,8 @@ const open = async <T>(run: () => PromiseLike<{ response: T }>): Promise<T> => {
 
 /** Agenda pública de una clínica: no exige sesión. Fechas RFC 3339 (UTC). */
 export const publicSchedulingApi = {
+  listClinics: async (): Promise<ClinicOption[]> =>
+    (await open(() => publicSchedulingApiClient.listClinics({}))).clinics,
   getClinic: (subdomain: string): Promise<PublicClinic> =>
     open(() => publicSchedulingApiClient.getClinic({ subdomain })),
   listPractitioners: async (subdomain: string): Promise<PublicPractitioner[]> =>

@@ -74,6 +74,17 @@ impl ClinicDirectory for ClinicDirectoryAdapter {
         self.by_id(&id).await
     }
 
+    async fn active_clinics(&self) -> Result<Vec<ClinicInfo>, SchedulingError> {
+        Ok(self
+            .organizations
+            .find_active()
+            .await
+            .map_err(unknown)?
+            .into_iter()
+            .map(clinic_info)
+            .collect())
+    }
+
     async fn by_id(&self, organization_id: &Uuid) -> Result<Option<ClinicInfo>, SchedulingError> {
         Ok(self
             .organizations

@@ -1175,6 +1175,33 @@ export interface ClinicLinkRequest {
     subdomain: string;
 }
 /**
+ * @generated from protobuf message grpc.ListClinicsRequest
+ */
+export interface ListClinicsRequest {
+}
+/**
+ * @generated from protobuf message grpc.ClinicOption
+ */
+export interface ClinicOption {
+    /**
+     * @generated from protobuf field: string subdomain = 1
+     */
+    subdomain: string;
+    /**
+     * @generated from protobuf field: string name = 2
+     */
+    name: string;
+}
+/**
+ * @generated from protobuf message grpc.PublicClinics
+ */
+export interface PublicClinics {
+    /**
+     * @generated from protobuf field: repeated grpc.ClinicOption clinics = 1
+     */
+    clinics: ClinicOption[];
+}
+/**
  * @generated from protobuf message grpc.PublicClinic
  */
 export interface PublicClinic {
@@ -4966,6 +4993,146 @@ class ClinicLinkRequest$Type extends MessageType<ClinicLinkRequest> {
  */
 export const ClinicLinkRequest = new ClinicLinkRequest$Type();
 // @generated message type with reflection information, may provide speed optimized methods
+class ListClinicsRequest$Type extends MessageType<ListClinicsRequest> {
+    constructor() {
+        super("grpc.ListClinicsRequest", []);
+    }
+    create(value?: PartialMessage<ListClinicsRequest>): ListClinicsRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        if (value !== undefined)
+            reflectionMergePartial<ListClinicsRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ListClinicsRequest): ListClinicsRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: ListClinicsRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.ListClinicsRequest
+ */
+export const ListClinicsRequest = new ListClinicsRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ClinicOption$Type extends MessageType<ClinicOption> {
+    constructor() {
+        super("grpc.ClinicOption", [
+            { no: 1, name: "subdomain", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "name", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<ClinicOption>): ClinicOption {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.subdomain = "";
+        message.name = "";
+        if (value !== undefined)
+            reflectionMergePartial<ClinicOption>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ClinicOption): ClinicOption {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string subdomain */ 1:
+                    message.subdomain = reader.string();
+                    break;
+                case /* string name */ 2:
+                    message.name = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: ClinicOption, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string subdomain = 1; */
+        if (message.subdomain !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.subdomain);
+        /* string name = 2; */
+        if (message.name !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.name);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.ClinicOption
+ */
+export const ClinicOption = new ClinicOption$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class PublicClinics$Type extends MessageType<PublicClinics> {
+    constructor() {
+        super("grpc.PublicClinics", [
+            { no: 1, name: "clinics", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => ClinicOption }
+        ]);
+    }
+    create(value?: PartialMessage<PublicClinics>): PublicClinics {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.clinics = [];
+        if (value !== undefined)
+            reflectionMergePartial<PublicClinics>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: PublicClinics): PublicClinics {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated grpc.ClinicOption clinics */ 1:
+                    message.clinics.push(ClinicOption.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: PublicClinics, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated grpc.ClinicOption clinics = 1; */
+        for (let i = 0; i < message.clinics.length; i++)
+            ClinicOption.internalBinaryWrite(message.clinics[i], writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.PublicClinics
+ */
+export const PublicClinics = new PublicClinics$Type();
+// @generated message type with reflection information, may provide speed optimized methods
 class PublicClinic$Type extends MessageType<PublicClinic> {
     constructor() {
         super("grpc.PublicClinic", [
@@ -7044,6 +7211,7 @@ export const ClinicApi = new ServiceType("grpc.ClinicApi", [
  * @generated ServiceType for protobuf service grpc.PublicSchedulingApi
  */
 export const PublicSchedulingApi = new ServiceType("grpc.PublicSchedulingApi", [
+    { name: "ListClinics", options: {}, I: ListClinicsRequest, O: PublicClinics },
     { name: "GetClinic", options: {}, I: ClinicLinkRequest, O: PublicClinic },
     { name: "ListPractitioners", options: {}, I: ClinicLinkRequest, O: PublicPractitioners },
     { name: "GetAvailability", options: {}, I: AvailabilityRequest, O: Availability }

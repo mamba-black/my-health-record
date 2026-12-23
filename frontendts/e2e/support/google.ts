@@ -61,13 +61,24 @@ export const stubGoogleIdentity = (page: Page) =>
     };
   });
 
-/** Abre el login y entrega el token al formulario, como hace Google al elegir una cuenta. */
+export const gotoLogin = async (page: Page) => {
+  await page.goto("/login", { waitUntil: "networkidle" });
+  await page.waitForFunction(
+    () => !!(window as GoogleWindow).completeGoogleSignIn,
+  );
+};
+
+/** Entrega el token al formulario, como hace Google al elegir una cuenta. */
+export const completeGoogle = (page: Page, idToken: string) =>
+  page.evaluate((credential) => {
+    (window as GoogleWindow).completeGoogleSignIn?.({ credential });
+  }, idToken);
+
+/** Abre el login y entrega el token al formulario. */
 export const signInWithGoogle = async (page: Page, idToken: string) => {
   await page.goto("/login");
   await page.waitForFunction(
     () => !!(window as GoogleWindow).completeGoogleSignIn,
   );
-  await page.evaluate((credential) => {
-    (window as GoogleWindow).completeGoogleSignIn?.({ credential });
-  }, idToken);
+  await completeGoogle(page, idToken);
 };

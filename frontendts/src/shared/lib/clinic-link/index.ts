@@ -13,3 +13,5 @@ export function rememberClinicLink(subdomain: string) {
 export function rememberedClinicLink(): string {
   return browser ? (sessionStorage.getItem(CLINIC_KEY) ?? "") : "";
 }
+
+export { clinicSubdomainFromHost } from "./host";

@@ -6,8 +6,11 @@ import {
   userApi,
 } from "$shared/api";
 
-export function signInWithGoogle(idToken: string): Promise<SignInResponse> {
-  return userApi.signIn({ idToken, providerId: "google.com" });
+export function signInWithGoogle(
+  idToken: string,
+  clinicSubdomain?: string,
+): Promise<SignInResponse> {
+  return userApi.signIn({ idToken, providerId: "google.com" }, clinicSubdomain);
 }
 
 export function completeProfile(

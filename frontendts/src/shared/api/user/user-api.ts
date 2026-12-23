@@ -91,9 +91,13 @@ function toPlainUserApiError(error: unknown): UserApiError {
 }
 
 export const userApi = {
-  async signIn(request: SignInRequest): Promise<SignInResponse> {
+  /** Con `clinicSubdomain` se busca la cuenta en la red de esa clínica. */
+  async signIn(request: SignInRequest, clinicSubdomain?: string): Promise<SignInResponse> {
     try {
-      const { response } = await userApiClient.signIn(request);
+      const { response } = await userApiClient.signIn(
+        request,
+        clinicSubdomain ? { meta: { "x-subdomain": clinicSubdomain } } : undefined,
+      );
       return response;
     } catch (error) {
       throw toUserApiError(error);

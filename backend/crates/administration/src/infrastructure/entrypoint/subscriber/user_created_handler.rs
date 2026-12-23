@@ -313,6 +313,10 @@ mod test {
             Ok(())
         }
 
+        async fn find_active(&self) -> Result<Vec<Organization>, ClickCareError> {
+            Ok(Vec::new())
+        }
+
         async fn save(&self, _organization: &Organization) -> Result<(), ClickCareError> {
             self.record_save();
             Ok(())

@@ -13,6 +13,7 @@ use crate::domain::repository::{
     AppointmentRepository, ClaimedReminder, OverlapCheck, ReminderRepository, ScheduleRepository,
 };
 use crate::domain::schedule::{Schedule, ScheduleException};
+use app_core::domain::access::ClinicStatus;
 use async_trait::async_trait;
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;
@@ -400,6 +401,14 @@ impl ClinicDirectory for FakeClinics {
             .iter()
             .find(|c| c.subdomain == s)
             .cloned())
+    }
+
+    async fn active_clinics(&self) -> Result<Vec<ClinicInfo>, SchedulingError> {
+        Ok(lock(&self.clinics)
+            .iter()
+            .filter(|c| c.status == ClinicStatus::Active)
+            .cloned()
+            .collect())
     }
 
     async fn by_id(&self, id: &Uuid) -> Result<Option<ClinicInfo>, SchedulingError> {

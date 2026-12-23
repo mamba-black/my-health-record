@@ -16,6 +16,7 @@ const PUBLIC_METHODS = new Set([
   "SignIn",
   "RefreshSession",
   // `PublicSchedulingApi`: la agenda pública de una clínica.
+  "ListClinics",
   "GetClinic",
   "ListPractitioners",
   "GetAvailability",

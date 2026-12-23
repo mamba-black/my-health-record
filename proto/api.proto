@@ -86,6 +86,9 @@ service ClinicApi {
 
 /// Agenda pública de una clínica activa: no exige sesión. Las fechas son RFC 3339 en UTC.
 service PublicSchedulingApi {
+    /// Clínicas activas, para elegir la propia al iniciar sesión.
+    rpc ListClinics (ListClinicsRequest) returns (PublicClinics) {}
+
     /// Clínica por su enlace (subdominio), en cualquier estado.
     rpc GetClinic (ClinicLinkRequest) returns (PublicClinic) {}
 
@@ -662,6 +665,17 @@ message CreateClinicResponse {
 
 message ClinicLinkRequest {
     string subdomain = 1;
+}
+
+message ListClinicsRequest {}
+
+message ClinicOption {
+    string subdomain = 1;
+    string name = 2;
+}
+
+message PublicClinics {
+    repeated ClinicOption clinics = 1;
 }
 
 message PublicClinic {

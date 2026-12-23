@@ -1,7 +1,9 @@
 import type { Page } from "@playwright/test";
 import { expect, seed, test } from "./support/fixtures";
 import {
+  completeGoogle,
   googleToken,
+  gotoLogin,
   signInWithGoogle,
   stubGoogleIdentity,
 } from "./support/google";
@@ -90,4 +92,17 @@ test("un usuario registrado entra directo sin campos opcionales de Google", asyn
   await expect(page).toHaveURL("/portal");
   await expect(page.getByText("Usuario", { exact: true })).toBeVisible();
   await expect(page.getByRole("alertdialog")).toBeHidden();
+});
+
+test("el acceso institucional pide elegir la clínica cuando el host no la dice", async ({
+  page,
+}) => {
+  await gotoLogin(page);
+  await page.getByRole("button", { name: "Acceso Institucional" }).click();
+  await expect(page.getByLabel("Tu clínica")).toBeVisible();
+
+  await completeGoogle(page, await googleToken({ email: REGISTERED_EMAIL }));
+
+  await expect(page.getByText("Selecciona tu clínica antes de continuar.")).toBeVisible();
+  await expect(page).toHaveURL("/login");
 });

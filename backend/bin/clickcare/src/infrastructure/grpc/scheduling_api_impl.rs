@@ -212,6 +212,26 @@ impl PublicSchedulingApiImpl {
 
 #[tonic::async_trait]
 impl PublicSchedulingApi for PublicSchedulingApiImpl {
+    async fn list_clinics(
+        &self,
+        _request: Request<grpc::ListClinicsRequest>,
+    ) -> Result<Response<grpc::PublicClinics>, Status> {
+        let clinics = self
+            .schedules
+            .public_clinics()
+            .await
+            .map_err(|e| to_status(e, None))?;
+        Ok(Response::new(grpc::PublicClinics {
+            clinics: clinics
+                .into_iter()
+                .map(|clinic| grpc::ClinicOption {
+                    subdomain: clinic.subdomain,
+                    name: clinic.name,
+                })
+                .collect(),
+        }))
+    }
+
     async fn get_clinic(
         &self,
         request: Request<grpc::ClinicLinkRequest>,

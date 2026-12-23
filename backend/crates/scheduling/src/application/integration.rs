@@ -34,6 +34,9 @@ pub struct PractitionerInfo {
 pub trait ClinicDirectory: Send + Sync {
     async fn by_subdomain(&self, subdomain: &str) -> Result<Option<ClinicInfo>, SchedulingError>;
 
+    /// Clínicas que atienden (activas).
+    async fn active_clinics(&self) -> Result<Vec<ClinicInfo>, SchedulingError>;
+
     async fn by_id(&self, organization_id: &Uuid) -> Result<Option<ClinicInfo>, SchedulingError>;
 
     /// Médicos con membresía activa en la clínica.
