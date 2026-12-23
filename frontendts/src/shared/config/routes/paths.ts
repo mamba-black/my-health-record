@@ -1,6 +1,7 @@
 import { resolve } from "$app/paths";
 
 export const ROOT = resolve(`/`);
+export const PORTAL = resolve(`/portal`);
 export const HISTORY = resolve(`/patients`);
 export const LOGIN = resolve(`/login`);
 export const SIGNUP = resolve(`/signup`);

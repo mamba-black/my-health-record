@@ -8,15 +8,19 @@ import {
   canRegisterPatients,
   canSearchPatients,
   profileContext,
+  showsClinics,
 } from "$entities/session";
 import { RequirementsDialog } from "$features/profile";
 import {
   ACCESS_DENIED,
   CALLBACK,
   CLINIC_PUBLIC_PREFIX,
+  COMPLETE_PROFILE,
   HISTORY,
   LOGIN,
+  MY_APPOINTMENTS,
   Page,
+  PORTAL,
   REGISTER_PATIENT,
   ROOT,
   SEARCH,
@@ -24,6 +28,7 @@ import {
 } from "$shared/config";
 import { log } from "$shared/lib";
 import { Navbar } from "$widgets/navbar";
+import { PatientShell } from "$widgets/patient-shell";
 
 let { children }: { children: Snippet } = $props();
 
@@ -32,6 +37,14 @@ const PUBLIC_ROUTES = [ROOT, LOGIN, SIGNUP, CALLBACK];
 const isPublicPath = (path: string) =>
   PUBLIC_ROUTES.some((route) => path === route) || path.startsWith(CLINIC_PUBLIC_PREFIX);
 const isPublicRoute = $derived(isPublicPath(page.url.pathname));
+const isHome = $derived(page.url.pathname === ROOT);
+const usePatientShell = $derived(
+  $authStore.isAuthenticated &&
+    (page.url.pathname.startsWith(PORTAL) ||
+      (!$showsClinics &&
+        (page.url.pathname.startsWith(MY_APPOINTMENTS) ||
+          page.url.pathname.startsWith(COMPLETE_PROFILE)))),
+);
 
 // Rutas por rol. Es solo presentación: el servidor aplica la autorización de todos modos.
 // Registrar pacientes: dueño, administrador o recepcionista activos.
@@ -79,19 +92,33 @@ onMount(() => {
 });
 </script>
 
-<Navbar/>
 <RequirementsDialog />
 
-<main class="pt-6 mx-auto max-w-7xl sm:px-6 lg:px-8">
-  <div class="bg-white rounded-2xl shadow-lg p-6 md:p-8">
-    {#if isPublicRoute}
+{#if usePatientShell}
+  <PatientShell>
+    {#if !roleResolved}
+      <p class="text-sm text-gray-500">Cargando...</p>
+    {:else if allowedByRole}
       {@render children()}
-    {:else if $authStore.isAuthenticated}
-      {#if !roleResolved}
-        <p class="text-sm text-gray-500">Cargando...</p>
-      {:else if allowedByRole}
-        {@render children()}
-      {/if}
     {/if}
-  </div>
-</main>
+  </PatientShell>
+{:else}
+  <Navbar/>
+  {#if isHome}
+    {@render children()}
+  {:else}
+    <main class="pt-6 mx-auto max-w-7xl sm:px-6 lg:px-8">
+      <div class="bg-white rounded-2xl shadow-lg p-6 md:p-8">
+        {#if isPublicRoute}
+          {@render children()}
+        {:else if $authStore.isAuthenticated}
+          {#if !roleResolved}
+            <p class="text-sm text-gray-500">Cargando...</p>
+          {:else if allowedByRole}
+            {@render children()}
+          {/if}
+        {/if}
+      </div>
+    </main>
+  {/if}
+{/if}

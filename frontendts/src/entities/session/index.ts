@@ -16,4 +16,5 @@ export {
   setSessionUser,
   setPendingRegistration,
   showsClinics,
+  verifyClinicMembership,
 } from "./model/session.store";

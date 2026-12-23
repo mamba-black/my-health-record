@@ -2,13 +2,8 @@
 import { LoginForm } from "$features/auth";
 </script>
 
-<div class="py-6 flex flex-col justify-center sm:py-12">
-  <div class="relative py-3 sm:max-w-xl sm:mx-auto">
-    <div
-      class="absolute inset-0 bg-gradient-to-r from-gray-400 to-gray-900 shadow-lg transform -skew-y-6 sm:skew-y-0 sm:-rotate-6 sm:rounded-3xl"
-    ></div>
-    <div class="relative px-4 py-10 bg-white shadow-lg sm:rounded-3xl sm:p-20">
-      <LoginForm/>
-    </div>
+<div class="py-8 flex flex-col items-center justify-center">
+  <div class="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 sm:p-8 shadow-xl">
+    <LoginForm/>
   </div>
 </div>

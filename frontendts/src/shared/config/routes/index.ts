@@ -10,6 +10,7 @@ export {
   MY_CLINICS,
   MY_SCHEDULE,
   Page,
+  PORTAL,
   REGISTER_PATIENT,
   ROOT,
   SEARCH,

@@ -172,6 +172,23 @@ export const setSessionUser = (user: string) => {
 /** Rol preferido, membresías y requisitos de datos del usuario de la sesión. */
 export const profileContext = writable<ProfileRequirements | null>(null);
 
+/** Verifica si la sesión tiene al menos una membresía de clínica sin abrir la sesión ni redirigir. */
+export async function verifyClinicMembership(session: SessionInput): Promise<boolean> {
+  sessionTokens.save(session);
+  try {
+    const context = await userApi.getProfileRequirements();
+    if (context.memberships.length === 0) {
+      sessionTokens.clear();
+      return false;
+    }
+    return true;
+  } catch (error) {
+    sessionTokens.clear();
+    log.warn("No se pudo verificar las membresías de clínica", error);
+    return false;
+  }
+}
+
 /** Vuelve a leer del backend el rol, las membresías y los datos que faltan. */
 export async function loadProfileContext(): Promise<ProfileRequirements | null> {
   if (!sessionTokens.get()) {

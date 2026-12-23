@@ -1,11 +1,15 @@
 <script lang="ts">
 import { onMount } from "svelte";
 import { goto } from "$app/navigation";
-import { setAuthSession, setPendingRegistration } from "$entities/session";
+import {
+  setAuthSession,
+  setPendingRegistration,
+  verifyClinicMembership,
+} from "$entities/session";
 import { fieldList, ROLE_HABITUAL_PURPOSE } from "$entities/profile";
 import { type SessionTokens, type SignInResponse, UserApiError } from "$shared/api";
 import { signInWithGoogle } from "../api/auth.api";
-import { COMPLETE_PROFILE, GOOGLE_CLIENT_ID, SIGNUP } from "$shared/config";
+import { COMPLETE_PROFILE, GOOGLE_CLIENT_ID, PORTAL, SIGNUP } from "$shared/config";
 import { decodeGoogleJwt, log } from "$shared/lib";
 
 interface GoogleCredentialResponse {
@@ -51,6 +55,12 @@ interface IncompleteAccount {
 const getGoogleId = (): GoogleAccountsId | undefined =>
   (window as WindowWithGoogle).google?.accounts?.id;
 
+type LoginRole = "patient" | "clinic";
+
+let { initialRole = "patient" }: { initialRole?: LoginRole } = $props();
+
+let role = $state<LoginRole>("patient");
+let selectedTenant = $state("clinica-san-lucas");
 let email = $state("");
 let password = $state("");
 let googleButtonContainer: HTMLDivElement | undefined = $state();
@@ -58,6 +68,10 @@ let gisLoaded = $state(false);
 let isSubmitting = $state(false);
 let errorMessage = $state<string | null>(null);
 let incompleteAccount = $state<IncompleteAccount | null>(null);
+
+$effect(() => {
+  role = initialRole;
+});
 
 // Aviso según el rol: qué falta para su acción habitual (confirmar citas, activar su
 // perfil médico o su clínica). Siempre se puede ignorar.
@@ -94,12 +108,25 @@ const handleGoogleCredentialResponse = async (
       throw new Error("El servidor no abrió la sesión.");
     }
 
+    if (role === "clinic") {
+      const hasMembership = await verifyClinicMembership(result.session);
+      if (!hasMembership) {
+        errorMessage =
+          "Tu cuenta no tiene el rol ni membresías en ninguna clínica. Inicia sesión como paciente.";
+        return;
+      }
+    }
+
     if (result.missingFields.length > 0) {
       incompleteAccount = { session: result.session, displayName, account: result, claims };
       return;
     }
 
-    setAuthSession(result.session, displayName);
+    setAuthSession(
+      result.session,
+      displayName,
+      role === "patient" ? PORTAL : undefined,
+    );
   } catch (error) {
     if (error instanceof UserApiError && error.code === "NOT_FOUND") {
       log.info(
@@ -168,7 +195,11 @@ onMount(() => {
 
 const ignoreMissingData = () => {
   if (!incompleteAccount) return;
-  setAuthSession(incompleteAccount.session, incompleteAccount.displayName);
+  setAuthSession(
+    incompleteAccount.session,
+    incompleteAccount.displayName,
+    role === "patient" ? PORTAL : undefined,
+  );
 };
 
 const completeMissingData = () => {
@@ -204,82 +235,137 @@ const loginHandler = (event: Event) => {
 };
 </script>
 
-<div class="max-w-md mx-auto">
-  <div>
-    <h1 class="text-2xl font-semibold">Login</h1>
+<div class="w-full">
+  <!-- Selector interno de rol (Paciente vs Clínica) -->
+  <div class="flex p-1 rounded-xl bg-slate-100 mb-5 text-xs font-semibold">
+    <button
+      type="button"
+      onclick={() => (role = "patient")}
+      class="flex-1 py-2 rounded-lg transition-all cursor-pointer {role === 'patient'
+        ? 'bg-white text-blue-600 shadow-2xs'
+        : 'text-slate-600 hover:text-slate-900'}"
+    >
+      Acceso Paciente
+    </button>
+    <button
+      type="button"
+      onclick={() => (role = "clinic")}
+      class="flex-1 py-2 rounded-lg transition-all cursor-pointer {role === 'clinic'
+        ? 'bg-white text-indigo-600 shadow-2xs'
+        : 'text-slate-600 hover:text-slate-900'}"
+    >
+      Acceso Institucional
+    </button>
   </div>
 
+  <h1 class="text-xl font-extrabold text-slate-900">
+    {role === "patient" ? "Portal del Paciente" : "Portal Institucional & Médicos"}
+  </h1>
+  <p class="text-xs text-slate-500 mt-1">
+    {role === "patient"
+      ? "Accede a tus recetas, resultados de laboratorio y resumen médico IPS."
+      : "Selecciona tu organización (Tenant) e inicia sesión con credenciales clínicas."}
+  </p>
+
   {#if errorMessage}
-    <div class="mt-4 p-3 rounded-md bg-red-50 border border-red-200 text-sm text-red-700">
+    <div class="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
       {errorMessage}
     </div>
   {/if}
 
   {#if isSubmitting}
-    <div class="mt-4 p-3 rounded-md bg-cyan-50 border border-cyan-200 text-sm text-cyan-800">
+    <div class="mt-4 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-800">
       Verificando tu cuenta con Google...
     </div>
   {/if}
 
-  <div class="divide-y divide-gray-200">
-    <form onsubmit={loginHandler}>
-      <div class="py-8 text-base leading-6 space-y-4 text-gray-700 sm:text-lg sm:leading-7">
-        <div class="relative">
-          <input
-            bind:value={email}
-            autocomplete="email"
-            class="peer placeholder-transparent h-10 w-full border-b-2 border-gray-300 text-gray-900 focus:outline-none focus:border-rose-600"
-            id="email"
-            name="email"
-            placeholder="Email address"
-            type="text"
-          />
-          <label
-            class="absolute left-0 -top-3.5 text-gray-600 text-sm peer-placeholder-shown:text-base peer-placeholder-shown:text-gray-440 peer-placeholder-shown:top-2 transition-all peer-focus:-top-3.5 peer-focus:text-gray-600 peer-focus:text-sm"
-            for="email"
-          >Email Address</label>
-        </div>
-        <div class="relative">
-          <input
-            bind:value={password}
-            autocomplete="current-password"
-            class="peer placeholder-transparent h-10 w-full border-b-2 border-gray-300 text-gray-900 focus:outline-none focus:border-rose-600"
-            id="password"
-            name="password"
-            placeholder="Password"
-            type="password"
-          />
-          <label
-            class="absolute left-0 -top-3.5 text-gray-600 text-sm peer-placeholder-shown:text-base peer-placeholder-shown:text-gray-440 peer-placeholder-shown:top-2 transition-all peer-focus:-top-3.5 peer-focus:text-gray-600 peer-focus:text-sm"
-            for="password"
-          >Password</label>
-        </div>
-        <div class="relative">
-          <button
-            class="bg-cyan-500 hover:bg-cyan-600 disabled:opacity-50 text-white rounded-md px-4 py-1.5"
-            disabled={isSubmitting}
-            type="submit"
-          >
-            Submit
-          </button>
-        </div>
+  <form onsubmit={loginHandler} class="mt-5 space-y-4">
+    {#if role === "clinic"}
+      <div>
+        <label for="login-tenant" class="block text-xs font-semibold text-slate-700 mb-1">
+          Organización / Tenant Clínico
+        </label>
+        <select
+          id="login-tenant"
+          bind:value={selectedTenant}
+          class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        >
+          <option value="clinica-san-lucas">Clínica San Lucas (tenant-01)</option>
+          <option value="centro-medico-norte">Centro Médico Norte (tenant-02)</option>
+          <option value="hospital-metropolitano">Hospital Metropolitano (tenant-03)</option>
+        </select>
       </div>
-    </form>
-  </div>
-</div>
+    {/if}
 
-<div class="w-full flex flex-col items-center justify-center">
-  <div bind:this={googleButtonContainer} class="flex justify-center"></div>
+    <div>
+      <label for="email" class="block text-xs font-semibold text-slate-700 mb-1">
+        {role === "patient"
+          ? "Correo electrónico o Documento de Identidad"
+          : "Correo institucional o Colegiatura Médica"}
+      </label>
+      <input
+        bind:value={email}
+        autocomplete="email"
+        id="email"
+        name="email"
+        placeholder={role === "patient" ? "elena.rojas@clickcare.com" : "dr.paredes@clinicasanlucas.com"}
+        type="text"
+        class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 {role === 'patient'
+          ? 'focus:ring-blue-500'
+          : 'focus:ring-indigo-500'}"
+      />
+    </div>
 
-  {#if !gisLoaded}
+    <div>
+      <label for="password" class="block text-xs font-semibold text-slate-700 mb-1">
+        Contraseña
+      </label>
+      <input
+        bind:value={password}
+        autocomplete="current-password"
+        id="password"
+        name="password"
+        placeholder="••••••••••••"
+        type="password"
+        class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 {role === 'patient'
+          ? 'focus:ring-blue-500'
+          : 'focus:ring-indigo-500'}"
+      />
+    </div>
+
     <button
-      onclick={handleGooglePromptFallback}
-      type="button"
-      class="flex items-center bg-white border border-gray-300 rounded-lg shadow-md px-6 py-2 text-sm font-medium text-gray-800 hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500"
+      disabled={isSubmitting}
+      type="submit"
+      class="w-full py-2.5 rounded-xl text-white text-sm font-semibold shadow-sm transition-colors disabled:opacity-50 cursor-pointer {role === 'patient'
+        ? 'bg-blue-600 hover:bg-blue-700'
+        : 'bg-indigo-600 hover:bg-indigo-700'}"
     >
-      <span>Continue with Google</span>
+      {role === "patient" ? "Entrar a Mi Historial Clínico" : "Ingresar a Consola Clínica"}
     </button>
-  {/if}
+  </form>
+
+  <div class="relative my-5">
+    <div class="absolute inset-0 flex items-center" aria-hidden="true">
+      <div class="w-full border-t border-slate-200"></div>
+    </div>
+    <div class="relative flex justify-center text-xs">
+      <span class="bg-white px-2.5 text-slate-400">o continúa con</span>
+    </div>
+  </div>
+
+  <div class="w-full flex flex-col items-center justify-center">
+    <div bind:this={googleButtonContainer} class="flex justify-center"></div>
+
+    {#if !gisLoaded}
+      <button
+        onclick={handleGooglePromptFallback}
+        type="button"
+        class="w-full flex items-center justify-center bg-white border border-slate-300 rounded-xl shadow-2xs px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 cursor-pointer"
+      >
+        <span>Continue with Google</span>
+      </button>
+    {/if}
+  </div>
 </div>
 
 {#if incompleteAccount}
