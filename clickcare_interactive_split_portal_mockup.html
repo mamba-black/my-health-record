@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClickCare · My Health Record — Portal Dual Interactivo</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Transiciones suaves para el enfoque dual */
+    .portal-card {
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.35s ease,
+                  opacity 0.35s ease;
+    }
+    .portal-active-patient {
+      transform: translateY(-4px);
+      box-shadow: 0 20px 35px -10px rgba(37, 99, 235, 0.16), 0 0 0 2px #2563eb;
+      border-color: #2563eb;
+    }
+    .portal-active-clinic {
+      transform: translateY(-4px);
+      box-shadow: 0 20px 35px -10px rgba(79, 70, 229, 0.16), 0 0 0 2px #4f46e5;
+      border-color: #4f46e5;
+    }
+    .portal-dimmed {
+      opacity: 0.88;
+    }
+    .portal-dimmed:hover {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#F8FAFC] text-slate-900 font-sans antialiased selection:bg-blue-100 selection:text-blue-900">
+
+  <!-- =====================================================================
+       1. BARRA DE NAVEGACIÓN SUPERIOR
+       ===================================================================== -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <!-- Izquierda: Logo ClickCare -->
+      <a href="#inicio" class="flex items-center gap-3 group">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-sm shadow-blue-600/20 group-hover:bg-blue-700 transition-colors">
+          <!-- Icono Escudo + Cruz Médica -->
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="M12 8v6" />
+            <path d="M9 11h6" />
+          </svg>
+        </div>
+        <div class="flex flex-col">
+          <span class="text-base font-extrabold tracking-tight text-slate-900 leading-none">ClickCare</span>
+          <span class="text-[11px] font-medium text-slate-500 mt-0.5">My Health Record</span>
+        </div>
+      </a>
+
+      <!-- Centro: Enlaces de navegación (Desktop) -->
+      <nav class="hidden md:flex items-center gap-7 text-sm font-medium">
+        <a href="#inicio" class="text-blue-600 font-semibold">Inicio</a>
+        <a href="#portales" onclick="selectRole('patient')" class="text-slate-600 hover:text-slate-900 transition-colors">Pacientes</a>
+        <a href="#portales" onclick="selectRole('clinic')" class="text-slate-600 hover:text-slate-900 transition-colors">Clínicas y Médicos</a>
+        <a href="#pilares" class="text-slate-600 hover:text-slate-900 transition-colors">Seguridad</a>
+        <a href="#pilares" class="text-slate-600 hover:text-slate-900 transition-colors">Precios</a>
+      </nav>
+
+      <!-- Derecha: Contacto & Botón Iniciar Sesión -->
+      <div class="flex items-center gap-4">
+        <button onclick="showToast('Formulario de contacto institucional abierto')" class="hidden sm:inline-block text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors">
+          Contacto
+        </button>
+        <button
+          onclick="openLoginModal(currentRole)"
+          class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50 hover:border-slate-400 transition-all shadow-xs"
+        >
+          Iniciar Sesión
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       2. HERO SECTION & SELECTOR DE AUDIENCIA INTERACTIVO
+       ===================================================================== -->
+  <main id="inicio" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-20 sm:pt-14">
+    <div class="text-center max-w-3xl mx-auto">
+      <!-- Badge técnico sutil -->
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 text-xs font-medium text-slate-600 shadow-2xs mb-5">
+        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        Ecosistema Clínico Interoperable · Estándar HL7 FHIR R4
+      </div>
+
+      <!-- Titular Principal -->
+      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-[1.15]">
+        Una plataforma. Dos portales. Cuidado unificado.
+      </h1>
+
+      <!-- Subtítulo -->
+      <p class="mt-4 text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl mx-auto">
+        ClickCare conecta a pacientes y proveedores de salud en un ecosistema clínico interoperable con estándar HL7 FHIR.
+      </p>
+
+      <!-- Selector de Perfil Interactivo (Segmented Control / Tabs tipo píldora) -->
+      <div class="mt-8 flex flex-col items-center">
+        <div class="inline-flex p-1.5 rounded-2xl bg-slate-200/75 border border-slate-200/90 shadow-inner" role="tablist" aria-label="Selector de Portal">
+          <button
+            id="tab-patient"
+            role="tab"
+            aria-selected="true"
+            onclick="selectRole('patient')"
+            class="px-5 sm:px-7 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 bg-white text-blue-600 shadow-sm flex items-center gap-2"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+            </svg>
+            Soy Paciente
+          </button>
+
+          <button
+            id="tab-clinic"
+            role="tab"
+            aria-selected="false"
+            onclick="selectRole('clinic')"
+            class="px-5 sm:px-7 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 text-slate-600 hover:text-slate-900 flex items-center gap-2"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+            </svg>
+            Soy Clínica / Médico
+          </button>
+        </div>
+
+        <!-- Micro-descripción dinámica según el rol activo -->
+        <p id="role-hint" class="mt-3 text-xs font-medium text-blue-600 transition-colors">
+          Vista destacada: Expediente personal, recetas activas y código QR de emergencia IPS.
+        </p>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         3. CONTENEDOR DUAL DE VISTAS PREVIAS DE PORTAL
+         ===================================================================== -->
+    <section id="portales" class="mt-10 grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
+
+      <!-- -------------------------------------------------------------------
+           TARJETA IZQUIERDA: PORTAL PACIENTE (Azul Cobalto #2563EB)
+           ------------------------------------------------------------------- -->
+      <div class="flex flex-col">
+        <div class="flex items-center justify-between mb-3 px-1">
+          <h2 class="text-base font-bold text-blue-600 flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+            Portal Paciente
+          </h2>
+          <span id="badge-patient" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 transition-opacity">
+            Seleccionado
+          </span>
+        </div>
+
+        <div
+          id="card-patient"
+          onclick="selectRole('patient')"
+          class="portal-card portal-active-patient flex-1 bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col cursor-pointer"
+        >
+          <!-- Barra superior de ventana de la App Paciente -->
+          <div class="bg-blue-600 px-4 py-2.5 flex items-center justify-between text-white">
+            <div class="flex items-center gap-2">
+              <div class="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center">
+                <svg class="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </div>
+              <span class="text-xs font-bold tracking-tight">ClickCare · Personal Health</span>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="text-[10px] bg-blue-700/80 px-2 py-0.5 rounded font-mono">FHIR ID: #PAT-9042</span>
+              <div class="w-6 h-6 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold flex items-center justify-center">
+                ER
+              </div>
+            </div>
+          </div>
+
+          <!-- Cuerpo simulado con Sidebar + Contenido -->
+          <div class="flex flex-1 bg-slate-50/70">
+            <!-- Mini Sidebar Azul -->
+            <div class="w-11 bg-blue-600/95 py-4 flex flex-col items-center gap-4 text-blue-100 shrink-0">
+              <div class="p-1.5 rounded-lg bg-white/20 text-white" title="Resumen">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                </svg>
+              </div>
+              <div class="p-1.5 rounded-lg hover:bg-white/10" title="Historial">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+              </div>
+              <div class="p-1.5 rounded-lg hover:bg-white/10" title="Citas">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <div class="p-1.5 rounded-lg hover:bg-white/10" title="Permisos">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+              </div>
+            </div>
+
+            <!-- Área de Widgets del Paciente -->
+            <div class="p-4 flex-1 space-y-3.5">
+              <!-- Cabecera Interna -->
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Mi Historial Clínico - Elena Rojas</h3>
+                  <p class="text-[11px] text-slate-500">Grupo: O+ · Alergia registrada: Penicilina</p>
+                </div>
+                <button
+                  onclick="event.stopPropagation(); openLoginModal('patient')"
+                  class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold shadow-2xs transition-colors"
+                >
+                  + Acceder Paciente
+                </button>
+              </div>
+
+              <!-- Fila 1: Recetas Activas + Próximas Citas + QR Emergencia -->
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <!-- Mis Recetas Activas (5 cols) -->
+                <div class="sm:col-span-5 bg-white p-3 rounded-xl border border-slate-200/80 shadow-2xs">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] font-bold text-slate-800">Mis Recetas Activas</span>
+                    <span class="text-[10px] font-medium text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">3 activas</span>
+                  </div>
+                  <ul class="space-y-2 text-[11px]">
+                    <li class="flex items-center justify-between bg-slate-50 px-2 py-1.5 rounded-lg">
+                      <div>
+                        <p class="font-semibold text-slate-800">Losartán 50 mg</p>
+                        <p class="text-[10px] text-slate-500">1 cada 24h · Oral</p>
+                      </div>
+                      <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    </li>
+                    <li class="flex items-center justify-between bg-slate-50 px-2 py-1.5 rounded-lg">
+                      <div>
+                        <p class="font-semibold text-slate-800">Metformina 850 mg</p>
+                        <p class="text-[10px] text-slate-500">Con el desayuno</p>
+                      </div>
+                      <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    </li>
+                    <li class="flex items-center justify-between bg-slate-50 px-2 py-1.5 rounded-lg">
+                      <div>
+                        <p class="font-semibold text-slate-800">Atorvastatina 20 mg</p>
+                        <p class="text-[10px] text-slate-500">1 por la noche</p>
+                      </div>
+                      <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    </li>
+                  </ul>
+                </div>
+
+                <!-- Próximas Citas (4 cols) -->
+                <div class="sm:col-span-4 bg-white p-3 rounded-xl border border-slate-200/80 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <span class="text-[11px] font-bold text-slate-800 block mb-2">Próximas Citas</span>
+                    <div class="space-y-2.5 text-[11px]">
+                      <div class="border-l-2 border-blue-600 pl-2">
+                        <p class="font-semibold text-slate-800">Cardiología</p>
+                        <p class="text-[10px] text-slate-500">18 Dic · 09:30 AM</p>
+                        <p class="text-[10px] text-blue-600 font-medium">Dr. M. Paredes</p>
+                      </div>
+                      <div class="border-l-2 border-sky-400 pl-2">
+                        <p class="font-semibold text-slate-800">Laboratorio Clínico</p>
+                        <p class="text-[10px] text-slate-500">22 Dic · 07:15 AM</p>
+                        <p class="text-[10px] text-slate-500">Ayuno requerido</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mt-2 pt-2 border-t border-slate-100 text-[10px] text-slate-400 flex items-center justify-between">
+                    <span>Sincronizado</span>
+                    <span class="font-mono text-emerald-600">HL7 FHIR</span>
+                  </div>
+                </div>
+
+                <!-- Código QR de Emergencia IPS (3 cols) -->
+                <div
+                  onclick="event.stopPropagation(); openQrModal()"
+                  class="sm:col-span-3 bg-white p-3 rounded-xl border border-slate-200/80 shadow-2xs flex flex-col items-center justify-center text-center hover:border-blue-400 transition-colors group"
+                  title="Haz clic para ampliar el QR de emergencia"
+                >
+                  <span class="text-[10px] font-bold text-slate-800 leading-tight mb-1.5">QR Emergencia (IPS)</span>
+                  <!-- SVG QR Nítido -->
+                  <div class="p-1.5 bg-slate-50 rounded-lg border border-slate-200 group-hover:scale-105 transition-transform">
+                    <svg class="w-16 h-16 text-slate-900" viewBox="0 0 36 36" fill="currentColor">
+                      <path d="M2 2h10v10H2V2zm2 2v6h6V4H4zm2 2h2v2H6V6zm18-4h10v10H24V2zm2 2v6h6V4h-6zm2 2h2v2h-2V6zM2 24h10v10H2V24zm2 2v6h6v-6H4zm2 2h2v2H6v-2zm10-26h2v4h-2V2zm4 2h2v2h-2V4zm-4 4h4v2h-4V8zm-2 6h2v4h-2v-4zm4 0h4v2h-4v-2zm6 0h2v4h-2v-4zm4 2h4v2h-4v-2zM2 16h6v2H2v-2zm8 2h4v4h-4v-4zm6 0h2v6h-2v-6zm4 2h4v2h-4v-2zm6 0h2v4h-2v-4zm4 2h4v2h-4v-2zM14 26h4v2h-4v-2zm6 2h2v6h-2v-6zm4 0h4v2h-4v-2zm6 2h4v4h-4v-4zm-14 2h2v2h-2v-2z"/>
+                    </svg>
+                  </div>
+                  <span class="mt-1.5 text-[9px] font-semibold text-blue-600">Acceso rápido HL7 FHIR</span>
+                </div>
+              </div>
+
+              <!-- Fila 2: Resultados de Laboratorio + Signos Vitales -->
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <!-- Resultados de Laboratorio (6 cols) -->
+                <div class="sm:col-span-6 bg-white p-3 rounded-xl border border-slate-200/80 shadow-2xs">
+                  <span class="text-[11px] font-bold text-slate-800 block mb-2">Resultados de Laboratorio</span>
+                  <div class="space-y-2 text-[11px]">
+                    <div class="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-100">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="p-1 rounded bg-blue-100 text-blue-700 shrink-0">
+                          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                          </svg>
+                        </span>
+                        <span class="font-medium text-slate-700 truncate">Hemograma Completo</span>
+                      </div>
+                      <button
+                        onclick="event.stopPropagation(); showToast('Descargando Hemograma_Completo_FHIR.pdf...')"
+                        class="ml-2 px-2 py-1 rounded bg-white border border-slate-200 hover:border-blue-400 hover:text-blue-600 text-[10px] font-semibold text-slate-600 shrink-0 transition-colors"
+                      >
+                        PDF ↓
+                      </button>
+                    </div>
+
+                    <div class="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-100">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="p-1 rounded bg-blue-100 text-blue-700 shrink-0">
+                          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                          </svg>
+                        </span>
+                        <span class="font-medium text-slate-700 truncate">Perfil Lipídico</span>
+                      </div>
+                      <button
+                        onclick="event.stopPropagation(); showToast('Descargando Perfil_Lipidico_FHIR.pdf...')"
+                        class="ml-2 px-2 py-1 rounded bg-white border border-slate-200 hover:border-blue-400 hover:text-blue-600 text-[10px] font-semibold text-slate-600 shrink-0 transition-colors"
+                      >
+                        PDF ↓
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Mis Signos Vitales (6 cols) -->
+                <div class="sm:col-span-6 bg-white p-3 rounded-xl border border-slate-200/80 shadow-2xs">
+                  <span class="text-[11px] font-bold text-slate-800 block mb-2">Mis Signos Vitales</span>
+                  <div class="grid grid-cols-3 gap-2">
+                    <div class="p-2 rounded-lg bg-blue-50/70 border border-blue-100 text-center">
+                      <p class="text-[9px] font-medium text-slate-500">Presión Art.</p>
+                      <p class="text-xs font-extrabold text-slate-900 mt-0.5">118/76</p>
+                      <p class="text-[9px] text-blue-600 font-medium">mmHg</p>
+                    </div>
+                    <div class="p-2 rounded-lg bg-rose-50/70 border border-rose-100 text-center">
+                      <p class="text-[9px] font-medium text-slate-500">Frec. Card.</p>
+                      <p class="text-xs font-extrabold text-slate-900 mt-0.5">68</p>
+                      <p class="text-[9px] text-rose-600 font-medium">lpm</p>
+                    </div>
+                    <div class="p-2 rounded-lg bg-emerald-50/70 border border-emerald-100 text-center">
+                      <p class="text-[9px] font-medium text-slate-500">Glucosa</p>
+                      <p class="text-xs font-extrabold text-slate-900 mt-0.5">92</p>
+                      <p class="text-[9px] text-emerald-600 font-medium">mg/dL</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Botón Inferior Ancho: Acceder a mi Portal -->
+          <div class="p-4 bg-white border-t border-slate-100 flex justify-center">
+            <button
+              onclick="event.stopPropagation(); openLoginModal('patient')"
+              class="w-full sm:w-auto sm:min-w-[230px] px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm shadow-blue-600/20 transition-all"
+            >
+              Acceder a mi Portal
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- -------------------------------------------------------------------
+           TARJETA DERECHA: PORTAL MÉDICO & CLÍNICAS (Índigo #4F46E5 / Teal)
+           ------------------------------------------------------------------- -->
+      <div class="flex flex-col">
+        <div class="flex items-center justify-between mb-3 px-1">
+          <h2 class="text-base font-bold text-indigo-600 flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
+            Portal Médico &amp; Clínicas
+          </h2>
+          <span id="badge-clinic" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 opacity-0 transition-opacity">
+            Seleccionado
+          </span>
+        </div>
+
+        <div
+          id="card-clinic"
+          onclick="selectRole('clinic')"
+          class="portal-card portal-dimmed flex-1 bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col cursor-pointer"
+        >
+          <!-- Barra superior de ventana de la Consola Institucional -->
+          <div class="bg-gradient-to-r from-indigo-600 to-teal-600 px-4 py-2.5 flex items-center justify-between text-white">
+            <div class="flex items-center gap-2">
+              <div class="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center">
+                <svg class="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5" />
+                </svg>
+              </div>
+              <span class="text-xs font-bold tracking-tight">ClickCare · Clinical Enterprise</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] bg-black/20 px-2 py-0.5 rounded font-mono">Tenant: Clínica San Lucas</span>
+            </div>
+          </div>
+
+          <!-- Cuerpo simulado con Sidebar Índigo + Contenido -->
+          <div class="flex flex-1 bg-slate-50/70">
+            <!-- Mini Sidebar Índigo -->
+            <div class="w-11 bg-indigo-700 py-4 flex flex-col items-center gap-4 text-indigo-200 shrink-0">
+              <div class="p-1.5 rounded-lg bg-white/20 text-white" title="Consola">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                </svg>
+              </div>
+              <div class="p-1.5 rounded-lg hover:bg-white/10" title="Pacientes">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+              </div>
+              <div class="p-1.5 rounded-lg hover:bg-white/10" title="API FHIR">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <div class="p-1.5 rounded-lg hover:bg-white/10" title="Auditoría">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                </svg>
+              </div>
+            </div>
+
+            <!-- Área de Widgets Institucionales -->
+            <div class="p-4 flex-1 space-y-3.5">
+              <!-- Cabecera Interna -->
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Consola de Gestión Médica</h3>
+                  <p class="text-[11px] text-slate-500">Servidor FHIR R4 · Latencia API: 42 ms</p>
+                </div>
+                <button
+                  onclick="event.stopPropagation(); openLoginModal('clinic')"
+                  class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-semibold shadow-2xs transition-colors"
+                >
+                  + Nuevo Tenant / Clínica
+                </button>
+              </div>
+
+              <!-- Fila 1: Fila de Pacientes Atendidos + Estadísticas Clínicas -->
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <!-- Tabla: Fila de Pacientes Atendidos (7 cols) -->
+                <div class="sm:col-span-7 bg-white p-3 rounded-xl border border-slate-200/80 shadow-2xs">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] font-bold text-slate-800">Fila de Pacientes Atendidos</span>
+                    <span class="text-[10px] text-slate-400">Hoy</span>
+                  </div>
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-[10px]">
+                      <thead>
+                        <tr class="text-slate-400 border-b border-slate-100">
+                          <th class="pb-1.5 font-semibold">ID FHIR</th>
+                          <th class="pb-1.5 font-semibold">Paciente</th>
+                          <th class="pb-1.5 font-semibold">Hora</th>
+                          <th class="pb-1.5 font-semibold text-right">Estado</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-100">
+                        <tr>
+                          <td class="py-1.5 font-mono text-slate-500">#9042</td>
+                          <td class="py-1.5 font-semibold text-slate-800">Elena Rojas</td>
+                          <td class="py-1.5 text-slate-500">09:15</td>
+                          <td class="py-1.5 text-right">
+                            <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">Completado</span>
+                          </td>
+                        </tr>
+                        <tr>
+                          <td class="py-1.5 font-mono text-slate-500">#9043</td>
+                          <td class="py-1.5 font-semibold text-slate-800">Carlos Mendoza</td>
+                          <td class="py-1.5 text-slate-500">09:40</td>
+                          <td class="py-1.5 text-right">
+                            <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">En consulta</span>
+                          </td>
+                        </tr>
+                        <tr>
+                          <td class="py-1.5 font-mono text-slate-500">#9044</td>
+                          <td class="py-1.5 font-semibold text-slate-800">Lucía Fernández</td>
+                          <td class="py-1.5 text-slate-500">10:05</td>
+                          <td class="py-1.5 text-right">
+                            <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold">Triaje</span>
+                          </td>
+                        </tr>
+                        <tr>
+                          <td class="py-1.5 font-mono text-slate-500">#9045</td>
+                          <td class="py-1.5 font-semibold text-slate-800">Jorge Silva</td>
+                          <td class="py-1.5 text-slate-500">10:30</td>
+                          <td class="py-1.5 text-right">
+                            <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">Completado</span>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- Estadísticas Clínicas / FHIR EHR (5 cols) -->
+                <div class="sm:col-span-5 bg-white p-3 rounded-xl border border-slate-200/80 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <span class="text-[11px] font-bold text-slate-800 block">Estadísticas FHIR EHR</span>
+                    <p class="text-[10px] text-slate-400">Consultas y Bundles/día</p>
+                  </div>
+
+                  <!-- Mini KPIs -->
+                  <div class="grid grid-cols-2 gap-1.5 my-2">
+                    <div class="bg-indigo-50/70 rounded-lg p-1.5">
+                      <p class="text-[9px] text-indigo-700 font-medium">Atenciones</p>
+                      <p class="text-xs font-extrabold text-slate-900">148 <span class="text-[9px] text-emerald-600">+12%</span></p>
+                    </div>
+                    <div class="bg-teal-50/70 rounded-lg p-1.5">
+                      <p class="text-[9px] text-teal-700 font-medium">FHIR Sync</p>
+                      <p class="text-xs font-extrabold text-slate-900">99.9%</p>
+                    </div>
+                  </div>
+
+                  <!-- Gráficos SVG limpios (Línea + Barras) -->
+                  <div class="grid grid-cols-2 gap-2 items-end pt-1">
+                    <!-- Sparkline Curva -->
+                    <svg class="w-full h-11 overflow-visible" viewBox="0 0 80 35">
+                      <defs>
+                        <linearGradient id="indigoGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#4f46e5" stop-opacity="0.25" />
+                          <stop offset="100%" stop-color="#4f46e5" stop-opacity="0" />
+                        </linearGradient>
+                      </defs>
+                      <path d="M0 28 Q 15 10, 30 22 T 60 12 T 80 6 L 80 35 L 0 35 Z" fill="url(#indigoGrad)" />
+                      <path d="M0 28 Q 15 10, 30 22 T 60 12 T 80 6" fill="none" stroke="#4f46e5" stroke-width="2.2" stroke-linecap="round" />
+                    </svg>
+                    <!-- Mini Barras -->
+                    <svg class="w-full h-11" viewBox="0 0 70 35">
+                      <rect x="4" y="18" width="8" height="17" rx="2" fill="#cbd5e1" />
+                      <rect x="17" y="12" width="8" height="23" rx="2" fill="#818cf8" />
+                      <rect x="30" y="15" width="8" height="20" rx="2" fill="#4f46e5" />
+                      <rect x="43" y="6" width="8" height="29" rx="2" fill="#0d9488" />
+                      <rect x="56" y="10" width="8" height="25" rx="2" fill="#4f46e5" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Fila 2: Prescripciones Emitidas + Consentimientos de Pacientes -->
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <!-- Prescripciones Emitidas (6 cols) -->
+                <div class="sm:col-span-6 bg-white p-3 rounded-xl border border-slate-200/80 shadow-2xs">
+                  <span class="text-[11px] font-bold text-slate-800 block mb-2">Prescripciones Emitidas</span>
+                  <div class="space-y-1.5 text-[10px]">
+                    <div class="flex items-center justify-between p-1.5 rounded-lg bg-slate-50">
+                      <div>
+                        <p class="font-semibold text-slate-800">Rx #4410 · E. Rojas</p>
+                        <p class="text-slate-500">MedicationRequest · Firmada</p>
+                      </div>
+                      <span class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 font-semibold border border-teal-200/70">Válida</span>
+                    </div>
+                    <div class="flex items-center justify-between p-1.5 rounded-lg bg-slate-50">
+                      <div>
+                        <p class="font-semibold text-slate-800">Rx #4411 · C. Mendoza</p>
+                        <p class="text-slate-500">MedicationRequest · Firmada</p>
+                      </div>
+                      <span class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 font-semibold border border-teal-200/70">Válida</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Consentimientos de Pacientes (6 cols) -->
+                <div class="sm:col-span-6 bg-white p-3 rounded-xl border border-slate-200/80 shadow-2xs">
+                  <span class="text-[11px] font-bold text-slate-800 block mb-2">Consentimientos Multi-Tenant</span>
+                  <div class="space-y-2 text-[10px]" onclick="event.stopPropagation()">
+                    <label class="flex items-start gap-2 cursor-pointer">
+                      <input type="checkbox" checked onchange="showToast('Permiso de lectura HL7 FHIR actualizado')" class="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500" />
+                      <span class="text-slate-700 leading-tight">Lectura de historial externo (Elena Rojas)</span>
+                    </label>
+                    <label class="flex items-start gap-2 cursor-pointer">
+                      <input type="checkbox" checked onchange="showToast('Auditoría de acceso clínico verificada')" class="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500" />
+                      <span class="text-slate-700 leading-tight">Interconsulta inter-clínica autorizada</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Botón Inferior Ancho: Portal Institucional -->
+          <div class="p-4 bg-white border-t border-slate-100 flex justify-center">
+            <button
+              onclick="event.stopPropagation(); openLoginModal('clinic')"
+              class="w-full sm:w-auto sm:min-w-[230px] px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm shadow-indigo-600/20 transition-all"
+            >
+              Portal Institucional
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         4. SECCIÓN INFERIOR DE 3 PILARES
+         ===================================================================== -->
+    <section id="pilares" class="mt-14 grid grid-cols-1 md:grid-cols-3 gap-6">
+      <!-- Pilar 1 -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs hover:shadow-md transition-shadow flex items-start gap-4">
+        <div class="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Control Total para el Paciente</h3>
+          <p class="mt-1.5 text-sm text-slate-600 leading-relaxed">
+            Tus datos clínicos en tu bolsillo, comparte con quien quieras mediante tokens temporales y códigos QR verificables.
+          </p>
+        </div>
+      </div>
+
+      <!-- Pilar 2 -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs hover:shadow-md transition-shadow flex items-start gap-4">
+        <div class="w-11 h-11 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Eficiencia para Médicos</h3>
+          <p class="mt-1.5 text-sm text-slate-600 leading-relaxed">
+            Ficha clínica estandarizada HL7 FHIR R4, reduce tiempos de consulta y evita la duplicidad de exámenes médicos.
+          </p>
+        </div>
+      </div>
+
+      <!-- Pilar 3 -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs hover:shadow-md transition-shadow flex items-start gap-4">
+        <div class="w-11 h-11 rounded-xl bg-teal-50 border border-teal-100 text-teal-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Multi-Tenant &amp; Seguro</h3>
+          <p class="mt-1.5 text-sm text-slate-600 leading-relaxed">
+            Aislamiento completo de datos por clínica y organización con trazabilidad de auditoría en cada consulta clínica.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =====================================================================
+       MODAL DE AUTENTICACIÓN ADAPTADO AL ROL (PACIENTE VS CLÍNICA)
+       ===================================================================== -->
+  <div id="login-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 shadow-2xl relative animate-fade-in">
+      <!-- Botón Cerrar -->
+      <button onclick="closeModal('login-modal')" class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+
+      <!-- Selector interno dentro del Modal -->
+      <div class="flex p-1 rounded-xl bg-slate-100 mb-5 text-xs font-semibold">
+        <button id="modal-tab-patient" onclick="setModalRole('patient')" class="flex-1 py-2 rounded-lg bg-white text-blue-600 shadow-2xs transition-all">
+          Acceso Paciente
+        </button>
+        <button id="modal-tab-clinic" onclick="setModalRole('clinic')" class="flex-1 py-2 rounded-lg text-slate-600 transition-all">
+          Acceso Institucional
+        </button>
+      </div>
+
+      <h3 id="modal-title" class="text-xl font-extrabold text-slate-900">Portal del Paciente</h3>
+      <p id="modal-subtitle" class="text-xs text-slate-500 mt-1">Ingresa con tu documento de identidad o correo registrado.</p>
+
+      <form onsubmit="handleDemoLogin(event)" class="mt-5 space-y-4">
+        <!-- Campo Tenant (solo visible en modo Clínica) -->
+        <div id="tenant-field" class="hidden">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Organización / Tenant Clínico</label>
+          <select class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="clinica-san-lucas">Clínica San Lucas (tenant-01)</option>
+            <option value="centro-medico-norte">Centro Médico Norte (tenant-02)</option>
+            <option value="hospital-metropolitano">Hospital Metropolitano (tenant-03)</option>
+          </select>
+        </div>
+
+        <div>
+          <label id="user-label" class="block text-xs font-semibold text-slate-700 mb-1">Correo electrónico o DNI</label>
+          <input
+            type="text"
+            required
+            value="elena.rojas@clickcare.com"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Contraseña</label>
+          <input
+            type="password"
+            required
+            value="••••••••••••"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+
+        <button
+          id="modal-submit-btn"
+          type="submit"
+          class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition-colors"
+        >
+          Entrar a Mi Historial Clínico
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL DE VISTA RÁPIDA DE QR DE EMERGENCIA (IPS)
+       ===================================================================== -->
+  <div id="qr-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-6 text-center shadow-2xl relative">
+      <button onclick="closeModal('qr-modal')" class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+
+      <span class="inline-block px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2">
+        International Patient Summary (IPS)
+      </span>
+      <h3 class="text-lg font-extrabold text-slate-900">Elena Rojas · #PAT-9042</h3>
+      <p class="text-xs text-slate-500 mt-0.5">Grupo Sanguíneo: <strong class="text-slate-800">O+</strong> · Alergias: <strong class="text-rose-600">Penicilina</strong></p>
+
+      <div class="my-5 inline-block p-4 rounded-2xl bg-slate-50 border border-slate-200">
+        <svg class="w-40 h-40 text-slate-900" viewBox="0 0 36 36" fill="currentColor">
+          <path d="M2 2h10v10H2V2zm2 2v6h6V4H4zm2 2h2v2H6V6zm18-4h10v10H24V2zm2 2v6h6V4h-6zm2 2h2v2h-2V6zM2 24h10v10H2V24zm2 2v6h6v-6H4zm2 2h2v2H6v-2zm10-26h2v4h-2V2zm4 2h2v2h-2V4zm-4 4h4v2h-4V8zm-2 6h2v4h-2v-4zm4 0h4v2h-4v-2zm6 0h2v4h-2v-4zm4 2h4v2h-4v-2zM2 16h6v2H2v-2zm8 2h4v4h-4v-4zm6 0h2v6h-2v-6zm4 2h4v2h-4v-2zm6 0h2v4h-2v-4zm4 2h4v2h-4v-2zM14 26h4v2h-4v-2zm6 2h2v6h-2v-6zm4 0h4v2h-4v-2zm6 2h4v4h-4v-4zm-14 2h2v2h-2v-2z"/>
+        </svg>
+      </div>
+
+      <p class="text-[11px] text-slate-500 font-mono bg-slate-100 py-1.5 px-3 rounded-lg">
+        fhir://clickcare.com/Bundle/ips-9042
+      </p>
+      <button
+        onclick="closeModal('qr-modal'); showToast('Enlace temporal HL7 FHIR copiado')"
+        class="mt-4 w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+      >
+        Generar Token Temporal (15 min)
+      </button>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       TOAST DE NOTIFICACIÓN INTERACTIVA
+       ===================================================================== -->
+  <div
+    id="toast"
+    class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 pointer-events-none"
+  >
+    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toast-message">Acción completada</span>
+  </div>
+
+  <!-- =====================================================================
+       LÓGICA REACTIVA DEL MOCKUP
+       ===================================================================== -->
+  <script>
+    let currentRole = 'patient';
+    let toastTimeout;
+
+    /**
+     * Cambia el enfoque activo entre el Portal Paciente y el Portal Clínica / Médico
+     */
+    function selectRole(role) {
+      currentRole = role;
+
+      const tabPatient = document.getElementById('tab-patient');
+      const tabClinic = document.getElementById('tab-clinic');
+      const cardPatient = document.getElementById('card-patient');
+      const cardClinic = document.getElementById('card-clinic');
+      const badgePatient = document.getElementById('badge-patient');
+      const badgeClinic = document.getElementById('badge-clinic');
+      const roleHint = document.getElementById('role-hint');
+
+      if (role === 'patient') {
+        // Tabs
+        tabPatient.className = 'px-5 sm:px-7 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 bg-white text-blue-600 shadow-sm flex items-center gap-2';
+        tabPatient.setAttribute('aria-selected', 'true');
+        tabClinic.className = 'px-5 sm:px-7 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 text-slate-600 hover:text-slate-900 flex items-center gap-2';
+        tabClinic.setAttribute('aria-selected', 'false');
+
+        // Cards
+        cardPatient.classList.add('portal-active-patient');
+        cardPatient.classList.remove('portal-dimmed');
+        cardClinic.classList.remove('portal-active-clinic');
+        cardClinic.classList.add('portal-dimmed');
+
+        // Badges & Hint
+        badgePatient.classList.remove('opacity-0');
+        badgeClinic.classList.add('opacity-0');
+        roleHint.textContent = 'Vista destacada: Expediente personal, recetas activas y código QR de emergencia IPS.';
+        roleHint.className = 'mt-3 text-xs font-medium text-blue-600 transition-colors';
+      } else {
+        // Tabs
+        tabClinic.className = 'px-5 sm:px-7 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 bg-white text-indigo-600 shadow-sm flex items-center gap-2';
+        tabClinic.setAttribute('aria-selected', 'true');
+        tabPatient.className = 'px-5 sm:px-7 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 text-slate-600 hover:text-slate-900 flex items-center gap-2';
+        tabPatient.setAttribute('aria-selected', 'false');
+
+        // Cards
+        cardClinic.classList.add('portal-active-clinic');
+        cardClinic.classList.remove('portal-dimmed');
+        cardPatient.classList.remove('portal-active-patient');
+        cardPatient.classList.add('portal-dimmed');
+
+        // Badges & Hint
+        badgeClinic.classList.remove('opacity-0');
+        badgePatient.classList.add('opacity-0');
+        roleHint.textContent = 'Vista destacada: Consola clínica multi-tenant, atención de pacientes y auditoría HL7 FHIR.';
+        roleHint.className = 'mt-3 text-xs font-medium text-indigo-600 transition-colors';
+      }
+    }
+
+    /**
+     * Abre el modal de inicio de sesión adaptado al rol
+     */
+    function openLoginModal(role) {
+      setModalRole(role || currentRole);
+      const modal = document.getElementById('login-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    /**
+     * Configura el formulario del modal según Paciente o Clínica
+     */
+    function setModalRole(role) {
+      const mTabPatient = document.getElementById('modal-tab-patient');
+      const mTabClinic = document.getElementById('modal-tab-clinic');
+      const title = document.getElementById('modal-title');
+      const subtitle = document.getElementById('modal-subtitle');
+      const tenantField = document.getElementById('tenant-field');
+      const userLabel = document.getElementById('user-label');
+      const submitBtn = document.getElementById('modal-submit-btn');
+
+      if (role === 'patient') {
+        mTabPatient.className = 'flex-1 py-2 rounded-lg bg-white text-blue-600 shadow-2xs transition-all';
+        mTabClinic.className = 'flex-1 py-2 rounded-lg text-slate-600 transition-all';
+        title.textContent = 'Portal del Paciente';
+        subtitle.textContent = 'Accede a tus recetas, resultados de laboratorio y resumen médico IPS.';
+        tenantField.classList.add('hidden');
+        userLabel.textContent = 'Correo electrónico o Documento de Identidad';
+        submitBtn.textContent = 'Entrar a Mi Historial Clínico';
+        submitBtn.className = 'w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition-colors';
+      } else {
+        mTabClinic.className = 'flex-1 py-2 rounded-lg bg-white text-indigo-600 shadow-2xs transition-all';
+        mTabPatient.className = 'flex-1 py-2 rounded-lg text-slate-600 transition-all';
+        title.textContent = 'Portal Institucional & Médicos';
+        subtitle.textContent = 'Selecciona tu organización (Tenant) e inicia sesión con credenciales clínicas.';
+        tenantField.classList.remove('hidden');
+        userLabel.textContent = 'Correo institucional o Colegiatura Médica';
+        submitBtn.textContent = 'Ingresar a Consola Clínica';
+        submitBtn.className = 'w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors';
+      }
+    }
+
+    function openQrModal() {
+      const modal = document.getElementById('qr-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const modal = document.getElementById(id);
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleDemoLogin(e) {
+      e.preventDefault();
+      closeModal('login-modal');
+      showToast('Sesión de demostración iniciada correctamente');
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-message');
+      toastMsg.textContent = message;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 3000);
+    }
+
+    // Cerrar modales al hacer clic fuera del contenedor
+    window.addEventListener('click', (e) => {
+      if (e.target.id === 'login-modal') closeModal('login-modal');
+      if (e.target.id === 'qr-modal') closeModal('qr-modal');
+    });
+  </script>
+</body>
+</html>
