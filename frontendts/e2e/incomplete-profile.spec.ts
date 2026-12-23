@@ -35,7 +35,7 @@ test.describe("recordatorio al iniciar sesión", () => {
     await signInWithGoogle(page, await googleToken({ email }));
     await warning(page).getByRole("button", { name: "Ignorar" }).click();
 
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/portal");
     await expect(logoutButton(page)).toBeVisible();
 
     await logoutButton(page).click();

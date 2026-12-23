@@ -95,8 +95,21 @@ test("Recepción reserva por un paciente sin cuenta y registra su llegada", asyn
   await form.getByLabel("DNI del paciente").fill(uniqueDni());
   await form.getByLabel("Teléfono del paciente").fill("987654321");
   await form.getByLabel("Médico").selectOption({ label: doctor });
-  await form.locator("button[data-slot]").first().click();
+  const first = form.locator("button[data-slot]").first();
+  const taken = await first.getAttribute("data-slot");
+  await first.click();
   await expect(form.getByRole("status")).toContainText("Reservaste para Rosa Quispe");
+  // El cupo ocupado deja de ofrecerse.
+  await expect(form.locator(`button[data-slot="${taken}"]`)).toHaveCount(0);
+
+  // El mismo paciente vuelve: se busca y se le reserva sin registrarlo otra vez.
+  await form.getByLabel("Buscar paciente registrado").fill("Quispe");
+  await form.getByRole("button", { name: "Buscar" }).click();
+  await form.getByRole("button", { name: "Rosa Quispe" }).first().click();
+  await expect(form.getByTestId("selected-patient")).toContainText("Rosa Quispe");
+  await form.locator("button[data-slot]").first().click();
+  await expect(form.getByTestId("selected-patient")).toBeHidden();
+  await expect(form.getByRole("alert")).toBeHidden();
 });
 
 test("El médico publica su horario y ve el enlace de su clínica", async ({ page }, testInfo) => {
@@ -200,4 +213,36 @@ test("Recepción registra un sobrecupo y el médico lo rechaza", async ({ page, 
   await page.reload();
   await expect(page.getByTestId("walk-in-form")).toBeVisible();
   await expect(page.locator("[data-arrival]", { hasText: "Lucía Mamani" })).toHaveCount(0);
+});
+
+test("La cita con anticipación queda sin confirmar y recepción la confirma", async ({
+  page,
+}, testInfo) => {
+  const doctor = scheduledDoctor("confirma", testInfo.parallelIndex);
+  await signInAs(page, "patient-complete", workerEmail("agenda-confirma", testInfo.parallelIndex));
+  await page.goto(CLINIC);
+  await page.getByRole("tab", { name: doctor }).click();
+  // El último cupo de la ventana pública está a varios días.
+  const slot = page.getByTestId("slot-picker").locator("button[data-slot]").last();
+  const start = await slot.getAttribute("data-slot");
+  await slot.click();
+  await expect(page.getByText("Tu cita quedó reservada.")).toBeVisible();
+
+  await page.goto("/appointments");
+  const item = page.locator("li[data-appointment]").first();
+  await expect(item.locator("[data-confirmation]")).toHaveText("Te pediremos confirmar un día antes");
+  await expect(item.getByRole("button", { name: "Confirmar asistencia" })).toBeHidden();
+  await expect(page.getByRole("link", { name: "Reservar cita" })).toHaveAttribute("href", CLINIC);
+  const id = await item.getAttribute("data-appointment");
+
+  // Sin cerrar antes la sesión del paciente, el helper creería que recepción ya entró.
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page).toHaveURL("/login");
+  await signInAs(page, "receptionist-active", workerEmail("agenda-rec-confirma", testInfo.parallelIndex));
+  await page.goto("/clinic-agenda");
+  await page.getByLabel("Día").fill(new Date(start as string).toLocaleDateString("en-CA"));
+  const row = page.locator(`li[data-appointment="${id}"]`);
+  await expect(row.locator("[data-confirmation]")).toHaveText("Sin confirmar");
+  await row.getByRole("button", { name: "Marcar confirmada" }).click();
+  await expect(row.locator("[data-confirmation]")).toHaveText("Confirmada");
 });

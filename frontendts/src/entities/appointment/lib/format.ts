@@ -2,7 +2,7 @@ import { AppointmentStatus } from "$shared/api";
 
 export const APPOINTMENT_STATUS_LABELS: Record<AppointmentStatus, string> = {
   [AppointmentStatus.UNSPECIFIED]: "",
-  [AppointmentStatus.BOOKED]: "Confirmada",
+  [AppointmentStatus.BOOKED]: "Reservada",
   [AppointmentStatus.ARRIVED]: "Llegó",
   [AppointmentStatus.CANCELLED]: "Cancelada",
   [AppointmentStatus.NOSHOW]: "No asistió",

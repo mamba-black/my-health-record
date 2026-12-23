@@ -36,6 +36,7 @@ fn to_status(error: SchedulingError, organization_id: Option<Uuid>) -> Status {
         E::CrossClinicOverlap { .. }
         | E::ExceptionHasAppointments(_)
         | E::AlreadyStarted
+        | E::TooEarlyToConfirm
         | E::NotStarted
         | E::NotToday
         | E::WalkInNotAllowed
@@ -143,6 +144,8 @@ fn appointment_info(view: AppointmentView) -> grpc::AppointmentInfo {
             AppointmentKind::WalkIn => grpc::AppointmentKind::WalkIn,
         } as i32,
         arrived_at: a.arrived_at.map(|at| at.to_string()),
+        confirmed: a.confirmed_at.is_some(),
+        confirm_from: view.confirm_from.to_string(),
     }
 }
 
@@ -523,6 +526,20 @@ impl SchedulingApi for SchedulingApiImpl {
         let appointment = self
             .booking
             .cancel(&ctx, id)
+            .await
+            .map_err(|e| to_status(e, None))?;
+        Ok(Response::new(self.view(appointment).await?))
+    }
+
+    async fn confirm_attendance(
+        &self,
+        request: Request<grpc::AppointmentIdRequest>,
+    ) -> Result<Response<grpc::AppointmentInfo>, Status> {
+        let ctx = self.ctx(&request).await?;
+        let id = parse_id(&request.into_inner().appointment_id, "La cita")?;
+        let appointment = self
+            .booking
+            .confirm_attendance(&ctx, id)
             .await
             .map_err(|e| to_status(e, None))?;
         Ok(Response::new(self.view(appointment).await?))

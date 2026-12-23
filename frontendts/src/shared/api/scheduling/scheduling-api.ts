@@ -96,6 +96,8 @@ export const schedulingApi = {
     ).appointments,
   cancel: (appointmentId: string): Promise<AppointmentInfo> =>
     call(() => schedulingApiClient.cancelAppointment({ appointmentId })),
+  confirmAttendance: (appointmentId: string): Promise<AppointmentInfo> =>
+    call(() => schedulingApiClient.confirmAttendance({ appointmentId })),
   reschedule: (appointmentId: string, practitionerUserId: string, start: string): Promise<AppointmentInfo> =>
     call(() => schedulingApiClient.rescheduleAppointment({ appointmentId, practitionerUserId, start })),
   checkIn: (appointmentId: string, documentCheck: DocumentCheck): Promise<CheckInResponse> =>

@@ -117,6 +117,8 @@ service SchedulingApi {
     rpc ListClinicAppointments (ListClinicAppointmentsRequest) returns (AppointmentList) {}
 
     rpc CancelAppointment (AppointmentIdRequest) returns (AppointmentInfo) {}
+    /// Confirma la asistencia: el paciente desde un día antes; la clínica, cuando sea.
+    rpc ConfirmAttendance (AppointmentIdRequest) returns (AppointmentInfo) {}
     rpc RescheduleAppointment (RescheduleAppointmentRequest) returns (AppointmentInfo) {}
 
     /// Recepción registra la llegada y, opcionalmente, la verificación del documento.
@@ -802,6 +804,10 @@ message AppointmentInfo {
     AppointmentKind kind = 13;
     /// Hora de llegada (RFC 3339), si llegó: ordena la cola de llegados.
     optional string arrived_at = 14;
+    /// Asistencia confirmada. Una cita reservada sin confirmar sigue ocupando su cupo.
+    bool confirmed = 15;
+    /// Desde cuándo (RFC 3339) puede confirmarla el paciente.
+    string confirm_from = 16;
 }
 
 message AppointmentList {

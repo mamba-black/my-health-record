@@ -30,6 +30,15 @@ let errorMessage = $state<string | null>(null);
 let checks = $state<Record<string, DocumentCheck>>({});
 let suggestions = $state<{ appointment: AppointmentInfo; accounts: LinkSuggestionInfo[] } | null>(null);
 
+/** El backend solo deja buscar pacientes al médico y a recepción. */
+const canSearch = $derived(
+  ($profileContext?.memberships ?? []).some(
+    (m) =>
+      m.organizationId === selected &&
+      m.status === MembershipStatus.ACTIVE &&
+      [MembershipRole.PRACTITIONER, MembershipRole.RECEPTIONIST].includes(m.role),
+  ),
+);
 const clinic = $derived($agendaClinics.find((m) => m.organizationId === selected));
 const isReception = $derived(
   ($profileContext?.memberships ?? []).some(
@@ -213,10 +222,18 @@ onMount(() => {
               {#if a.kind === AppointmentKind.WALK_IN}
                 <span class="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800">Sobrecupo</span>
               {/if}
+              {#if a.status === AppointmentStatus.BOOKED && isUpcoming(a.start)}
+                · <span class={a.confirmed ? "text-emerald-700" : "text-amber-700"} data-confirmation>{a.confirmed ? "Confirmada" : "Sin confirmar"}</span>
+              {/if}
             </p>
           </div>
           {#if isReception && a.status === AppointmentStatus.BOOKED}
             <div class="flex flex-wrap items-center gap-2">
+              {#if !a.confirmed && isUpcoming(a.start)}
+                <button class="rounded-md border border-cyan-600 px-3 py-1 text-sm text-cyan-700" disabled={busy} onclick={() => act(() => schedulingApi.confirmAttendance(a.id), "Marcaste la cita como confirmada.")} type="button">
+                  Marcar confirmada
+                </button>
+              {/if}
               <select
                 aria-label="Documento del paciente"
                 class="rounded border border-gray-300 px-2 py-1 text-sm"
@@ -250,6 +267,7 @@ onMount(() => {
       <div class="mt-8">
         {#key clinic.organizationId}
           <BookForPatientForm
+            {canSearch}
             onBooked={() => void load()}
             onlyPractitioner={isReception ? null : ($profileContext?.memberships.find((m) => m.organizationId === selected)?.userId ?? null)}
             organizationId={clinic.organizationId}

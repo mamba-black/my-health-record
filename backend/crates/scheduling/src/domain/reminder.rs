@@ -96,6 +96,8 @@ pub struct ReminderMessage {
     pub practitioner_name: String,
     pub start: Instant,
     pub zone: Zone,
+    /// La cita sigue por confirmar: el aviso pide confirmarla.
+    pub needs_confirmation: bool,
 }
 
 impl ReminderMessage {
@@ -110,9 +112,14 @@ impl ReminderMessage {
             .as_deref()
             .map(|address| format!("\nDirección: {address}"))
             .unwrap_or_default();
+        let confirm = if self.needs_confirmation {
+            "Confirma tu asistencia desde «Mis citas».\n"
+        } else {
+            ""
+        };
         format!(
             "Te recordamos tu cita.\n\nFecha y hora: {}\nMédico: {}\nClínica: {}{address}\n\n\
-             Si no puedes asistir, cancélala o cámbiala desde «Mis citas».",
+             {confirm}Si no puedes asistir, cancélala o cámbiala desde «Mis citas».",
             describe(self.start, &self.zone),
             self.practitioner_name,
             self.clinic_name,
@@ -160,6 +167,7 @@ mod tests {
             practitioner_name: "Dra. Elena García".into(),
             start: instant(5, 10),
             zone: zone(),
+            needs_confirmation: false,
         };
         let body = message.body();
         assert!(body.contains("jueves 05/03/2026 10:00"), "{body}");
@@ -168,5 +176,11 @@ mod tests {
         assert!(body.contains("Av. Aviación 123"));
         assert!(!body.to_lowercase().contains("motivo"));
         assert_eq!(body, message.body(), "idempotente");
+        assert!(!body.contains("Confirma tu asistencia"));
+        let pending = ReminderMessage {
+            needs_confirmation: true,
+            ..message
+        };
+        assert!(pending.body().contains("Confirma tu asistencia"));
     }
 }

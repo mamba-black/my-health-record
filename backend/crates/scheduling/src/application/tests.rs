@@ -1370,3 +1370,50 @@ async fn rechazo_de_sobrecupos() {
         "recepción lo ve como rechazado"
     );
 }
+
+/// Confirmación de asistencia: con un día o menos nace confirmada; con más, el
+/// paciente la confirma desde un día antes y la recepción cuando quiera.
+#[tokio::test]
+async fn confirmacion_de_asistencia() {
+    let w = World::new();
+    w.publish_schedule().await;
+    let user = Uuid::now_v7();
+    let ctx = patient(w.network, user);
+
+    let today = w.book_monday(&ctx, 11).await;
+    assert!(today.confirmed_at.is_some(), "mismo día: confirmada");
+
+    let later = w
+        .booking()
+        .book(&ctx, w.clinic.id, w.doctor, days_later(monday(11, 0), 7))
+        .await
+        .unwrap();
+    assert!(later.confirmed_at.is_none(), "con una semana: por confirmar");
+    let early = w.booking().confirm_attendance(&ctx, later.id).await;
+    assert!(matches!(early, Err(SchedulingError::TooEarlyToConfirm)));
+
+    *w.d.clock.0.lock().unwrap() = days_later(monday(12, 0), 6);
+    let confirmed = w.booking().confirm_attendance(&ctx, later.id).await.unwrap();
+    assert_eq!(confirmed.confirmed_by, Some(user));
+    let again = w.booking().confirm_attendance(&ctx, later.id).await.unwrap();
+    assert_eq!(again.confirmed_at, confirmed.confirmed_at);
+
+    let far = w
+        .booking()
+        .book(&ctx, w.clinic.id, w.doctor, days_later(monday(10, 0), 13))
+        .await
+        .unwrap();
+    let reception = member(
+        w.network,
+        Uuid::now_v7(),
+        w.clinic.id,
+        MembershipRole::Receptionist,
+        false,
+    );
+    let by_phone = w
+        .booking()
+        .confirm_attendance(&reception, far.id)
+        .await
+        .unwrap();
+    assert!(by_phone.confirmed_at.is_some());
+}

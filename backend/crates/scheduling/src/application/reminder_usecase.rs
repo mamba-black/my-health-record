@@ -154,6 +154,7 @@ impl ReminderUseCases {
             practitioner_name,
             start: appointment.start,
             zone: clinic.zone,
+            needs_confirmation: appointment.confirmed_at.is_none(),
         })
     }
 

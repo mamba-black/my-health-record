@@ -1,9 +1,9 @@
 //! Reservar (5.3, 5.4), ver (5.5), cancelar y reprogramar (5.6) citas.
 
 use crate::application::integration::{ClinicInfo, NewPatientData, PatientRef};
-use crate::application::state::{SchedulingState, allow, is_member, own_agenda_only};
+use crate::application::state::{SchedulingState, allow, is_member, is_reception, own_agenda_only};
 use crate::domain::appointment::Appointment;
-use crate::domain::calendar::Instant;
+use crate::domain::calendar::{Instant, plus_hours};
 use crate::domain::error::SchedulingError;
 use crate::domain::reminder::{Reminder, ReminderStatus, due_at};
 use crate::domain::schedule::Availability;
@@ -28,6 +28,8 @@ pub struct AppointmentView {
     pub clinic_subdomain: String,
     pub practitioner_name: String,
     pub patient_name: Option<String>,
+    /// Desde cuándo el paciente puede confirmar su asistencia.
+    pub confirm_from: Instant,
 }
 
 /// Casos de uso de las citas.
@@ -137,7 +139,7 @@ impl BookingUseCases {
         booked_by: Uuid,
     ) -> Result<Appointment, SchedulingError> {
         let now = self.state.clock.now();
-        let appointment = Appointment::book(
+        let mut appointment = Appointment::book(
             clinic.network_id,
             clinic.id,
             practitioner_user_id,
@@ -145,6 +147,7 @@ impl BookingUseCases {
             slot,
             booked_by,
         );
+        appointment.set_confirmation(booked_by, self.state.config.reminder_lead_hours, now);
         let reminder = Reminder::for_appointment(
             clinic.network_id,
             appointment.id,
@@ -202,8 +205,7 @@ impl BookingUseCases {
     ) -> Result<Vec<AppointmentView>, SchedulingError> {
         let clinic = self.state.clinic_in_network(ctx, &organization_id).await?;
         allow(ProtectedAction::ViewClinicAgenda, ctx, &clinic)?;
-        let only = (!crate::application::state::is_reception(ctx, &organization_id))
-            .then_some(ctx.user_id);
+        let only = (!is_reception(ctx, &organization_id)).then_some(ctx.user_id);
         let appointments = self
             .state
             .appointments
@@ -255,6 +257,7 @@ impl BookingUseCases {
                 clinic_subdomain: clinic.map(|c| c.subdomain).unwrap_or_default(),
                 practitioner_name,
                 patient_name,
+                confirm_from: plus_hours(appointment.start, -self.state.config.reminder_lead_hours),
                 appointment,
             });
         }
@@ -316,6 +319,27 @@ impl BookingUseCases {
         Ok(appointment)
     }
 
+    /// Confirma la asistencia. El paciente puede hacerlo desde que se abre la ventana
+    /// del recordatorio; la recepción y el médico de la cita, en cualquier momento.
+    pub async fn confirm_attendance(
+        &self,
+        ctx: &RequestContext,
+        appointment_id: Uuid,
+    ) -> Result<Appointment, SchedulingError> {
+        let (mut appointment, clinic) = self.actionable(ctx, appointment_id).await?;
+        let now = self.state.clock.now();
+        let staff =
+            is_reception(ctx, &clinic.id) || ctx.user_id == appointment.practitioner_user_id;
+        let opens = plus_hours(appointment.start, -self.state.config.reminder_lead_hours);
+        if !staff && appointment.confirmed_at.is_none() && now < opens {
+            return Err(SchedulingError::TooEarlyToConfirm);
+        }
+        appointment.confirm(ctx.user_id, now)?;
+        self.state.appointments.update(&appointment).await?;
+        appointment.version += 1;
+        Ok(appointment)
+    }
+
     /// Mueve la cita a otro cupo libre del mismo médico, en un solo paso: si el cupo
     /// nuevo ya está tomado, la cita conserva el suyo.
     pub async fn reschedule(
@@ -337,6 +361,7 @@ impl BookingUseCases {
             .await?;
         let now = self.state.clock.now();
         appointment.reschedule(practitioner_user_id, clinic.id, slot, now)?;
+        appointment.set_confirmation(ctx.user_id, self.state.config.reminder_lead_hours, now);
         self.state.appointments.update(&appointment).await?;
         appointment.version += 1;
         let due = due_at(

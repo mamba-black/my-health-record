@@ -99,7 +99,11 @@ onMount(async () => {
       </p>
     {:else if booked}
       <div class="mt-6 p-4 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-900" role="status">
-        <p class="font-medium">Tu cita quedó confirmada.</p>
+        <p class="font-medium">
+          {booked.confirmed
+            ? "Tu cita quedó confirmada."
+            : "Tu cita quedó reservada. Te pediremos confirmar un día antes."}
+        </p>
         <p class="text-sm">
           {formatDateTime(booked.start, timezone)} con {booked.practitionerName}.
         </p>

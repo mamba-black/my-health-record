@@ -22,7 +22,7 @@ test.describe("sin sesión", () => {
       await page.goto(path);
 
       await expect(page).toHaveURL("/login");
-      await expect(page.getByRole("heading", { name: "Login" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Portal del Paciente" })).toBeVisible();
     });
   }
 
@@ -41,9 +41,9 @@ test.describe("sin sesión", () => {
   test("el login rechaza credenciales inválidas", async ({ page }) => {
     await gotoHydrated(page, "/login");
 
-    await page.getByLabel("Email Address").fill("nadie@example.com");
-    await page.getByLabel("Password").fill("contraseña-incorrecta");
-    await page.getByRole("button", { name: "Submit" }).click();
+    await page.getByLabel("Correo electrónico o Documento de Identidad").fill("nadie@example.com");
+    await page.getByLabel("Contraseña").fill("contraseña-incorrecta");
+    await page.getByRole("button", { name: "Entrar a Mi Historial Clínico" }).click();
 
     await expect(
       page.getByRole("button", { name: "Cerrar sesión" }),

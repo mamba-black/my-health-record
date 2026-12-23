@@ -1,7 +1,7 @@
 Project ClickCare {
   database_type: 'PostgreSQL'
   Note: '''
-    Esquema consolidado de ClickCare (migraciones V1 a V11).
+    Esquema consolidado de ClickCare (migraciones V1 a V12).
     Arquitectura multi-tenant por red clínica (network_id) y clínica (organization_id),
     organizada en tres contextos acotados: identity, administration y scheduling.
     Modelado alineado a HL7 FHIR R4.
@@ -61,7 +61,7 @@ Table identity.user_account {
 }
 
 Table identity.person_link {
-  user_id uuid [not null, note: 'FK física a identity.user_account.id (V11)']
+  user_id uuid [not null, note: 'FK física a identity.user_account.id (V12)']
   target_type varchar(20) [not null, note: 'ORGANIZATION | PATIENT | PRACTITIONER | RELATED_PERSON']
   target_id uuid [not null]
   created_at timestamptz [default: `CURRENT_TIMESTAMP`]
@@ -277,6 +277,8 @@ Table scheduling.appointment {
   noshow_at timestamptz
   rejected_by uuid [note: 'V10: sobrecupo rechazado por el médico']
   rejected_at timestamptz [note: 'V10']
+  confirmed_at timestamptz [note: 'V11: nulo = por confirmar']
+  confirmed_by uuid [note: 'V11']
   created_at timestamptz [not null, default: `now()`]
 
   indexes {

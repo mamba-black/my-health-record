@@ -1,7 +1,7 @@
-//! Cita (FHIR `Appointment`). Nace confirmada (`booked`) y solo cambia por las
+//! Cita (FHIR `Appointment`). Nace reservada (`booked`) y solo cambia por las
 //! transiciones de este módulo, cada una con su auditoría.
 
-use crate::domain::calendar::{Instant, Zone, local_date};
+use crate::domain::calendar::{Instant, Zone, local_date, plus_hours};
 use crate::domain::error::SchedulingError;
 use uuid::Uuid;
 
@@ -119,11 +119,14 @@ pub struct Appointment {
     pub noshow_at: Option<Instant>,
     pub rejected_by: Option<Uuid>,
     pub rejected_at: Option<Instant>,
+    /// Confirmación de asistencia. Nulo: por confirmar.
+    pub confirmed_at: Option<Instant>,
+    pub confirmed_by: Option<Uuid>,
 }
 
 impl Appointment {
-    /// Cita recién reservada: siempre confirmada, aunque la identidad del paciente aún
-    /// no esté verificada en persona.
+    /// Cita recién reservada, aunque la identidad del paciente aún no esté verificada
+    /// en persona. Si queda por confirmar lo decide [`Appointment::set_confirmation`].
     pub fn book(
         network_id: Uuid,
         organization_id: Uuid,
@@ -153,6 +156,8 @@ impl Appointment {
             noshow_at: None,
             rejected_by: None,
             rejected_at: None,
+            confirmed_at: None,
+            confirmed_by: None,
         }
     }
 
@@ -181,6 +186,25 @@ impl Appointment {
         appointment.arrived_at = Some(period.0);
         appointment.document_check = document_check;
         appointment
+    }
+
+    /// Al reservar o reprogramar: con `lead_hours` o menos de anticipación la cita
+    /// queda confirmada; con más, por confirmar.
+    pub fn set_confirmation(&mut self, by: Uuid, lead_hours: i64, now: Instant) {
+        let soon = lead_hours <= 0 || self.start <= plus_hours(now, lead_hours);
+        self.confirmed_at = soon.then_some(now);
+        self.confirmed_by = soon.then_some(by);
+    }
+
+    /// Confirma la asistencia a una cita que todavía no empieza. Repetirlo no cambia
+    /// quién ni cuándo confirmó.
+    pub fn confirm(&mut self, by: Uuid, now: Instant) -> Result<(), SchedulingError> {
+        self.require_future_booking(now)?;
+        if self.confirmed_at.is_none() {
+            self.confirmed_at = Some(now);
+            self.confirmed_by = Some(by);
+        }
+        Ok(())
     }
 
     pub fn is_walk_in(&self) -> bool {

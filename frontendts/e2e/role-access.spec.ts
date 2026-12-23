@@ -62,7 +62,7 @@ test.describe("perfil según el rol", () => {
       "patient-with-practitioner-pending",
       workerEmail("paciente-medico", testInfo.parallelIndex),
     );
-    await page.getByRole("link", { name: "Mi perfil" }).click();
+    await page.getByRole("link", { name: "Mi perfil", exact: true }).click();
 
     await expect(page.getByRole("heading", { name: "Para tu atención como paciente" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Datos profesionales" })).toBeVisible();
@@ -109,6 +109,7 @@ test.describe("menú de agenda según el rol", () => {
 
   test("Médico activo", async ({ page }, testInfo) => {
     await signInAs(page, "practitioner-active", workerEmail("menu-medico", testInfo.parallelIndex));
+    await page.goto("/");
     await expect(link(page, "Mi agenda")).toBeVisible();
     await expect(link(page, "Agenda de la clínica")).toBeVisible();
     await expect(link(page, "Registrar paciente")).toBeHidden();
@@ -116,6 +117,8 @@ test.describe("menú de agenda según el rol", () => {
 
   test("Recepcionista", async ({ page }, testInfo) => {
     await signInAs(page, "receptionist-active", workerEmail("menu-recepcion", testInfo.parallelIndex));
+    // El acceso de paciente abre el portal; el menú de la clínica está fuera de él.
+    await page.goto("/");
     await expect(link(page, "Agenda de la clínica")).toBeVisible();
     await expect(link(page, "Registrar paciente")).toBeVisible();
     await expect(link(page, "Mi agenda")).toBeHidden();

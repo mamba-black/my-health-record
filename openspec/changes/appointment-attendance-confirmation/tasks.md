@@ -1,0 +1,4 @@
+- [x] Migración V11 (`confirmed_at`, `confirmed_by`)
+- [x] Dominio, caso de uso, recordatorio y RPC `ConfirmAttendance`
+- [x] «Mis citas», agenda de la clínica y página pública
+- [x] Botón «Reservar cita»

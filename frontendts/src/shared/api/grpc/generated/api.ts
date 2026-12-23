@@ -1535,6 +1535,18 @@ export interface AppointmentInfo {
      * @generated from protobuf field: optional string arrived_at = 14
      */
     arrivedAt?: string;
+    /**
+     * / Asistencia confirmada. Una cita reservada sin confirmar sigue ocupando su cupo.
+     *
+     * @generated from protobuf field: bool confirmed = 15
+     */
+    confirmed: boolean;
+    /**
+     * / Desde cuándo (RFC 3339) puede confirmarla el paciente.
+     *
+     * @generated from protobuf field: string confirm_from = 16
+     */
+    confirmFrom: string;
 }
 /**
  * @generated from protobuf message grpc.AppointmentList
@@ -5977,7 +5989,9 @@ class AppointmentInfo$Type extends MessageType<AppointmentInfo> {
             { no: 11, name: "status", kind: "enum", T: () => ["grpc.AppointmentStatus", AppointmentStatus, "APPOINTMENT_STATUS_"] },
             { no: 12, name: "document_check", kind: "enum", T: () => ["grpc.DocumentCheck", DocumentCheck, "DOCUMENT_CHECK_"] },
             { no: 13, name: "kind", kind: "enum", T: () => ["grpc.AppointmentKind", AppointmentKind, "APPOINTMENT_KIND_"] },
-            { no: 14, name: "arrived_at", kind: "scalar", opt: true, T: 9 /*ScalarType.STRING*/ }
+            { no: 14, name: "arrived_at", kind: "scalar", opt: true, T: 9 /*ScalarType.STRING*/ },
+            { no: 15, name: "confirmed", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 16, name: "confirm_from", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     create(value?: PartialMessage<AppointmentInfo>): AppointmentInfo {
@@ -5994,6 +6008,8 @@ class AppointmentInfo$Type extends MessageType<AppointmentInfo> {
         message.status = 0;
         message.documentCheck = 0;
         message.kind = 0;
+        message.confirmed = false;
+        message.confirmFrom = "";
         if (value !== undefined)
             reflectionMergePartial<AppointmentInfo>(this, message, value);
         return message;
@@ -6044,6 +6060,12 @@ class AppointmentInfo$Type extends MessageType<AppointmentInfo> {
                     break;
                 case /* optional string arrived_at */ 14:
                     message.arrivedAt = reader.string();
+                    break;
+                case /* bool confirmed */ 15:
+                    message.confirmed = reader.bool();
+                    break;
+                case /* string confirm_from */ 16:
+                    message.confirmFrom = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -6099,6 +6121,12 @@ class AppointmentInfo$Type extends MessageType<AppointmentInfo> {
         /* optional string arrived_at = 14; */
         if (message.arrivedAt !== undefined)
             writer.tag(14, WireType.LengthDelimited).string(message.arrivedAt);
+        /* bool confirmed = 15; */
+        if (message.confirmed !== false)
+            writer.tag(15, WireType.Varint).bool(message.confirmed);
+        /* string confirm_from = 16; */
+        if (message.confirmFrom !== "")
+            writer.tag(16, WireType.LengthDelimited).string(message.confirmFrom);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -7033,6 +7061,7 @@ export const SchedulingApi = new ServiceType("grpc.SchedulingApi", [
     { name: "ListMyAppointments", options: {}, I: ListMyAppointmentsRequest, O: AppointmentList },
     { name: "ListClinicAppointments", options: {}, I: ListClinicAppointmentsRequest, O: AppointmentList },
     { name: "CancelAppointment", options: {}, I: AppointmentIdRequest, O: AppointmentInfo },
+    { name: "ConfirmAttendance", options: {}, I: AppointmentIdRequest, O: AppointmentInfo },
     { name: "RescheduleAppointment", options: {}, I: RescheduleAppointmentRequest, O: AppointmentInfo },
     { name: "CheckIn", options: {}, I: CheckInRequest, O: CheckInResponse },
     { name: "MarkNoShow", options: {}, I: AppointmentIdRequest, O: AppointmentInfo },
