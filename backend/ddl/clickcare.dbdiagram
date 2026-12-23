@@ -1,0 +1,94 @@
+{
+    "version": "3.0.0",
+    "darkMode": true,
+    "gridEnabling": false,
+    "currentViewName": null,
+    "views": {},
+    "defaultView": {
+        "detailLevel": "",
+        "relationshipMode": "All",
+        "tableGroupCollapseStates": [],
+        "stickyNoteLayouts": [],
+        "referencePaths": [],
+        "tablePositions": [
+            {
+                "schemaName": "scheduling",
+                "name": "schedule",
+                "x": 32.0,
+                "y": 1276.0
+            },
+            {
+                "schemaName": "identity",
+                "name": "user_account",
+                "x": 32.0,
+                "y": 32.0
+            },
+            {
+                "schemaName": "identity",
+                "name": "person_link",
+                "x": 404.0,
+                "y": 32.0
+            },
+            {
+                "schemaName": "administration",
+                "name": "clinical_network",
+                "x": 776.0,
+                "y": 32.0
+            },
+            {
+                "schemaName": "administration",
+                "name": "organization",
+                "x": 1148.0,
+                "y": 32.0
+            },
+            {
+                "schemaName": "administration",
+                "name": "practitioner",
+                "x": 32.0,
+                "y": 857.0
+            },
+            {
+                "schemaName": "administration",
+                "name": "patient",
+                "x": 404.0,
+                "y": 857.0
+            },
+            {
+                "schemaName": "administration",
+                "name": "membership",
+                "x": 776.0,
+                "y": 857.0
+            },
+            {
+                "schemaName": "administration",
+                "name": "patient_link",
+                "x": 1148.0,
+                "y": 857.0
+            },
+            {
+                "schemaName": "scheduling",
+                "name": "schedule_block",
+                "x": 404.0,
+                "y": 1276.0
+            },
+            {
+                "schemaName": "scheduling",
+                "name": "schedule_exception",
+                "x": 776.0,
+                "y": 1276.0
+            },
+            {
+                "schemaName": "scheduling",
+                "name": "appointment",
+                "x": 1148.0,
+                "y": 1276.0
+            },
+            {
+                "schemaName": "scheduling",
+                "name": "reminder",
+                "x": 32.0,
+                "y": 1985.0
+            }
+        ]
+    }
+}

@@ -1,0 +1,378 @@
+Project ClickCare {
+  database_type: 'PostgreSQL'
+  Note: '''
+    Esquema consolidado de ClickCare (migraciones V1 a V11).
+    Arquitectura multi-tenant por red clínica (network_id) y clínica (organization_id),
+    organizada en tres contextos acotados: identity, administration y scheduling.
+    Modelado alineado a HL7 FHIR R4.
+    Nota: todas las columnas de auditoría fueron migradas a TIMESTAMPTZ en V9.
+    Extensión requerida: btree_gist (para exclusión de solapamientos en scheduling).
+  '''
+}
+
+// ============================================================================
+// Bounded Context: identity
+// ============================================================================
+
+Table identity.user_account {
+  id uuid [pk]
+  network_id uuid [not null, note: 'Ref lógica a administration.clinical_network.id (límite de identidad)']
+  active boolean [not null, default: true]
+  is_owner boolean [not null, default: false]
+  provider_info varchar(50) [not null, default: 'Google']
+
+  // Person / HumanName
+  given_name varchar(100) [not null]
+  family_name varchar(50)
+  second_family_name varchar(50)
+
+  // Person / Identifier (e.g. DNI)
+  document_type varchar(20)
+  document_value varchar(50)
+
+  // Person / ContactPoint
+  email varchar(100) [not null]
+  phone varchar(20)
+
+  // Perfil progresivo (V2)
+  birth_date date
+  address varchar(255)
+
+  // Rol preferido y datos profesionales/verificación (V3)
+  preferred_role varchar(20) [not null, default: 'PATIENT', note: 'Solo orienta la UI; los permisos salen de administration.membership']
+  sex varchar(10)
+  professional_body varchar(20)
+  license_number varchar(30)
+  specialty varchar(100)
+  rne varchar(30)
+  document_verified boolean [not null, default: false]
+  license_verified boolean [not null, default: false]
+
+  // Auditoría (TIMESTAMPTZ desde V9)
+  created_at timestamptz [default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (network_id, email) [unique, name: 'uq_user_network_email']
+    network_id [name: 'idx_user_account_network_id']
+  }
+
+  Note: 'Cuentas de usuario acotadas a una red clínica (network_id).'
+}
+
+Table identity.person_link {
+  user_id uuid [not null, note: 'FK física a identity.user_account.id (V11)']
+  target_type varchar(20) [not null, note: 'ORGANIZATION | PATIENT | PRACTITIONER | RELATED_PERSON']
+  target_id uuid [not null]
+  created_at timestamptz [default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (user_id, target_type, target_id) [pk]
+  }
+
+  Note: 'FHIR R4 Person.link: vincula la persona de una cuenta con otros recursos FHIR.'
+}
+
+// ============================================================================
+// Bounded Context: administration
+// ============================================================================
+
+Table administration.clinical_network {
+  id uuid [pk]
+  name varchar(200) [not null]
+  is_default boolean [not null, default: true]
+  active boolean [not null, default: true]
+  owner_user_id uuid [note: 'Ref lógica a identity.user_account.id (V7). Único por dueño cuando no es NULL.']
+
+  created_at timestamptz [default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    owner_user_id [unique, name: 'uq_clinical_network_owner', note: 'Índice único parcial: WHERE owner_user_id IS NOT NULL']
+  }
+
+  Note: 'Organization raíz del dueño (FHIR R4 Organization sin partOf): su empresa o grupo y límite de aislamiento.'
+}
+
+Table administration.organization {
+  id uuid [pk]
+  network_id uuid [not null, note: 'Organization.partOf: la Organization raíz del dueño de la clínica']
+  subdomain varchar(100) [not null, unique]
+  name varchar(200) [not null]
+  tax_id varchar(20)
+  owner_user_id uuid [not null, note: 'Ref lógica a identity.user_account.id']
+  active boolean [not null, default: true, note: 'Legado: sustituido por status (V5); se conserva temporalmente']
+
+  // Estado y datos legales (V5)
+  status varchar(20) [not null, default: 'PENDING_SETUP', note: 'PENDING_SETUP | ACTIVE | SUSPENDED']
+  legal_name varchar(200)
+  trade_name varchar(200)
+  ipress_code varchar(20)
+
+  // Ubicación y zona horaria (V8)
+  timezone text [not null, default: 'America/Lima']
+  address varchar(300)
+
+  created_at timestamptz [default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    subdomain [name: 'idx_organization_subdomain']
+    network_id [name: 'idx_organization_network_id']
+  }
+
+  Note: 'Clínica o sede física con subdominio único dentro de una red clínica.'
+}
+
+Table administration.practitioner {
+  id uuid [pk]
+  organization_id uuid [not null]
+  user_id uuid [not null, note: 'Ref lógica a identity.user_account.id']
+  active boolean [not null, default: true]
+  medical_license_number varchar(50) [not null]
+  specialty varchar(100)
+  person text [not null, note: 'Recurso FHIR R4 Person serializado (JSON)']
+
+  created_at timestamptz [default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (organization_id, user_id) [unique, name: 'uq_practitioner_org_user']
+    (organization_id, id) [name: 'idx_practitioner_org_id']
+  }
+
+  Note: 'Réplica demográfica y ficha profesional del médico en una clínica específica.'
+}
+
+Table administration.patient {
+  id uuid [pk]
+  organization_id uuid [not null]
+  user_id uuid [note: 'Nullable desde V6 (pacientes sin cuenta). Ref lógica a identity.user_account.id']
+  active boolean [not null, default: true]
+  person text [not null, note: 'Recurso FHIR R4 Person serializado (JSON)']
+  referenced_patient_ids "uuid[]" [not null, default: '{}', note: 'IDs de expedientes previos absorbidos (HL7 FHIR Patient.link seeAlso / replaces)']
+
+  // Verificación presencial en check-in (V8)
+  document_verified_at timestamptz
+  document_verified_by uuid [note: 'Ref lógica a identity.user_account.id']
+
+  created_at timestamptz [default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (organization_id, user_id) [unique, name: 'uq_patient_org_user', note: 'En PostgreSQL los NULL no colisionan entre sí']
+    (organization_id, id) [name: 'idx_patient_org_id']
+    referenced_patient_ids [type: gin, name: 'idx_patient_referenced_ids']
+  }
+
+  Note: 'Expediente local del paciente por clínica. Soporta pacientes sin cuenta de usuario.'
+}
+
+Table administration.membership {
+  id uuid [pk]
+  organization_id uuid [not null]
+  user_id uuid [not null, note: 'Ref lógica a identity.user_account.id']
+  role varchar(20) [not null, note: 'OWNER | ADMIN | PRACTITIONER | RECEPTIONIST']
+  status varchar(20) [not null, note: 'INVITED | REQUESTED | PENDING | ACTIVE | SUSPENDED']
+  license_confirmed_at timestamptz
+  license_confirmed_by uuid [note: 'Ref lógica a identity.user_account.id']
+  activation_requested boolean [not null, default: false]
+
+  created_at timestamptz [default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (organization_id, user_id, role) [unique, name: 'uq_membership_org_user_role']
+    user_id [name: 'idx_membership_user_id']
+    organization_id [name: 'idx_membership_org_id']
+  }
+
+  Note: 'Única fuente de permisos dentro de una clínica. Un usuario puede tener múltiples roles/clínicas.'
+}
+
+Table administration.patient_link {
+  id uuid [pk]
+  network_id uuid [not null, note: 'Ref lógica a administration.clinical_network.id']
+  organization_id uuid [not null, note: 'Ref lógica a administration.organization.id']
+  patient_id uuid [not null, note: 'Registro de paciente sin cuenta']
+  user_id uuid [not null, note: 'Cuenta vinculada (ref lógica a identity.user_account.id)']
+  linked_by uuid [not null]
+  linked_at timestamptz [not null, default: `now()`]
+  unlinked_by uuid
+  unlinked_at timestamptz
+  unlink_reason text
+
+  indexes {
+    patient_id [unique, name: 'uq_patient_link_active', note: 'Índice único parcial: WHERE unlinked_at IS NULL']
+    (network_id, user_id) [name: 'idx_patient_link_user', note: 'Índice parcial: WHERE unlinked_at IS NULL']
+  }
+
+  Note: 'Vínculo reversible entre un paciente registrado sin cuenta y la cuenta creada posteriormente.'
+}
+
+// ============================================================================
+// Bounded Context: scheduling
+// ============================================================================
+
+Table scheduling.schedule {
+  id uuid [pk]
+  network_id uuid [not null]
+  organization_id uuid [not null]
+  practitioner_user_id uuid [not null]
+  slot_minutes smallint [not null, note: 'CHECK (slot_minutes BETWEEN 5 AND 480)']
+  max_walk_ins_per_day smallint [not null, default: 3, note: 'CHECK (max_walk_ins_per_day BETWEEN 0 AND 50) (V10)']
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (organization_id, practitioner_user_id) [unique, name: 'uq_schedule_clinic_practitioner']
+    (network_id, practitioner_user_id) [name: 'idx_schedule_practitioner']
+  }
+
+  Note: 'Configuración de agenda de un médico en una clínica. Los cupos se calculan dinámicamente.'
+}
+
+Table scheduling.schedule_block {
+  schedule_id uuid [not null]
+  weekday smallint [not null, note: '1 = lunes .. 7 = domingo; CHECK (weekday BETWEEN 1 AND 7)']
+  start_time time [not null, note: 'CHECK (start_time < end_time)']
+  end_time time [not null]
+
+  indexes {
+    (schedule_id, weekday, start_time) [pk]
+  }
+
+  Note: 'Franjas horarias semanales en hora local de la clínica.'
+}
+
+Table scheduling.schedule_exception {
+  id uuid [pk]
+  schedule_id uuid [not null]
+  period tstzrange [not null, note: 'CHECK (NOT isempty(period))']
+  reason text
+
+  indexes {
+    (schedule_id, period) [type: gist, name: 'idx_schedule_exception_period']
+  }
+
+  Note: 'Feriados, vacaciones y otras ausencias puntuales de la agenda.'
+}
+
+Table scheduling.appointment {
+  id uuid [pk]
+  network_id uuid [not null]
+  organization_id uuid [not null]
+  practitioner_user_id uuid [not null]
+  patient_id uuid [not null, note: 'Referencia débil a administration.patient.id']
+  period tstzrange [not null, note: 'CHECK (NOT isempty(period))']
+  kind varchar(10) [not null, default: 'SCHEDULED', note: 'SCHEDULED | WALK_IN (V10)']
+  status varchar(12) [not null, note: 'BOOKED | ARRIVED | CANCELLED | NOSHOW | REJECTED']
+  version integer [not null, default: 1]
+  booked_by uuid [not null]
+  cancelled_by uuid
+  cancelled_at timestamptz
+  arrived_by uuid
+  arrived_at timestamptz
+  document_check varchar(10) [note: 'MATCH | MISMATCH']
+  noshow_by uuid
+  noshow_at timestamptz
+  rejected_by uuid [note: 'V10: sobrecupo rechazado por el médico']
+  rejected_at timestamptz [note: 'V10']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (organization_id, period) [type: gist, name: 'idx_appointment_clinic_period']
+    (network_id, patient_id) [name: 'idx_appointment_patient']
+    (organization_id, practitioner_user_id, arrived_at) [name: 'idx_appointment_walk_in', note: "Índice parcial: WHERE kind = 'WALK_IN' (V10)"]
+  }
+
+  Note: '''
+    Citas programadas y atenciones inmediatas (sobrecupo / WALK_IN).
+    Restricción de exclusión (PostgreSQL):
+    CONSTRAINT ex_appointment_practitioner_overlap
+      EXCLUDE USING gist (network_id WITH =, practitioner_user_id WITH =, period WITH &&)
+      WHERE (status IN ('BOOKED', 'ARRIVED') AND kind = 'SCHEDULED')
+  '''
+}
+
+Table scheduling.reminder {
+  id uuid [pk]
+  network_id uuid [not null]
+  appointment_id uuid [not null, unique]
+  due_at timestamptz [not null]
+  status varchar(12) [not null, note: 'PENDING | SENDING | SENT | FAILED | NO_CHANNEL | CANCELLED']
+  attempts smallint [not null, default: 0]
+  claimed_at timestamptz
+  sent_at timestamptz
+  last_error text
+
+  indexes {
+    (status, due_at) [name: 'idx_reminder_due']
+  }
+
+  Note: 'Fuente de verdad del envío de recordatorios por cita (relación 1:1 con appointment).'
+}
+
+// ============================================================================
+// Agrupación visual por Bounded Context
+// ============================================================================
+
+TableGroup identity {
+  identity.user_account
+  identity.person_link
+}
+
+TableGroup administration {
+  administration.clinical_network
+  administration.organization
+  administration.practitioner
+  administration.patient
+  administration.membership
+  administration.patient_link
+}
+
+TableGroup scheduling {
+  scheduling.schedule
+  scheduling.schedule_block
+  scheduling.schedule_exception
+  scheduling.appointment
+  scheduling.reminder
+}
+
+// ============================================================================
+// Relaciones físicas (Foreign Keys declaradas en PostgreSQL)
+// ============================================================================
+
+Ref fk_person_link_user: identity.person_link.user_id > identity.user_account.id [delete: cascade]
+
+Ref fk_organization_network: administration.organization.network_id > administration.clinical_network.id [delete: restrict]
+Ref fk_practitioner_organization: administration.practitioner.organization_id > administration.organization.id [delete: cascade]
+Ref fk_patient_organization: administration.patient.organization_id > administration.organization.id [delete: cascade]
+Ref fk_membership_organization: administration.membership.organization_id > administration.organization.id [delete: cascade]
+Ref fk_patient_link_patient: administration.patient_link.patient_id > administration.patient.id [delete: cascade]
+
+Ref fk_schedule_block_schedule: scheduling.schedule_block.schedule_id > scheduling.schedule.id [delete: cascade]
+Ref fk_schedule_exception_schedule: scheduling.schedule_exception.schedule_id > scheduling.schedule.id [delete: cascade]
+Ref fk_reminder_appointment: scheduling.reminder.appointment_id - scheduling.appointment.id [delete: cascade]
+
+// ============================================================================
+// Referencias lógicas / débiles entre Bounded Contexts (sin FK física en SQL)
+// Descomenta si deseas visualizar el grafo completo en dbdiagram.io
+// ============================================================================
+
+// Ref: identity.user_account.network_id > administration.clinical_network.id
+// Ref: administration.clinical_network.owner_user_id > identity.user_account.id
+// Ref: administration.organization.owner_user_id > identity.user_account.id
+// Ref: administration.practitioner.user_id > identity.user_account.id
+// Ref: administration.patient.user_id > identity.user_account.id
+// Ref: administration.membership.user_id > identity.user_account.id
+// Ref: administration.patient_link.network_id > administration.clinical_network.id
+// Ref: administration.patient_link.organization_id > administration.organization.id
+// Ref: administration.patient_link.user_id > identity.user_account.id
+// Ref: scheduling.schedule.network_id > administration.clinical_network.id
+// Ref: scheduling.schedule.organization_id > administration.organization.id
+// Ref: scheduling.schedule.practitioner_user_id > identity.user_account.id
+// Ref: scheduling.appointment.network_id > administration.clinical_network.id
+// Ref: scheduling.appointment.organization_id > administration.organization.id
+// Ref: scheduling.appointment.practitioner_user_id > identity.user_account.id
+// Ref: scheduling.appointment.patient_id > administration.patient.id
+// Ref: scheduling.reminder.network_id > administration.clinical_network.id
