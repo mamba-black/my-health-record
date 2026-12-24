@@ -474,6 +474,26 @@ impl SmtpNotificationSender {
     }
 }
 
+impl SmtpNotificationSender {
+    /// Envía un correo de texto. El error no incluye el destinatario ni el contenido.
+    pub async fn send_text(&self, to: &str, subject: &str, body: String) -> Result<(), String> {
+        use lettre::AsyncTransport;
+        let to = to.parse().map_err(|_| "correo inválido".to_string())?;
+        let email = lettre::Message::builder()
+            .from(self.from.clone())
+            .to(to)
+            .subject(subject)
+            .header(lettre::message::header::ContentType::TEXT_PLAIN)
+            .body(body)
+            .map_err(|e| format!("no se pudo armar el correo ({e})"))?;
+        self.transport
+            .send(email)
+            .await
+            .map(|_| ())
+            .map_err(|e| format!("el servidor de correo rechazó el envío ({e})"))
+    }
+}
+
 #[async_trait]
 impl NotificationSender for SmtpNotificationSender {
     async fn send(&self, to: &str, message: &ReminderMessage) -> Result<(), String> {

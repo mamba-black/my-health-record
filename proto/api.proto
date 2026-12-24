@@ -62,6 +62,11 @@ service PlatformAdminApi {
     rpc ReactivateClinic (ClinicChangeRequest) returns (AdminClinicDetail) {}
     /// Asigna, cambia o quita (vacío) el dominio propio de una clínica.
     rpc SetClinicDomain (SetClinicDomainRequest) returns (AdminClinicDetail) {}
+    /// Envía al dueño un código para abrir soporte temporal por teléfono.
+    rpc RequestSupportCode (ClinicChangeRequest) returns (SupportCodeSent) {}
+    rpc ConfirmSupportCode (SupportCodeRequest) returns (SupportAgendaInfo) {}
+    /// Horarios y citas sin datos de pacientes; exige acceso de soporte abierto.
+    rpc GetSupportAgenda (AdminClinicRequest) returns (SupportAgendaInfo) {}
     /// Corrige el nombre y el enlace. El enlace anterior deja de funcionar.
     rpc RenameClinic (RenameClinicRequest) returns (AdminClinicDetail) {}
     /// Quita el acceso de una persona a la clínica; su cuenta no cambia.
@@ -1066,6 +1071,10 @@ message AdminClinicDetail {
     NetworkSubscriptionInfo subscription = 7;
     ClinicSuspensionInfo suspension = 8;
     repeated AdminStaffMember staff = 9;
+    /// El operador de la sesión es administrador de la plataforma.
+    bool can_administer = 10;
+    /// Segundos Unix del soporte temporal que le sirve a este operador.
+    optional int64 support_expires_at = 11;
 }
 
 message ClinicSuspensionInfo {
@@ -1086,6 +1095,55 @@ message SetClinicDomainRequest {
     /// Sin protocolo ni ruta (`miclinica.com`). Vacío: lo quita.
     string domain = 2;
     string reason = 3;
+}
+
+/// Soporte temporal, visto por el dueño de la clínica.
+service SupportAccessApi {
+    rpc GetSupportAccess (SupportClinicRequest) returns (SupportAccess) {}
+    rpc GrantSupportAccess (GrantSupportRequest) returns (SupportAccess) {}
+    rpc RevokeSupportAccess (SupportClinicRequest) returns (SupportAccess) {}
+}
+
+message SupportClinicRequest {
+    string organization_id = 1;
+}
+
+message GrantSupportRequest {
+    string organization_id = 1;
+    /// 1 o 24.
+    uint32 hours = 2;
+    string reason = 3;
+}
+
+message SupportAccess {
+    /// Segundos Unix. Sin valor: no hay acceso abierto.
+    optional int64 expires_at = 1;
+}
+
+message SupportCodeSent {}
+
+message SupportCodeRequest {
+    string organization_id = 1;
+    string code = 2;
+}
+
+message SupportPractitionerInfo {
+    string name = 1;
+    uint32 slot_minutes = 2;
+    repeated string blocks = 3;
+}
+
+message SupportAppointmentInfo {
+    string practitioner_name = 1;
+    /// Segundos Unix.
+    int64 start = 2;
+    int64 end = 3;
+    string status = 4;
+}
+
+message SupportAgendaInfo {
+    repeated SupportPractitionerInfo practitioners = 1;
+    repeated SupportAppointmentInfo appointments = 2;
 }
 
 message RenameClinicRequest {

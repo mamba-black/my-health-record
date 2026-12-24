@@ -9,6 +9,7 @@ import type {
   MembershipRole,
   NetworkSubscriptionInfo,
   RegisterPaymentRequest,
+  SupportAgendaInfo,
 } from "../grpc/generated/api";
 import { PlatformAdminApiClient, PlatformAuthApiClient } from "../grpc/generated/api.client";
 import { isUnauthenticated } from "../session";
@@ -57,6 +58,12 @@ export const platformApi = {
       .clinics,
   getClinic: (organizationId: string): Promise<AdminClinicDetail> =>
     call((options) => adminClient.getClinic({ organizationId }, options)),
+  requestSupportCode: (organizationId: string, reason: string) =>
+    call((options) => adminClient.requestSupportCode({ organizationId, reason }, options)),
+  confirmSupportCode: (organizationId: string, code: string): Promise<SupportAgendaInfo> =>
+    call((options) => adminClient.confirmSupportCode({ organizationId, code }, options)),
+  getSupportAgenda: (organizationId: string): Promise<SupportAgendaInfo> =>
+    call((options) => adminClient.getSupportAgenda({ organizationId }, options)),
   suspendClinic: (organizationId: string, reason: string): Promise<AdminClinicDetail> =>
     call((options) => adminClient.suspendClinic({ organizationId, reason }, options)),
   reactivateClinic: (organizationId: string, reason: string): Promise<AdminClinicDetail> =>

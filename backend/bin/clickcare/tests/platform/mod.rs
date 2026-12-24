@@ -8,7 +8,6 @@ use ::platform::application::integration::{
     ClinicAdministration, GoogleAccount, GoogleAccountVerifier,
 };
 use ::platform::application::sign_in_usecase::SignInUseCases;
-use ::platform::domain::error::PlatformError;
 use ::platform::infrastructure::config::{self, PlatformConfig};
 use ::platform::infrastructure::totp::{code_for, step_at};
 use base64::Engine;
@@ -24,6 +23,9 @@ use clickcare::infrastructure::grpc::{
 };
 use clickcare::infrastructure::operator_cli;
 use jiff::{Timestamp, ToSpan};
+use platform::application::integration::SupportClinic;
+use platform::domain::error::PlatformError;
+use platform::domain::support::SupportAgenda;
 use postgres::{Client, NoTls};
 use rstest::rstest;
 use std::sync::Arc;
@@ -71,6 +73,7 @@ async fn add_operator(env: &TestEnv) -> TestOperator {
         env,
         OperatorCommand::Add {
             email: email.clone(),
+            support: false,
         },
     )
     .await
@@ -168,6 +171,23 @@ async fn clinic_administration(url: &str) -> Arc<dyn ClinicAdministration> {
     .clinics
 }
 
+struct NoSupport;
+
+#[async_trait::async_trait]
+impl SupportClinic for NoSupport {
+    async fn agenda(
+        &self,
+        _organization_id: &uuid::Uuid,
+        _now: jiff::Timestamp,
+    ) -> Result<SupportAgenda, PlatformError> {
+        Ok(SupportAgenda::default())
+    }
+
+    async fn send_code(&self, _to: &str, _clinic: &str, _code: &str) -> Result<(), PlatformError> {
+        Err(PlatformError::CodeNotSent)
+    }
+}
+
 /// Casos de uso con reloj a elección.
 async fn sign_in_use_cases(env: &TestEnv) -> Arc<SignInUseCases> {
     config::new(
@@ -175,6 +195,7 @@ async fn sign_in_use_cases(env: &TestEnv) -> Arc<SignInUseCases> {
         &self::config(),
         Arc::new(FakeGoogle),
         clinic_administration(&env.pg_connection_string).await,
+        Arc::new(NoSupport),
     )
     .await
     .expect("plataforma")
@@ -450,6 +471,7 @@ async fn el_segundo_factor_se_guarda_cifrado_y_se_puede_cambiar(
         test_env,
         OperatorCommand::Add {
             email: operator.email.to_uppercase(),
+            support: false,
         },
     )
     .await
@@ -517,9 +539,15 @@ async fn sin_auditoria_no_hay_cambio(#[future(awt)] test_env: &'static TestEnv) 
     .await
     .expect_err("sin auditoría");
     let new_email = "nuevo@example.com".to_string();
-    cli(&env, OperatorCommand::Add { email: new_email })
-        .await
-        .expect_err("sin auditoría");
+    cli(
+        &env,
+        OperatorCommand::Add {
+            email: new_email,
+            support: false,
+        },
+    )
+    .await
+    .expect_err("sin auditoría");
 
     let operators: Vec<(String, bool)> = tokio::task::spawn_blocking(move || {
         Client::connect(&url, NoTls)

@@ -4,10 +4,13 @@
 //! otra tabla de identidades. Cada llamada comprueba que el operador siga activo.
 
 use crate::infrastructure::grpc;
-use crate::infrastructure::grpc::access::{bearer_token, field_to_proto};
+use crate::infrastructure::grpc::access::{
+    AccessContextBuilder, bearer_token, claims_of, field_to_proto,
+};
 use crate::infrastructure::grpc::platform_admin_api_server::PlatformAdminApi;
 use crate::infrastructure::grpc::platform_auth_api_server::PlatformAuthApi;
 use crate::infrastructure::grpc::subdomain_resolver::SubdomainResolver;
+use crate::infrastructure::grpc::support_access_api_server::SupportAccessApi;
 use crate::infrastructure::grpc::user_api_impl::clinic_status_to_proto;
 use app_core::domain::access::{MembershipRole, MembershipStatus};
 use app_core::domain::subscription::SubscriptionStage;
@@ -16,10 +19,12 @@ use platform::application::audit_usecase::AuditUseCases;
 use platform::application::clinic_usecase::ClinicUseCases;
 use platform::application::integration::{GoogleAccount, GoogleAccountVerifier};
 use platform::application::sign_in_usecase::SignInUseCases;
+use platform::application::support_usecase::SupportUseCases;
 use platform::domain::audit::{AuditEntry, AuditFilter};
 use platform::domain::clinic::{Activity, Clinic, ClinicDetail, ClinicSearch};
 use platform::domain::error::PlatformError;
 use platform::domain::operator::Operator;
+use platform::domain::support::SupportGrant;
 use std::sync::Arc;
 use subscription::application::subscription_usecase::{
     PlanChange, SubscriptionOverview, SubscriptionUseCases,
@@ -32,6 +37,89 @@ use tracing::error;
 use user::application::dto::sign_in::SignInError;
 use user::application::integration::service::token_service::TokenService;
 use uuid::Uuid;
+
+/// `SupportAccessApi`: el dueño abre y cierra el soporte temporal de su clínica.
+pub struct SupportAccessApiImpl {
+    pub support: Arc<SupportUseCases>,
+    pub access: Arc<AccessContextBuilder>,
+}
+
+impl SupportAccessApiImpl {
+    /// Cuenta de la sesión y clínica pedida, solo si es su dueño activo.
+    async fn owner<T>(&self, request: &Request<T>, id: &str) -> Result<(Uuid, Uuid), Status> {
+        let (_user, ctx) = self.access.build(&claims_of(request)?).await?;
+        let id = required_id(id, "organization_id")?;
+        let is_owner = ctx.memberships.iter().any(|membership| {
+            membership.organization_id == id
+                && membership.role == MembershipRole::Owner
+                && membership.status == MembershipStatus::Active
+        });
+        if is_owner {
+            Ok((ctx.user_id, id))
+        } else {
+            Err(Status::permission_denied(
+                "Solo el dueño de la clínica puede dar acceso a soporte",
+            ))
+        }
+    }
+}
+
+fn support_access(grant: Option<SupportGrant>) -> Response<grpc::SupportAccess> {
+    Response::new(grpc::SupportAccess {
+        expires_at: grant.map(|grant| grant.expires_at.as_second()),
+    })
+}
+
+#[async_trait]
+impl SupportAccessApi for SupportAccessApiImpl {
+    async fn get_support_access(
+        &self,
+        request: Request<grpc::SupportClinicRequest>,
+    ) -> Result<Response<grpc::SupportAccess>, Status> {
+        let (_owner, id) = self
+            .owner(&request, &request.get_ref().organization_id)
+            .await?;
+        let grant = self
+            .support
+            .status(id, jiff::Timestamp::now())
+            .await
+            .map_err(to_status)?;
+        Ok(support_access(grant))
+    }
+
+    async fn grant_support_access(
+        &self,
+        request: Request<grpc::GrantSupportRequest>,
+    ) -> Result<Response<grpc::SupportAccess>, Status> {
+        let (owner, id) = self
+            .owner(&request, &request.get_ref().organization_id)
+            .await?;
+        let request = request.into_inner();
+        let grant = self
+            .support
+            .grant(
+                owner,
+                id,
+                request.hours,
+                &request.reason,
+                jiff::Timestamp::now(),
+            )
+            .await
+            .map_err(to_status)?;
+        Ok(support_access(Some(grant)))
+    }
+
+    async fn revoke_support_access(
+        &self,
+        request: Request<grpc::SupportClinicRequest>,
+    ) -> Result<Response<grpc::SupportAccess>, Status> {
+        let (owner, id) = self
+            .owner(&request, &request.get_ref().organization_id)
+            .await?;
+        self.support.revoke(owner, id).await.map_err(to_status)?;
+        Ok(support_access(None))
+    }
+}
 
 /// Adapta el verificador de Google del contexto `user`.
 pub struct GoogleAccountVerifierAdapter {
@@ -69,6 +157,7 @@ pub struct PlatformAdminApiImpl {
     pub clinics: Arc<ClinicUseCases>,
     pub subscriptions: Arc<SubscriptionUseCases>,
     pub subdomains: Arc<SubdomainResolver>,
+    pub support: Arc<SupportUseCases>,
 }
 
 impl PlatformAdminApiImpl {
@@ -77,6 +166,46 @@ impl PlatformAdminApiImpl {
             .authenticate(bearer_token(request.metadata())?)
             .await
             .map_err(to_status)
+    }
+
+    /// Operador que además es administrador de la plataforma.
+    async fn admin<T>(&self, request: &Request<T>) -> Result<Operator, Status> {
+        let operator = self.operator(request).await?;
+        operator.require_admin().map_err(to_status)?;
+        Ok(operator)
+    }
+
+    async fn support_agenda(
+        &self,
+        operator: &Operator,
+        id: Uuid,
+    ) -> Result<Response<grpc::SupportAgendaInfo>, Status> {
+        let agenda = self
+            .support
+            .agenda(operator, id, jiff::Timestamp::now())
+            .await
+            .map_err(to_status)?;
+        Ok(Response::new(grpc::SupportAgendaInfo {
+            practitioners: agenda
+                .practitioners
+                .into_iter()
+                .map(|practitioner| grpc::SupportPractitionerInfo {
+                    name: practitioner.name,
+                    slot_minutes: practitioner.slot_minutes,
+                    blocks: practitioner.blocks,
+                })
+                .collect(),
+            appointments: agenda
+                .appointments
+                .into_iter()
+                .map(|appointment| grpc::SupportAppointmentInfo {
+                    practitioner_name: appointment.practitioner_name,
+                    start: appointment.start.as_second(),
+                    end: appointment.end.as_second(),
+                    status: appointment.status,
+                })
+                .collect(),
+        }))
     }
 
     /// Detalle de una clínica con la suscripción de su red. Queda auditado.
@@ -96,7 +225,15 @@ impl PlatformAdminApiImpl {
             .overview(&detail.clinic.network_id, now)
             .await
             .map_err(subscription_to_status)?;
-        Ok(Response::new(detail_to_proto(detail, subscription)))
+        let mut response = detail_to_proto(detail, subscription);
+        response.can_administer = operator.require_admin().is_ok();
+        response.support_expires_at = self
+            .support
+            .status_for(operator, *id, jiff::Timestamp::now())
+            .await
+            .map_err(to_status)?
+            .map(|grant| grant.expires_at.as_second());
+        Ok(Response::new(response))
     }
 
     async fn set_member_blocked(
@@ -226,7 +363,7 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
         &self,
         request: Request<grpc::ClinicChangeRequest>,
     ) -> Result<Response<grpc::AdminClinicDetail>, Status> {
-        let operator = self.operator(&request).await?;
+        let operator = self.admin(&request).await?;
         let request = request.into_inner();
         let id = required_id(&request.organization_id, "organization_id")?;
         self.clinics
@@ -240,7 +377,7 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
         &self,
         request: Request<grpc::ClinicChangeRequest>,
     ) -> Result<Response<grpc::AdminClinicDetail>, Status> {
-        let operator = self.operator(&request).await?;
+        let operator = self.admin(&request).await?;
         let request = request.into_inner();
         let id = required_id(&request.organization_id, "organization_id")?;
         self.clinics
@@ -254,7 +391,7 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
         &self,
         request: Request<grpc::SetClinicDomainRequest>,
     ) -> Result<Response<grpc::AdminClinicDetail>, Status> {
-        let operator = self.operator(&request).await?;
+        let operator = self.admin(&request).await?;
         let request = request.into_inner();
         let id = required_id(&request.organization_id, "organization_id")?;
         self.clinics
@@ -264,11 +401,48 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
         self.clinic_detail(&operator, &id).await
     }
 
+    async fn request_support_code(
+        &self,
+        request: Request<grpc::ClinicChangeRequest>,
+    ) -> Result<Response<grpc::SupportCodeSent>, Status> {
+        let operator = self.operator(&request).await?;
+        let request = request.into_inner();
+        let id = required_id(&request.organization_id, "organization_id")?;
+        self.support
+            .request_code(&operator, id, &request.reason, jiff::Timestamp::now())
+            .await
+            .map_err(to_status)?;
+        Ok(Response::new(grpc::SupportCodeSent {}))
+    }
+
+    async fn confirm_support_code(
+        &self,
+        request: Request<grpc::SupportCodeRequest>,
+    ) -> Result<Response<grpc::SupportAgendaInfo>, Status> {
+        let operator = self.operator(&request).await?;
+        let request = request.into_inner();
+        let id = required_id(&request.organization_id, "organization_id")?;
+        self.support
+            .confirm_code(&operator, id, &request.code, jiff::Timestamp::now())
+            .await
+            .map_err(to_status)?;
+        self.support_agenda(&operator, id).await
+    }
+
+    async fn get_support_agenda(
+        &self,
+        request: Request<grpc::AdminClinicRequest>,
+    ) -> Result<Response<grpc::SupportAgendaInfo>, Status> {
+        let operator = self.operator(&request).await?;
+        let id = required_id(&request.into_inner().organization_id, "organization_id")?;
+        self.support_agenda(&operator, id).await
+    }
+
     async fn rename_clinic(
         &self,
         request: Request<grpc::RenameClinicRequest>,
     ) -> Result<Response<grpc::AdminClinicDetail>, Status> {
-        let operator = self.operator(&request).await?;
+        let operator = self.admin(&request).await?;
         let request = request.into_inner();
         let id = required_id(&request.organization_id, "organization_id")?;
         self.clinics
@@ -318,7 +492,7 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
         &self,
         request: Request<grpc::ChangeOwnerRequest>,
     ) -> Result<Response<grpc::AdminClinicDetail>, Status> {
-        let operator = self.operator(&request).await?;
+        let operator = self.admin(&request).await?;
         let request = request.into_inner();
         let id = required_id(&request.organization_id, "organization_id")?;
         self.clinics
@@ -332,7 +506,7 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
         &self,
         request: Request<grpc::ChangePlanRequest>,
     ) -> Result<Response<grpc::NetworkSubscriptionInfo>, Status> {
-        let operator = self.operator(&request).await?;
+        let operator = self.admin(&request).await?;
         let request = request.into_inner();
         let change = PlanChange {
             network_id: required_id(&request.network_id, "network_id")?,
@@ -352,7 +526,7 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
         &self,
         request: Request<grpc::RegisterPaymentRequest>,
     ) -> Result<Response<grpc::NetworkSubscriptionInfo>, Status> {
-        let operator = self.operator(&request).await?;
+        let operator = self.admin(&request).await?;
         let request = request.into_inner();
         let network_id = required_id(&request.network_id, "network_id")?;
         let payment = NewPayment {
@@ -377,7 +551,7 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
         &self,
         request: Request<grpc::VoidPaymentRequest>,
     ) -> Result<Response<grpc::NetworkSubscriptionInfo>, Status> {
-        let operator = self.operator(&request).await?;
+        let operator = self.admin(&request).await?;
         let request = request.into_inner();
         let payment_id = required_id(&request.payment_id, "payment_id")?;
         let now = jiff::Timestamp::now();
@@ -542,6 +716,9 @@ fn detail_to_proto(
             })
             .collect(),
         suspension,
+        // Dependen del operador: los completa `clinic_detail`.
+        can_administer: false,
+        support_expires_at: None,
     }
 }
 
@@ -639,12 +816,12 @@ fn to_status(error: PlatformError) -> Status {
         | PlatformError::EmptyReason
         | PlatformError::InvalidRole
         | PlatformError::InvalidSubdomain
-        | PlatformError::EmptyName => Status::invalid_argument(error.to_string()),
+        | PlatformError::EmptyName
+        | PlatformError::InvalidDuration
+        | PlatformError::InvalidCode => Status::invalid_argument(error.to_string()),
         PlatformError::OperatorAlreadyExists
         | PlatformError::DomainTaken
-        | PlatformError::SubdomainTaken => {
-            Status::already_exists(error.to_string())
-        }
+        | PlatformError::SubdomainTaken => Status::already_exists(error.to_string()),
         PlatformError::OperatorNotFound
         | PlatformError::ClinicNotFound
         | PlatformError::MemberNotFound
@@ -654,7 +831,11 @@ fn to_status(error: PlatformError) -> Status {
         | PlatformError::MemberNotBlockable
         | PlatformError::LastOwner
         | PlatformError::AlreadyMember
-        | PlatformError::AlreadyOwner => Status::failed_precondition(error.to_string()),
+        | PlatformError::AlreadyOwner
+        | PlatformError::CodeNotSent => Status::failed_precondition(error.to_string()),
+        PlatformError::AdminOnly | PlatformError::SupportNotGranted => {
+            Status::permission_denied(error.to_string())
+        }
         PlatformError::Conflict => Status::aborted(error.to_string()),
         PlatformError::Unknown(cause) => {
             error!("Error en la plataforma: {cause}");

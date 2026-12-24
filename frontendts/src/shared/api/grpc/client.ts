@@ -7,6 +7,7 @@ import {
   PatientApiClient,
   PublicSchedulingApiClient,
   SchedulingApiClient,
+  SupportAccessApiClient,
   UserApiClient,
 } from "./generated/api.client";
 
@@ -47,3 +48,4 @@ export const userApiClient = new UserApiClient(grpcTransport);
 export const clinicApiClient = new ClinicApiClient(grpcTransport);
 export const schedulingApiClient = new SchedulingApiClient(grpcTransport);
 export const publicSchedulingApiClient = new PublicSchedulingApiClient(grpcTransport);
+export const supportAccessApiClient = new SupportAccessApiClient(grpcTransport);

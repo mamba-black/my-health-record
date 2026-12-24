@@ -6,6 +6,32 @@ pub const MAX_FAILED_ATTEMPTS: i32 = 5;
 /// Ventana en que se cuentan los fallos y duración del bloqueo.
 pub const LOCK_MINUTES: i64 = 15;
 
+/// Qué puede hacer un operador.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OperatorRole {
+    /// Todo. Es el dueño de la plataforma.
+    Admin,
+    /// Solo ayuda: ver clínicas, bloquear, invitar y soporte temporal.
+    Support,
+}
+
+impl OperatorRole {
+    pub fn code(self) -> &'static str {
+        match self {
+            OperatorRole::Admin => "ADMIN",
+            OperatorRole::Support => "SUPPORT",
+        }
+    }
+
+    /// Un código desconocido se trata como el rol con menos permisos.
+    pub fn from_code(code: &str) -> Self {
+        match code {
+            "ADMIN" => OperatorRole::Admin,
+            _ => OperatorRole::Support,
+        }
+    }
+}
+
 /// Operador de la plataforma. No es una cuenta de `identity` ni pertenece a una red.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Operator {
@@ -18,9 +44,18 @@ pub struct Operator {
     /// Último paso de tiempo usado: un código no sirve dos veces.
     pub last_step: Option<i64>,
     pub active: bool,
+    pub role: OperatorRole,
 }
 
 impl Operator {
+    /// Exige el rol de administrador de la plataforma.
+    pub fn require_admin(&self) -> Result<(), PlatformError> {
+        match self.role {
+            OperatorRole::Admin => Ok(()),
+            OperatorRole::Support => Err(PlatformError::AdminOnly),
+        }
+    }
+
     /// Puede ingresar con esa cuenta de Google.
     pub fn accepts_google_account(&self, google_sub: &str) -> bool {
         self.active
@@ -83,6 +118,7 @@ mod tests {
             encrypted_secret: vec![],
             last_step: None,
             active,
+            role: OperatorRole::Admin,
         };
         assert_eq!(operator.accepts_google_account("sub-1"), expected);
     }

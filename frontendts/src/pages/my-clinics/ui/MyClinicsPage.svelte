@@ -9,6 +9,7 @@ import {
 import { loadProfileContext, profileContext } from "$entities/session";
 import { RequestMembershipForm, StaffPanel } from "$features/clinic-staff";
 import { runWithRequirements } from "$features/profile";
+import { SupportAccess } from "$features/support-access";
 import {
   ClinicStatus,
   clinicApi,
@@ -135,6 +136,9 @@ async function start(membership: Membership, action: MembershipAction) {
               >
                 {openStaff === membership.organizationId ? "Ocultar personal" : "Personal y solicitudes"}
               </button>
+            {/if}
+            {#if membership.role === MembershipRole.OWNER && membership.status === MembershipStatus.ACTIVE}
+              <SupportAccess organizationId={membership.organizationId} />
             {/if}
             {#each actionsFor(membership) as action (action.label)}
               <button

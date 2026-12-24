@@ -46,6 +46,9 @@ pub enum OperatorCommand {
     Add {
         /// Correo de su cuenta de Google.
         email: String,
+        /// Rol de soporte: solo tareas de ayuda. Sin esto, es administrador.
+        #[arg(long)]
+        support: bool,
     },
     /// Desactiva a un operador.
     Disable { email: String },

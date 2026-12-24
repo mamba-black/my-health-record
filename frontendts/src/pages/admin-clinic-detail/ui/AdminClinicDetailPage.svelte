@@ -5,6 +5,7 @@ import { formatMoment } from "$entities/subscription";
 import { ClinicActions } from "$features/manage-clinic";
 import { StaffPanel } from "$features/manage-staff";
 import { SubscriptionPanel } from "$features/manage-subscription";
+import { SupportPanel } from "$features/support-session";
 import { type AdminClinicDetail, type ActivityTotals, platformApi } from "$shared/api";
 import { ADMIN } from "$shared/config";
 import { AuditHistory } from "$widgets/audit-history";
@@ -66,7 +67,7 @@ onMount(() => {
       >
         Actualizar
       </button>
-      <ClinicActions {clinic} onchange={(changed) => (detail = changed)} />
+      <ClinicActions canAdminister={detail.canAdminister} {clinic} onchange={(changed) => (detail = changed)} />
     </div>
   </div>
 
@@ -113,13 +114,20 @@ onMount(() => {
       </dl>
     </section>
 
+    <SupportPanel
+      expiresAt={detail.supportExpiresAt}
+      {organizationId}
+      onopened={load}
+    />
+
     <StaffPanel
+      canAdminister={detail.canAdminister}
       onchange={(changed) => (detail = changed)}
       {organizationId}
       staff={detail.staff}
     />
 
-    {#if detail.subscription}
+    {#if detail.subscription && detail.canAdminister}
       <SubscriptionPanel
         onchange={(subscription) => {
           if (detail) detail = { ...detail, subscription };

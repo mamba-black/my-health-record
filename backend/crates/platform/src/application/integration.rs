@@ -2,6 +2,7 @@
 
 use crate::domain::clinic::{Clinic, ClinicActivity, ClinicOwner, ClinicSearch, StaffMember};
 use crate::domain::error::PlatformError;
+use crate::domain::support::SupportAgenda;
 use app_core::domain::access::{ClinicStatus, MembershipRole, MembershipStatus};
 use app_core::domain::audit::AuditEvent;
 use async_trait::async_trait;
@@ -142,4 +143,19 @@ pub trait ClinicAdministration: Send + Sync {
         subdomain: &str,
         event: &AuditEvent,
     ) -> Result<(), PlatformError>;
+}
+
+/// Lo que soporte temporal necesita de la agenda y del correo.
+#[async_trait]
+pub trait SupportClinic: Send + Sync {
+    /// Horarios y citas de las próximas dos semanas, sin pacientes.
+    async fn agenda(
+        &self,
+        organization_id: &Uuid,
+        now: jiff::Timestamp,
+    ) -> Result<SupportAgenda, PlatformError>;
+
+    /// Falla si no hay correo configurado. El código nunca va al log.
+    async fn send_code(&self, to: &str, clinic_name: &str, code: &str)
+    -> Result<(), PlatformError>;
 }

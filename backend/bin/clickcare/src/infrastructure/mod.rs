@@ -6,7 +6,7 @@ use crate::infrastructure::grpc::patient_api_impl::PatientApiImpl;
 use crate::infrastructure::grpc::patient_api_server::PatientApiServer;
 use crate::infrastructure::grpc::platform_admin_api_server::PlatformAdminApiServer;
 use crate::infrastructure::grpc::platform_api_impl::{
-    GoogleAccountVerifierAdapter, PlatformAdminApiImpl, PlatformAuthApiImpl,
+    GoogleAccountVerifierAdapter, PlatformAdminApiImpl, PlatformAuthApiImpl, SupportAccessApiImpl,
 };
 use crate::infrastructure::grpc::platform_auth_api_server::PlatformAuthApiServer;
 use crate::infrastructure::grpc::public_scheduling_api_server::PublicSchedulingApiServer;
@@ -15,6 +15,7 @@ use crate::infrastructure::grpc::scheduling_api_impl::{
 };
 use crate::infrastructure::grpc::scheduling_api_server::SchedulingApiServer;
 use crate::infrastructure::grpc::subdomain_resolver::SubdomainResolver;
+use crate::infrastructure::grpc::support_access_api_server::SupportAccessApiServer;
 use crate::infrastructure::grpc::user_api_impl::UserApiImpl;
 use crate::infrastructure::grpc::user_api_server::UserApiServer;
 use crate::infrastructure::scheduling as scheduling_adapters;
@@ -109,7 +110,11 @@ pub async fn start_server(
             let platform = build_platform(&platform_url, &config, services.platform_ports).await?;
             routes = routes
                 .add_service(PlatformAuthApiServer::new(platform.auth_api))
-                .add_service(PlatformAdminApiServer::new(platform.admin_api));
+                .add_service(PlatformAdminApiServer::new(platform.admin_api))
+                .add_service(SupportAccessApiServer::with_interceptor(
+                    platform.support_api,
+                    authenticator.interceptor(),
+                ));
         }
         None => info!(
             "APIs de plataforma deshabilitadas: define PLATFORM_SESSION_SECRET y PLATFORM_TOTP_KEY \
@@ -174,6 +179,8 @@ pub async fn run_operator_command(command: cli::OperatorCommand) -> Result<(), P
 
 /// Lo que `platform` necesita de los demás contextos.
 pub struct PlatformPorts {
+    pub support: Arc<dyn ::platform::application::integration::SupportClinic>,
+    pub access: Arc<AccessContextBuilder>,
     pub subdomains: Arc<SubdomainResolver>,
     /// Verificador de Google, compartido con el ingreso de las cuentas.
     pub token_service: Arc<dyn TokenService>,
@@ -184,6 +191,7 @@ pub struct PlatformPorts {
 pub struct PlatformServices {
     pub auth_api: PlatformAuthApiImpl,
     pub admin_api: PlatformAdminApiImpl,
+    pub support_api: SupportAccessApiImpl,
 }
 
 /// Arma las APIs de plataforma sobre los puertos de los demás contextos.
@@ -199,6 +207,7 @@ pub async fn build_platform(
             token_service: ports.token_service,
         }),
         ports.clinics,
+        ports.support,
     )
     .await
     .map_err(|error| ClickCareError::generic(error.to_string()))?;
@@ -206,6 +215,10 @@ pub async fn build_platform(
         .await
         .map_err(|error| ClickCareError::generic(error.to_string()))?;
     Ok(PlatformServices {
+        support_api: SupportAccessApiImpl {
+            support: Arc::clone(&di.support),
+            access: ports.access,
+        },
         auth_api: PlatformAuthApiImpl {
             sign_in: Arc::clone(&di.sign_in),
         },
@@ -215,6 +228,7 @@ pub async fn build_platform(
             clinics: di.clinics,
             subscriptions: Arc::new(subscriptions),
             subdomains: ports.subdomains,
+            support: di.support,
         },
     })
 }
@@ -342,6 +356,18 @@ pub async fn build_services(
         build_scheduling(&resolved_url, &administration, &user_di, &access).await?;
     let platform_ports = PlatformPorts {
         subdomains: Arc::clone(&subdomain_resolver),
+        access: Arc::clone(&access),
+        support: {
+            let repositories = ::scheduling::infrastructure::config::repositories(&resolved_url)
+                .await
+                .map_err(|error| ClickCareError::generic(error.to_string()))?;
+            Arc::new(platform::SupportClinicAdapter {
+                schedules: repositories.schedules,
+                appointments: repositories.appointments,
+                users: Arc::clone(&user_di.user_repository),
+                mail: scheduling_adapters::SmtpNotificationSender::from_env()?.map(Arc::new),
+            })
+        },
         token_service: Arc::clone(&user_di.token_service),
         clinics: Arc::new(platform::ClinicAdministrationAdapter {
             clinics: Arc::clone(&administration.clinic_operations),

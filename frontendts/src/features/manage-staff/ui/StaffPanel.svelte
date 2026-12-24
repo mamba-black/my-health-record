@@ -11,10 +11,12 @@ import { ReasonDialog } from "$shared/ui";
 let {
   organizationId,
   staff,
+  canAdminister,
   onchange,
 }: {
   organizationId: string;
   staff: AdminStaffMember[];
+  canAdminister: boolean;
   onchange: (detail: AdminClinicDetail) => void;
 } = $props();
 
@@ -64,7 +66,9 @@ const FIELD =
     <h2 class="text-lg font-semibold" id="staff-title">Personal</h2>
     <div class="flex gap-2">
       <button class={BUTTON} onclick={() => open("invite")} type="button">Invitar persona</button>
-      <button class={BUTTON} onclick={() => open("owner")} type="button">Cambiar dueño</button>
+      {#if canAdminister}
+        <button class={BUTTON} onclick={() => open("owner")} type="button">Cambiar dueño</button>
+      {/if}
     </div>
   </div>
 

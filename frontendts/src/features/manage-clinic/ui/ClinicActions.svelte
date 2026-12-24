@@ -2,8 +2,16 @@
 import { type AdminClinic, type AdminClinicDetail, ClinicStatus, platformApi } from "$shared/api";
 import { ReasonDialog } from "$shared/ui";
 
-let { clinic, onchange }: { clinic: AdminClinic; onchange: (detail: AdminClinicDetail) => void } =
-  $props();
+let {
+  clinic,
+  canAdminister,
+  onchange,
+}: {
+  clinic: AdminClinic;
+  /** Falso para operadores de soporte: estas acciones son del administrador. */
+  canAdminister: boolean;
+  onchange: (detail: AdminClinicDetail) => void;
+} = $props();
 
 let open = $state<"suspend" | "reactivate" | "domain" | "rename" | null>(null);
 let domain = $state("");
@@ -18,6 +26,7 @@ const BUTTON =
   "cursor-pointer rounded-lg border px-4 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500";
 </script>
 
+{#if canAdminister}
 <div class="flex flex-wrap gap-2">
   <button
     class="{BUTTON} border-slate-300 text-slate-700 hover:bg-slate-50"
@@ -58,6 +67,7 @@ const BUTTON =
     </button>
   {/if}
 </div>
+{/if}
 
 {#if open === "suspend"}
   <ReasonDialog

@@ -1,6 +1,8 @@
 use crate::domain::audit::{AuditEntry, AuditFilter};
 use crate::domain::error::PlatformError;
 use crate::domain::operator::Operator;
+use crate::domain::operator::OperatorRole;
+use crate::domain::support::{PendingCode, SupportGrant};
 use app_core::domain::audit::AuditEvent;
 use async_trait::async_trait;
 use uuid::Uuid;
@@ -19,6 +21,7 @@ pub trait OperatorRepository: Send + Sync {
         &self,
         id: &Uuid,
         encrypted_secret: &[u8],
+        role: OperatorRole,
         event: &AuditEvent,
     ) -> Result<(), PlatformError>;
 
@@ -46,4 +49,54 @@ pub trait AuditLog: Send + Sync {
 
     /// Del más reciente al más antiguo.
     async fn list(&self, filter: &AuditFilter) -> Result<Vec<AuditEntry>, PlatformError>;
+}
+
+/// Accesos temporales de soporte. Cada cambio se guarda con su evento.
+#[async_trait]
+pub trait SupportRepository: Send + Sync {
+    /// Abre un acceso para cualquier operador y cierra los anteriores.
+    async fn grant(
+        &self,
+        organization_id: &Uuid,
+        reason: &str,
+        expires_at: jiff::Timestamp,
+        event: &AuditEvent,
+    ) -> Result<(), PlatformError>;
+
+    async fn revoke(&self, organization_id: &Uuid, event: &AuditEvent)
+    -> Result<(), PlatformError>;
+
+    /// Acceso abierto que sirve a ese operador; sin operador, cualquiera.
+    async fn active(
+        &self,
+        organization_id: &Uuid,
+        operator_id: Option<&Uuid>,
+        now: jiff::Timestamp,
+    ) -> Result<Option<SupportGrant>, PlatformError>;
+
+    async fn request_code(
+        &self,
+        organization_id: &Uuid,
+        operator_id: &Uuid,
+        reason: &str,
+        code_hash: &str,
+        code_expires_at: jiff::Timestamp,
+        event: &AuditEvent,
+    ) -> Result<(), PlatformError>;
+
+    async fn pending_code(
+        &self,
+        organization_id: &Uuid,
+        operator_id: &Uuid,
+        now: jiff::Timestamp,
+    ) -> Result<Option<PendingCode>, PlatformError>;
+
+    async fn count_failed_code(&self, id: &Uuid) -> Result<(), PlatformError>;
+
+    async fn confirm(
+        &self,
+        id: &Uuid,
+        expires_at: jiff::Timestamp,
+        event: &AuditEvent,
+    ) -> Result<(), PlatformError>;
 }

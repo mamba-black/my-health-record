@@ -29,7 +29,9 @@ pub enum PlatformError {
     DomainTaken,
     #[error("Otra clínica ya usa ese enlace")]
     SubdomainTaken,
-    #[error("El enlace solo admite letras minúsculas, números y guiones, y no puede ser una palabra reservada")]
+    #[error(
+        "El enlace solo admite letras minúsculas, números y guiones, y no puede ser una palabra reservada"
+    )]
     InvalidSubdomain,
     #[error("Escribe el nombre de la clínica")]
     EmptyName,
@@ -57,6 +59,16 @@ pub enum PlatformError {
     AlreadyOwner,
     #[error("Solo se puede invitar como médico, administrador o recepcionista")]
     InvalidRole,
+    #[error("Solo el administrador de la plataforma puede hacer esto")]
+    AdminOnly,
+    #[error("El acceso puede durar 1 o 24 horas")]
+    InvalidDuration,
+    #[error("El código no es válido o ya venció. Pide uno nuevo")]
+    InvalidCode,
+    #[error("La clínica no ha dado acceso de soporte o ya venció")]
+    SupportNotGranted,
+    #[error("No se pudo enviar el código: revisa la configuración del correo")]
+    CodeNotSent,
     #[error(transparent)]
     Unknown(#[from] ClickCareError),
 }

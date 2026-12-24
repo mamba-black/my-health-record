@@ -1,5 +1,5 @@
 use crate::domain::error::PlatformError;
-use crate::domain::operator::{LOCK_MINUTES, MAX_FAILED_ATTEMPTS, Operator};
+use crate::domain::operator::{LOCK_MINUTES, MAX_FAILED_ATTEMPTS, Operator, OperatorRole};
 use crate::domain::repository::OperatorRepository;
 use crate::infrastructure::db_error;
 use app_core::domain::audit::AuditEvent;
@@ -15,7 +15,7 @@ const UNIQUE_EMAIL: &str = "uq_operator_email";
 const UNIQUE_GOOGLE_SUB: &str = "operator_google_sub_key";
 
 /// Columnas que lee [`operator`], en su orden.
-const COLUMNS: &str = "id, email, google_sub, totp_secret_encrypted, totp_last_step, active";
+const COLUMNS: &str = "id, email, google_sub, totp_secret_encrypted, totp_last_step, active, role";
 
 fn operator(row: Value) -> Result<Operator, PlatformError> {
     let mut row = Row::new(row);
@@ -26,6 +26,7 @@ fn operator(row: Value) -> Result<Operator, PlatformError> {
         encrypted_secret: row.optional()?.unwrap_or_default(),
         last_step: row.optional()?,
         active: row.required()?,
+        role: OperatorRole::from_code(&row.required::<String>()?),
     })
 }
 
@@ -51,6 +52,7 @@ impl OperatorRepositoryImpl {
             Type::Bytes,
             Type::I64,
             Type::Bool,
+            Type::String,
         ])
         .exec(&mut self.db.clone())
         .await
@@ -78,13 +80,14 @@ impl OperatorRepository for OperatorRepositoryImpl {
             .await
             .map_err(db_error("Error al abrir el alta del operador"))?;
         toasty::sql::statement(
-            "insert into platform.operator (id, email, totp_secret_encrypted, active) \
-             values ($1, $2, $3, $4)",
+            "insert into platform.operator (id, email, totp_secret_encrypted, active, role) \
+             values ($1, $2, $3, $4, $5)",
         )
         .bind(operator.id)
         .bind(operator.email.clone())
         .bind(operator.encrypted_secret.clone())
         .bind(operator.active)
+        .bind(operator.role.code().to_string())
         .exec(&mut transaction)
         .await
         .map_err(|error| {
@@ -105,6 +108,7 @@ impl OperatorRepository for OperatorRepositoryImpl {
         &self,
         id: &Uuid,
         encrypted_secret: &[u8],
+        role: OperatorRole,
         event: &AuditEvent,
     ) -> Result<(), PlatformError> {
         let mut db = self.db.clone();
@@ -116,11 +120,12 @@ impl OperatorRepository for OperatorRepositoryImpl {
             "update platform.operator \
              set totp_secret_encrypted = $2, totp_last_step = null, active = true, \
                  failed_attempts = 0, first_failed_at = null, locked_until = null, \
-                 updated_at = now() \
+                 updated_at = now(), role = $3 \
              where id = $1",
         )
         .bind(*id)
         .bind(encrypted_secret.to_vec())
+        .bind(role.code().to_string())
         .exec(&mut transaction)
         .await
         .map_err(db_error("Error al cambiar el segundo factor"))?;

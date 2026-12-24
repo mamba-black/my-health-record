@@ -3,6 +3,7 @@
 use crate::infrastructure::cli::OperatorCommand;
 use app_core::domain::error::ClickCareError;
 use platform::domain::error::PlatformError;
+use platform::domain::operator::OperatorRole;
 use platform::infrastructure::config::{PlatformConfig, operator_use_cases};
 use std::io::Write;
 
@@ -17,7 +18,14 @@ pub async fn run(
 ) -> Result<(), PlatformError> {
     let operators = operator_use_cases(database_url, config).await?;
     let message = match command {
-        OperatorCommand::Add { email } => enrollment_message(&operators.add(&email).await?),
+        OperatorCommand::Add { email, support } => {
+            let role = if support {
+                OperatorRole::Support
+            } else {
+                OperatorRole::Admin
+            };
+            enrollment_message(&operators.add(&email, role).await?)
+        }
         OperatorCommand::ResetTotp { email } => {
             enrollment_message(&operators.reset_totp(&email).await?)
         }

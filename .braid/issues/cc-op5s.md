@@ -32,3 +32,14 @@ El dueño concede un acceso con caducidad a la configuración y agenda, sin dato
 - El operador nunca ve datos de pacientes.
 - Toda acción pide un motivo y queda en el registro de auditoría.
 - Se parte de `openspec/changes/platform-admin-and-subscriptions`, que hoy deja esto fuera de alcance.
+
+## Avance
+
+Implementado en `claude/keen-cannon-srkzgq`, **sin pruebas ejecutadas** (solo compila):
+
+- Dos roles de operador: `ADMIN` (todo) y `SUPPORT` (`clickcare operator add --support <correo>`). Soporte no puede suspender ni reactivar, cambiar dominio, nombre o dueño, ni tocar planes y pagos.
+- Botón del dueño en «Mis clínicas»: 1 hora o 1 día, con motivo, y puede quitarlo. Sirve a cualquier operador.
+- Código por teléfono: llega al correo del dueño, vence en 15 minutos, 5 intentos, abre 1 hora solo para quien lo pidió. Necesita `SMTP_HOST`.
+- El operador ve horarios y citas de 14 días, sin pacientes, solo lectura. Todo queda en el historial.
+
+Falta: pruebas, y la revisión legal (Ley 29733) antes de activarlo.

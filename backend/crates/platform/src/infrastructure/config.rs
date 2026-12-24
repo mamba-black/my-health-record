@@ -9,15 +9,19 @@
 
 use crate::application::audit_usecase::AuditUseCases;
 use crate::application::clinic_usecase::ClinicUseCases;
-use crate::application::integration::{ClinicAdministration, GoogleAccountVerifier, SecondFactor};
+use crate::application::integration::{
+    ClinicAdministration, GoogleAccountVerifier, SecondFactor, SupportClinic,
+};
 use crate::application::operator_usecase::OperatorUseCases;
 use crate::application::sign_in_usecase::SignInUseCases;
+use crate::application::support_usecase::SupportUseCases;
 use crate::domain::error::PlatformError;
 use crate::domain::repository::{AuditLog, OperatorRepository};
 use crate::infrastructure::audit_log_impl::AuditLogImpl;
 use crate::infrastructure::db_error;
 use crate::infrastructure::operator_repository_impl::OperatorRepositoryImpl;
 use crate::infrastructure::session::JwtOperatorSessions;
+use crate::infrastructure::support_repository_impl::SupportRepositoryImpl;
 use crate::infrastructure::totp::TotpSecondFactor;
 use app_core::domain::error::ClickCareError;
 use base64::Engine;
@@ -91,6 +95,7 @@ pub struct DI {
     pub sign_in: Arc<SignInUseCases>,
     pub audit: Arc<AuditUseCases>,
     pub clinics: Arc<ClinicUseCases>,
+    pub support: Arc<SupportUseCases>,
 }
 
 /// Arma el ingreso y la auditoría para el servidor.
@@ -99,12 +104,13 @@ pub async fn new(
     config: &PlatformConfig,
     google: Arc<dyn GoogleAccountVerifier>,
     clinics: Arc<dyn ClinicAdministration>,
+    support: Arc<dyn SupportClinic>,
 ) -> Result<DI, PlatformError> {
     let db = connect(database_url).await?;
     let audit_log: Arc<dyn AuditLog> = Arc::new(AuditLogImpl { db: db.clone() });
     Ok(DI {
         sign_in: Arc::new(SignInUseCases {
-            operators: Arc::new(OperatorRepositoryImpl { db }),
+            operators: Arc::new(OperatorRepositoryImpl { db: db.clone() }),
             google,
             second_factor: Arc::new(TotpSecondFactor::new(&config.totp_key)?),
             sessions: Arc::new(JwtOperatorSessions {
@@ -114,7 +120,16 @@ pub async fn new(
         audit: Arc::new(AuditUseCases {
             audit_log: Arc::clone(&audit_log),
         }),
-        clinics: Arc::new(ClinicUseCases { clinics, audit_log }),
+        clinics: Arc::new(ClinicUseCases {
+            clinics: Arc::clone(&clinics),
+            audit_log: Arc::clone(&audit_log),
+        }),
+        support: Arc::new(SupportUseCases {
+            access: Arc::new(SupportRepositoryImpl { db }),
+            clinics,
+            support,
+            audit_log,
+        }),
     })
 }
 

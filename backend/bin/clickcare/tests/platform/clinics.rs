@@ -699,6 +699,7 @@ async fn sin_auditoria_no_cambian_clinicas_planes_ni_pagos(
         .expect("plataforma")
         .admin_api;
     let operator = Operator {
+        role: platform::domain::operator::OperatorRole::Admin,
         id: Uuid::now_v7(),
         email: "ana@example.com".into(),
         google_sub: None,

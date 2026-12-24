@@ -2089,6 +2089,18 @@ export interface AdminClinicDetail {
      * @generated from protobuf field: repeated grpc.AdminStaffMember staff = 9
      */
     staff: AdminStaffMember[];
+    /**
+     * / El operador de la sesión es administrador de la plataforma.
+     *
+     * @generated from protobuf field: bool can_administer = 10
+     */
+    canAdminister: boolean;
+    /**
+     * / Segundos Unix del soporte temporal que le sirve a este operador.
+     *
+     * @generated from protobuf field: optional int64 support_expires_at = 11
+     */
+    supportExpiresAt?: string;
 }
 /**
  * @generated from protobuf message grpc.ClinicSuspensionInfo
@@ -2142,6 +2154,116 @@ export interface SetClinicDomainRequest {
      * @generated from protobuf field: string reason = 3
      */
     reason: string;
+}
+/**
+ * @generated from protobuf message grpc.SupportClinicRequest
+ */
+export interface SupportClinicRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+}
+/**
+ * @generated from protobuf message grpc.GrantSupportRequest
+ */
+export interface GrantSupportRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+    /**
+     * / 1 o 24.
+     *
+     * @generated from protobuf field: uint32 hours = 2
+     */
+    hours: number;
+    /**
+     * @generated from protobuf field: string reason = 3
+     */
+    reason: string;
+}
+/**
+ * @generated from protobuf message grpc.SupportAccess
+ */
+export interface SupportAccess {
+    /**
+     * / Segundos Unix. Sin valor: no hay acceso abierto.
+     *
+     * @generated from protobuf field: optional int64 expires_at = 1
+     */
+    expiresAt?: string;
+}
+/**
+ * @generated from protobuf message grpc.SupportCodeSent
+ */
+export interface SupportCodeSent {
+}
+/**
+ * @generated from protobuf message grpc.SupportCodeRequest
+ */
+export interface SupportCodeRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+    /**
+     * @generated from protobuf field: string code = 2
+     */
+    code: string;
+}
+/**
+ * @generated from protobuf message grpc.SupportPractitionerInfo
+ */
+export interface SupportPractitionerInfo {
+    /**
+     * @generated from protobuf field: string name = 1
+     */
+    name: string;
+    /**
+     * @generated from protobuf field: uint32 slot_minutes = 2
+     */
+    slotMinutes: number;
+    /**
+     * @generated from protobuf field: repeated string blocks = 3
+     */
+    blocks: string[];
+}
+/**
+ * @generated from protobuf message grpc.SupportAppointmentInfo
+ */
+export interface SupportAppointmentInfo {
+    /**
+     * @generated from protobuf field: string practitioner_name = 1
+     */
+    practitionerName: string;
+    /**
+     * / Segundos Unix.
+     *
+     * @generated from protobuf field: int64 start = 2
+     */
+    start: string;
+    /**
+     * @generated from protobuf field: int64 end = 3
+     */
+    end: string;
+    /**
+     * @generated from protobuf field: string status = 4
+     */
+    status: string;
+}
+/**
+ * @generated from protobuf message grpc.SupportAgendaInfo
+ */
+export interface SupportAgendaInfo {
+    /**
+     * @generated from protobuf field: repeated grpc.SupportPractitionerInfo practitioners = 1
+     */
+    practitioners: SupportPractitionerInfo[];
+    /**
+     * @generated from protobuf field: repeated grpc.SupportAppointmentInfo appointments = 2
+     */
+    appointments: SupportAppointmentInfo[];
 }
 /**
  * @generated from protobuf message grpc.RenameClinicRequest
@@ -8541,13 +8663,16 @@ class AdminClinicDetail$Type extends MessageType<AdminClinicDetail> {
             { no: 6, name: "network_activity", kind: "message", T: () => ActivityTotals },
             { no: 7, name: "subscription", kind: "message", T: () => NetworkSubscriptionInfo },
             { no: 8, name: "suspension", kind: "message", T: () => ClinicSuspensionInfo },
-            { no: 9, name: "staff", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => AdminStaffMember }
+            { no: 9, name: "staff", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => AdminStaffMember },
+            { no: 10, name: "can_administer", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 11, name: "support_expires_at", kind: "scalar", opt: true, T: 3 /*ScalarType.INT64*/ }
         ]);
     }
     create(value?: PartialMessage<AdminClinicDetail>): AdminClinicDetail {
         const message = globalThis.Object.create((this.messagePrototype!));
         message.missingFields = [];
         message.staff = [];
+        message.canAdminister = false;
         if (value !== undefined)
             reflectionMergePartial<AdminClinicDetail>(this, message, value);
         return message;
@@ -8587,6 +8712,12 @@ class AdminClinicDetail$Type extends MessageType<AdminClinicDetail> {
                     break;
                 case /* repeated grpc.AdminStaffMember staff */ 9:
                     message.staff.push(AdminStaffMember.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                case /* bool can_administer */ 10:
+                    message.canAdminister = reader.bool();
+                    break;
+                case /* optional int64 support_expires_at */ 11:
+                    message.supportExpiresAt = reader.int64().toString();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -8631,6 +8762,12 @@ class AdminClinicDetail$Type extends MessageType<AdminClinicDetail> {
         /* repeated grpc.AdminStaffMember staff = 9; */
         for (let i = 0; i < message.staff.length; i++)
             AdminStaffMember.internalBinaryWrite(message.staff[i], writer.tag(9, WireType.LengthDelimited).fork(), options).join();
+        /* bool can_administer = 10; */
+        if (message.canAdminister !== false)
+            writer.tag(10, WireType.Varint).bool(message.canAdminister);
+        /* optional int64 support_expires_at = 11; */
+        if (message.supportExpiresAt !== undefined)
+            writer.tag(11, WireType.Varint).int64(message.supportExpiresAt);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -8820,6 +8957,444 @@ class SetClinicDomainRequest$Type extends MessageType<SetClinicDomainRequest> {
  * @generated MessageType for protobuf message grpc.SetClinicDomainRequest
  */
 export const SetClinicDomainRequest = new SetClinicDomainRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class SupportClinicRequest$Type extends MessageType<SupportClinicRequest> {
+    constructor() {
+        super("grpc.SupportClinicRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<SupportClinicRequest>): SupportClinicRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        if (value !== undefined)
+            reflectionMergePartial<SupportClinicRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: SupportClinicRequest): SupportClinicRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: SupportClinicRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.SupportClinicRequest
+ */
+export const SupportClinicRequest = new SupportClinicRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class GrantSupportRequest$Type extends MessageType<GrantSupportRequest> {
+    constructor() {
+        super("grpc.GrantSupportRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "hours", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 3, name: "reason", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<GrantSupportRequest>): GrantSupportRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        message.hours = 0;
+        message.reason = "";
+        if (value !== undefined)
+            reflectionMergePartial<GrantSupportRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: GrantSupportRequest): GrantSupportRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                case /* uint32 hours */ 2:
+                    message.hours = reader.uint32();
+                    break;
+                case /* string reason */ 3:
+                    message.reason = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: GrantSupportRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        /* uint32 hours = 2; */
+        if (message.hours !== 0)
+            writer.tag(2, WireType.Varint).uint32(message.hours);
+        /* string reason = 3; */
+        if (message.reason !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.reason);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.GrantSupportRequest
+ */
+export const GrantSupportRequest = new GrantSupportRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class SupportAccess$Type extends MessageType<SupportAccess> {
+    constructor() {
+        super("grpc.SupportAccess", [
+            { no: 1, name: "expires_at", kind: "scalar", opt: true, T: 3 /*ScalarType.INT64*/ }
+        ]);
+    }
+    create(value?: PartialMessage<SupportAccess>): SupportAccess {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        if (value !== undefined)
+            reflectionMergePartial<SupportAccess>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: SupportAccess): SupportAccess {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* optional int64 expires_at */ 1:
+                    message.expiresAt = reader.int64().toString();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: SupportAccess, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* optional int64 expires_at = 1; */
+        if (message.expiresAt !== undefined)
+            writer.tag(1, WireType.Varint).int64(message.expiresAt);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.SupportAccess
+ */
+export const SupportAccess = new SupportAccess$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class SupportCodeSent$Type extends MessageType<SupportCodeSent> {
+    constructor() {
+        super("grpc.SupportCodeSent", []);
+    }
+    create(value?: PartialMessage<SupportCodeSent>): SupportCodeSent {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        if (value !== undefined)
+            reflectionMergePartial<SupportCodeSent>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: SupportCodeSent): SupportCodeSent {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: SupportCodeSent, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.SupportCodeSent
+ */
+export const SupportCodeSent = new SupportCodeSent$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class SupportCodeRequest$Type extends MessageType<SupportCodeRequest> {
+    constructor() {
+        super("grpc.SupportCodeRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "code", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<SupportCodeRequest>): SupportCodeRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        message.code = "";
+        if (value !== undefined)
+            reflectionMergePartial<SupportCodeRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: SupportCodeRequest): SupportCodeRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                case /* string code */ 2:
+                    message.code = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: SupportCodeRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        /* string code = 2; */
+        if (message.code !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.code);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.SupportCodeRequest
+ */
+export const SupportCodeRequest = new SupportCodeRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class SupportPractitionerInfo$Type extends MessageType<SupportPractitionerInfo> {
+    constructor() {
+        super("grpc.SupportPractitionerInfo", [
+            { no: 1, name: "name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "slot_minutes", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 3, name: "blocks", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<SupportPractitionerInfo>): SupportPractitionerInfo {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.name = "";
+        message.slotMinutes = 0;
+        message.blocks = [];
+        if (value !== undefined)
+            reflectionMergePartial<SupportPractitionerInfo>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: SupportPractitionerInfo): SupportPractitionerInfo {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string name */ 1:
+                    message.name = reader.string();
+                    break;
+                case /* uint32 slot_minutes */ 2:
+                    message.slotMinutes = reader.uint32();
+                    break;
+                case /* repeated string blocks */ 3:
+                    message.blocks.push(reader.string());
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: SupportPractitionerInfo, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string name = 1; */
+        if (message.name !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.name);
+        /* uint32 slot_minutes = 2; */
+        if (message.slotMinutes !== 0)
+            writer.tag(2, WireType.Varint).uint32(message.slotMinutes);
+        /* repeated string blocks = 3; */
+        for (let i = 0; i < message.blocks.length; i++)
+            writer.tag(3, WireType.LengthDelimited).string(message.blocks[i]);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.SupportPractitionerInfo
+ */
+export const SupportPractitionerInfo = new SupportPractitionerInfo$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class SupportAppointmentInfo$Type extends MessageType<SupportAppointmentInfo> {
+    constructor() {
+        super("grpc.SupportAppointmentInfo", [
+            { no: 1, name: "practitioner_name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "start", kind: "scalar", T: 3 /*ScalarType.INT64*/ },
+            { no: 3, name: "end", kind: "scalar", T: 3 /*ScalarType.INT64*/ },
+            { no: 4, name: "status", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<SupportAppointmentInfo>): SupportAppointmentInfo {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.practitionerName = "";
+        message.start = "0";
+        message.end = "0";
+        message.status = "";
+        if (value !== undefined)
+            reflectionMergePartial<SupportAppointmentInfo>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: SupportAppointmentInfo): SupportAppointmentInfo {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string practitioner_name */ 1:
+                    message.practitionerName = reader.string();
+                    break;
+                case /* int64 start */ 2:
+                    message.start = reader.int64().toString();
+                    break;
+                case /* int64 end */ 3:
+                    message.end = reader.int64().toString();
+                    break;
+                case /* string status */ 4:
+                    message.status = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: SupportAppointmentInfo, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string practitioner_name = 1; */
+        if (message.practitionerName !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.practitionerName);
+        /* int64 start = 2; */
+        if (message.start !== "0")
+            writer.tag(2, WireType.Varint).int64(message.start);
+        /* int64 end = 3; */
+        if (message.end !== "0")
+            writer.tag(3, WireType.Varint).int64(message.end);
+        /* string status = 4; */
+        if (message.status !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.status);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.SupportAppointmentInfo
+ */
+export const SupportAppointmentInfo = new SupportAppointmentInfo$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class SupportAgendaInfo$Type extends MessageType<SupportAgendaInfo> {
+    constructor() {
+        super("grpc.SupportAgendaInfo", [
+            { no: 1, name: "practitioners", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => SupportPractitionerInfo },
+            { no: 2, name: "appointments", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => SupportAppointmentInfo }
+        ]);
+    }
+    create(value?: PartialMessage<SupportAgendaInfo>): SupportAgendaInfo {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.practitioners = [];
+        message.appointments = [];
+        if (value !== undefined)
+            reflectionMergePartial<SupportAgendaInfo>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: SupportAgendaInfo): SupportAgendaInfo {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated grpc.SupportPractitionerInfo practitioners */ 1:
+                    message.practitioners.push(SupportPractitionerInfo.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                case /* repeated grpc.SupportAppointmentInfo appointments */ 2:
+                    message.appointments.push(SupportAppointmentInfo.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: SupportAgendaInfo, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated grpc.SupportPractitionerInfo practitioners = 1; */
+        for (let i = 0; i < message.practitioners.length; i++)
+            SupportPractitionerInfo.internalBinaryWrite(message.practitioners[i], writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        /* repeated grpc.SupportAppointmentInfo appointments = 2; */
+        for (let i = 0; i < message.appointments.length; i++)
+            SupportAppointmentInfo.internalBinaryWrite(message.appointments[i], writer.tag(2, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.SupportAgendaInfo
+ */
+export const SupportAgendaInfo = new SupportAgendaInfo$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class RenameClinicRequest$Type extends MessageType<RenameClinicRequest> {
     constructor() {
@@ -9618,6 +10193,9 @@ export const PlatformAdminApi = new ServiceType("grpc.PlatformAdminApi", [
     { name: "SuspendClinic", options: {}, I: ClinicChangeRequest, O: AdminClinicDetail },
     { name: "ReactivateClinic", options: {}, I: ClinicChangeRequest, O: AdminClinicDetail },
     { name: "SetClinicDomain", options: {}, I: SetClinicDomainRequest, O: AdminClinicDetail },
+    { name: "RequestSupportCode", options: {}, I: ClinicChangeRequest, O: SupportCodeSent },
+    { name: "ConfirmSupportCode", options: {}, I: SupportCodeRequest, O: SupportAgendaInfo },
+    { name: "GetSupportAgenda", options: {}, I: AdminClinicRequest, O: SupportAgendaInfo },
     { name: "RenameClinic", options: {}, I: RenameClinicRequest, O: AdminClinicDetail },
     { name: "BlockMember", options: {}, I: MemberChangeRequest, O: AdminClinicDetail },
     { name: "UnblockMember", options: {}, I: MemberChangeRequest, O: AdminClinicDetail },
@@ -9675,4 +10253,12 @@ export const SchedulingApi = new ServiceType("grpc.SchedulingApi", [
     { name: "SuggestPatientLinks", options: {}, I: PatientLinkRequest, O: LinkSuggestions },
     { name: "LinkPatientAccount", options: {}, I: LinkPatientAccountRequest, O: PatientLinkResponse },
     { name: "UnlinkPatientAccount", options: {}, I: UnlinkPatientAccountRequest, O: PatientLinkResponse }
+]);
+/**
+ * @generated ServiceType for protobuf service grpc.SupportAccessApi
+ */
+export const SupportAccessApi = new ServiceType("grpc.SupportAccessApi", [
+    { name: "GetSupportAccess", options: {}, I: SupportClinicRequest, O: SupportAccess },
+    { name: "GrantSupportAccess", options: {}, I: GrantSupportRequest, O: SupportAccess },
+    { name: "RevokeSupportAccess", options: {}, I: SupportClinicRequest, O: SupportAccess }
 ]);

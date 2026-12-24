@@ -1,6 +1,7 @@
 //! Adaptador del puerto de clínicas de `platform` sobre `administration`, `user` y
 //! `scheduling`. Solo entrega datos de la clínica, su dueño y totales.
 
+use crate::infrastructure::scheduling::SmtpNotificationSender;
 use administration::domain::membership::membership_repository::MembershipRepository;
 use administration::domain::organization::clinic_operation_repository::{
     ClinicOperationError, ClinicOperationRepository, OperatedClinic,
@@ -12,12 +13,15 @@ use app_core::domain::access::{
 use app_core::domain::audit::AuditEvent;
 use app_core::domain::error::ClickCareError;
 use async_trait::async_trait;
-use platform::application::integration::ClinicAdministration;
+use platform::application::integration::{ClinicAdministration, SupportClinic};
 use platform::domain::clinic::{
     Activity, Clinic, ClinicActivity, ClinicOwner, ClinicSearch, StaffMember, Suspension,
 };
 use platform::domain::error::PlatformError;
-use scheduling::domain::repository::AppointmentUsage;
+use platform::domain::support::{SupportAgenda, SupportAppointment, SupportPractitioner};
+use scheduling::domain::calendar::format_local_time;
+use scheduling::domain::repository::{AppointmentRepository, AppointmentUsage, ScheduleRepository};
+use scheduling::domain::schedule::weekday_name;
 use std::sync::Arc;
 use subscription::domain::calendar::lima_date;
 use user::domain::user::user_repository::UserRepository;
@@ -286,6 +290,97 @@ impl ClinicAdministration for ClinicAdministrationAdapter {
             .rename(&clinic.id, &clinic.subdomain, name, subdomain, event)
             .await
             .map_err(operation_error)
+    }
+}
+
+/// Días de citas que ve soporte.
+const SUPPORT_DAYS: i64 = 14;
+
+/// Agenda sin pacientes y envío del código, para el soporte temporal.
+pub struct SupportClinicAdapter {
+    pub schedules: Arc<dyn ScheduleRepository>,
+    pub appointments: Arc<dyn AppointmentRepository>,
+    pub users: Arc<dyn UserRepository>,
+    pub mail: Option<Arc<SmtpNotificationSender>>,
+}
+
+impl SupportClinicAdapter {
+    async fn name(&self, user_id: &Uuid) -> Result<String, PlatformError> {
+        Ok(self
+            .users
+            .find_user_by_id(user_id)
+            .await
+            .map_err(unknown)?
+            .map(|user| user.person.name().text().clone())
+            .unwrap_or_else(|| "Médico".to_string()))
+    }
+}
+
+#[async_trait]
+impl SupportClinic for SupportClinicAdapter {
+    async fn agenda(
+        &self,
+        organization_id: &Uuid,
+        now: jiff::Timestamp,
+    ) -> Result<SupportAgenda, PlatformError> {
+        let mut agenda = SupportAgenda::default();
+        for schedule in self
+            .schedules
+            .by_clinic(organization_id)
+            .await
+            .map_err(unknown)?
+        {
+            agenda.practitioners.push(SupportPractitioner {
+                name: self.name(&schedule.practitioner_user_id).await?,
+                slot_minutes: u32::from(schedule.slot_minutes),
+                blocks: schedule
+                    .blocks
+                    .iter()
+                    .map(|block| {
+                        format!(
+                            "{} {}–{}",
+                            weekday_name(block.weekday),
+                            format_local_time(block.start),
+                            format_local_time(block.end)
+                        )
+                    })
+                    .collect(),
+            });
+        }
+        let until = now
+            .checked_add(jiff::SignedDuration::from_hours(24 * SUPPORT_DAYS))
+            .map_err(unknown)?;
+        for appointment in self
+            .appointments
+            .by_clinic(organization_id, None, now, until)
+            .await
+            .map_err(unknown)?
+        {
+            agenda.appointments.push(SupportAppointment {
+                practitioner_name: self.name(&appointment.practitioner_user_id).await?,
+                start: appointment.start,
+                end: appointment.end,
+                status: appointment.status.code().to_string(),
+            });
+        }
+        Ok(agenda)
+    }
+
+    async fn send_code(
+        &self,
+        to: &str,
+        clinic_name: &str,
+        code: &str,
+    ) -> Result<(), PlatformError> {
+        let mail = self.mail.as_ref().ok_or(PlatformError::CodeNotSent)?;
+        let body = format!(
+            "Soporte de ClickCare pide acceso a la agenda de {clinic_name}, sin datos de \
+             pacientes, por 1 hora.\n\nSi estás hablando con soporte y quieres darlo, dicta \
+             este código: {code}\n\nVence en 15 minutos. Si no lo pediste, no lo compartas."
+        );
+        mail.send_text(to, "Código de soporte de ClickCare", body)
+            .await
+            .map_err(|_| PlatformError::CodeNotSent)
     }
 }
 

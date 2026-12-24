@@ -3,7 +3,7 @@
 use crate::application::integration::SecondFactor;
 use crate::domain::audit::operation;
 use crate::domain::error::PlatformError;
-use crate::domain::operator::{Operator, normalize_email};
+use crate::domain::operator::{Operator, OperatorRole, normalize_email};
 use crate::domain::repository::OperatorRepository;
 use app_core::domain::audit::{AuditActor, AuditEvent};
 use std::sync::Arc;
@@ -27,7 +27,7 @@ impl OperatorUseCases {
 
     /// Da de alta a un operador, o reactiva a uno desactivado con un segundo factor
     /// nuevo. Devuelve la URI de enrolamiento.
-    pub async fn add(&self, email: &str) -> Result<String, PlatformError> {
+    pub async fn add(&self, email: &str, role: OperatorRole) -> Result<String, PlatformError> {
         let email = normalize_email(email)?;
         let existing = self.operators.find_by_email(&email).await?;
         if existing.as_ref().is_some_and(|operator| operator.active) {
@@ -40,7 +40,7 @@ impl OperatorUseCases {
         let event = event(operation::OPERATOR_ADDED, &id, &email);
         if existing.is_some() {
             self.operators
-                .enroll(&id, &enrollment.encrypted_secret, &event)
+                .enroll(&id, &enrollment.encrypted_secret, role, &event)
                 .await?;
         } else {
             let operator = Operator {
@@ -50,6 +50,7 @@ impl OperatorUseCases {
                 encrypted_secret: enrollment.encrypted_secret,
                 last_step: None,
                 active: true,
+                role,
             };
             self.operators.insert(&operator, &event).await?;
         }
@@ -73,7 +74,12 @@ impl OperatorUseCases {
             &operator.email,
         );
         self.operators
-            .enroll(&operator.id, &enrollment.encrypted_secret, &event)
+            .enroll(
+                &operator.id,
+                &enrollment.encrypted_secret,
+                operator.role,
+                &event,
+            )
             .await?;
         Ok(enrollment.uri)
     }

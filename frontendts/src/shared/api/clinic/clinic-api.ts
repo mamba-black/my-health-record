@@ -1,9 +1,10 @@
-import { clinicApiClient } from "../grpc";
+import { clinicApiClient, supportAccessApiClient } from "../grpc";
 import type {
   ClinicMember,
   ClinicSummary,
   Membership,
   MembershipRole,
+  SupportAccess,
   UpdateClinicSetupRequest,
 } from "../grpc/generated/api";
 import { withSession } from "../session";
@@ -20,6 +21,13 @@ const call = async <T>(run: () => PromiseLike<{ response: T }>): Promise<T> => {
 
 /** Operaciones de clínica y membresía. Todas exigen sesión. */
 export const clinicApi = {
+  /** Soporte temporal de la clínica; solo para su dueño. */
+  getSupportAccess: (organizationId: string): Promise<SupportAccess> =>
+    call(() => supportAccessApiClient.getSupportAccess({ organizationId })),
+  grantSupportAccess: (organizationId: string, hours: number, reason: string): Promise<SupportAccess> =>
+    call(() => supportAccessApiClient.grantSupportAccess({ organizationId, hours, reason })),
+  revokeSupportAccess: (organizationId: string): Promise<SupportAccess> =>
+    call(() => supportAccessApiClient.revokeSupportAccess({ organizationId })),
   joinClinic: (membershipId: string): Promise<Membership> =>
     call(() => clinicApiClient.joinClinic({ membershipId })),
   activatePractitioner: (membershipId: string): Promise<Membership> =>
