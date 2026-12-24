@@ -1,5 +1,20 @@
 <script lang="ts">
-import { clinicApi, type PaymentProofInfo, ProofStatus } from "$shared/api";
+import {
+  formatDay,
+  formatSoles,
+  PAYMENT_METHOD_LABELS,
+  PLAN_LABELS,
+  STAGE_LABELS,
+  STAGE_STYLES,
+} from "$entities/subscription";
+import {
+  clinicApi,
+  type NetworkSubscriptionInfo,
+  type PaymentProofInfo,
+  ProofStatus,
+  SubscriptionPlan,
+} from "$shared/api";
+import { printHtml } from "$shared/lib";
 
 let { organizationId }: { organizationId: string } = $props();
 
@@ -12,6 +27,7 @@ const STATUSES: Record<number, string> = {
 
 let open = $state(false);
 let proofs = $state<PaymentProofInfo[]>([]);
+let subscription = $state<NetworkSubscriptionInfo | null>(null);
 let busy = $state(false);
 let errorMessage = $state<string | null>(null);
 
@@ -29,7 +45,20 @@ async function run(action: () => Promise<{ proofs: PaymentProofInfo[] }>) {
 
 function toggle() {
   open = !open;
-  if (open) void run(() => clinicApi.listPaymentProofs(organizationId));
+  if (!open) return;
+  void run(async () => {
+    subscription = await clinicApi.getMySubscription(organizationId);
+    return clinicApi.listPaymentProofs(organizationId);
+  });
+}
+
+async function receipt(paymentId: string) {
+  errorMessage = null;
+  try {
+    printHtml((await clinicApi.getMyPaymentReceipt(organizationId, paymentId)).html);
+  } catch (error) {
+    errorMessage = error instanceof Error ? error.message : "No se pudo generar la constancia.";
+  }
 }
 
 async function upload(event: Event) {
@@ -56,6 +85,34 @@ async function upload(event: Event) {
 
 {#if open}
   <div class="order-last w-full rounded-md border border-gray-200 p-4 text-sm">
+    {#if subscription}
+      <p class="mb-3 text-gray-900">
+        Plan <span class="font-medium">{PLAN_LABELS[subscription.plan]}</span>
+        <span class="ml-2 rounded-md px-2 py-0.5 font-medium {STAGE_STYLES[subscription.stage]}">
+          {STAGE_LABELS[subscription.stage]}
+        </span>
+        {#if subscription.plan !== SubscriptionPlan.FREE && subscription.coveredThrough}
+          <span class="ml-2">Pagado hasta el {formatDay(subscription.coveredThrough)}</span>
+        {/if}
+      </p>
+      {#if subscription.payments.length > 0}
+        <h3 class="font-medium text-gray-700">Mis pagos</h3>
+        <ul class="mb-4 divide-y divide-gray-100">
+          {#each subscription.payments as payment (payment.id)}
+            <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+              <span>
+                {formatDay(payment.paidOn)} · {formatSoles(payment.amountCents)} ·
+                {PAYMENT_METHOD_LABELS[payment.method]} · {formatDay(payment.periodStart)} –
+                {formatDay(payment.periodEnd)}
+              </span>
+              <button class="cursor-pointer text-cyan-700 underline" onclick={() => receipt(payment.id)} type="button">
+                Constancia
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    {/if}
     <label class="block font-medium text-gray-700">
       Sube tu constancia de pago (PDF o foto, hasta 3 MB)
       <input accept="application/pdf,image/png,image/jpeg" class="mt-2 block font-normal" disabled={busy} onchange={upload} type="file" />

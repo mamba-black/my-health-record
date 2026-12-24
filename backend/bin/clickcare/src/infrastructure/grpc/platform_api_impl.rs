@@ -110,6 +110,52 @@ impl ClinicSubscriptionApiImpl {
 
 #[async_trait]
 impl ClinicSubscriptionApi for ClinicSubscriptionApiImpl {
+    async fn get_my_subscription(
+        &self,
+        request: Request<grpc::ClinicProofsRequest>,
+    ) -> Result<Response<grpc::NetworkSubscriptionInfo>, Status> {
+        let (_owner, network_id) = self
+            .network(&request, &request.get_ref().organization_id)
+            .await?;
+        let mut overview = self
+            .subscriptions
+            .overview(&network_id, jiff::Timestamp::now())
+            .await
+            .map_err(subscription_to_status)?;
+        // Los anulados y su motivo son del registro interno de la plataforma.
+        overview.payments.retain(|payment| payment.voided.is_none());
+        Ok(Response::new(subscription_to_proto(overview)))
+    }
+
+    async fn get_my_payment_receipt(
+        &self,
+        request: Request<grpc::PaymentReceiptRequest>,
+    ) -> Result<Response<grpc::PaymentReceipt>, Status> {
+        let (_owner, id) =
+            owner_of(&self.access, &request, &request.get_ref().organization_id).await?;
+        let clinic = self
+            .clinics
+            .find(&id)
+            .await
+            .map_err(to_status)?
+            .ok_or_else(|| Status::not_found("La clínica no existe"))?;
+        let payment_id = required_id(&request.get_ref().payment_id, "payment_id")?;
+        let now = jiff::Timestamp::now();
+        let (payment, number) = self
+            .subscriptions
+            .receipt(&clinic.network_id, &payment_id, now)
+            .await
+            .map_err(subscription_to_status)?;
+        let html = receipt_html(
+            clinic.legal_name.as_deref().unwrap_or(&clinic.name),
+            clinic.tax_id.as_deref(),
+            &payment,
+            number,
+            now,
+        );
+        Ok(Response::new(grpc::PaymentReceipt { html }))
+    }
+
     async fn upload_payment_proof(
         &self,
         request: Request<grpc::UploadProofRequest>,

@@ -1235,6 +1235,9 @@ message RegisterPaymentRequest {
 service ClinicSubscriptionApi {
     rpc UploadPaymentProof (UploadProofRequest) returns (PaymentProofs) {}
     rpc ListMyPaymentProofs (ClinicProofsRequest) returns (PaymentProofs) {}
+    /// Plan, cobertura y pagos vigentes de la red.
+    rpc GetMySubscription (ClinicProofsRequest) returns (NetworkSubscriptionInfo) {}
+    rpc GetMyPaymentReceipt (PaymentReceiptRequest) returns (PaymentReceipt) {}
 }
 
 message ClinicProofsRequest {

@@ -11133,5 +11133,7 @@ export const SupportAccessApi = new ServiceType("grpc.SupportAccessApi", [
  */
 export const ClinicSubscriptionApi = new ServiceType("grpc.ClinicSubscriptionApi", [
     { name: "UploadPaymentProof", options: {}, I: UploadProofRequest, O: PaymentProofs },
-    { name: "ListMyPaymentProofs", options: {}, I: ClinicProofsRequest, O: PaymentProofs }
+    { name: "ListMyPaymentProofs", options: {}, I: ClinicProofsRequest, O: PaymentProofs },
+    { name: "GetMySubscription", options: {}, I: ClinicProofsRequest, O: NetworkSubscriptionInfo },
+    { name: "GetMyPaymentReceipt", options: {}, I: PaymentReceiptRequest, O: PaymentReceipt }
 ]);

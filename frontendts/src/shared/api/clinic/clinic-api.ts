@@ -4,6 +4,8 @@ import type {
   ClinicSummary,
   Membership,
   MembershipRole,
+  NetworkSubscriptionInfo,
+  PaymentReceipt,
   PaymentProofs,
   SupportAccess,
   UpdateClinicSetupRequest,
@@ -34,6 +36,10 @@ export const clinicApi = {
     call(() => clinicSubscriptionApiClient.listMyPaymentProofs({ organizationId })),
   uploadPaymentProof: (organizationId: string, fileName: string, content: Uint8Array): Promise<PaymentProofs> =>
     call(() => clinicSubscriptionApiClient.uploadPaymentProof({ organizationId, fileName, content })),
+  getMySubscription: (organizationId: string): Promise<NetworkSubscriptionInfo> =>
+    call(() => clinicSubscriptionApiClient.getMySubscription({ organizationId })),
+  getMyPaymentReceipt: (organizationId: string, paymentId: string): Promise<PaymentReceipt> =>
+    call(() => clinicSubscriptionApiClient.getMyPaymentReceipt({ organizationId, paymentId })),
   joinClinic: (membershipId: string): Promise<Membership> =>
     call(() => clinicApiClient.joinClinic({ membershipId })),
   activatePractitioner: (membershipId: string): Promise<Membership> =>

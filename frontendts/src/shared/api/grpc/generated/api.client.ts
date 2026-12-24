@@ -1291,6 +1291,16 @@ export interface IClinicSubscriptionApiClient {
      * @generated from protobuf rpc: ListMyPaymentProofs
      */
     listMyPaymentProofs(input: ClinicProofsRequest, options?: RpcOptions): UnaryCall<ClinicProofsRequest, PaymentProofs>;
+    /**
+     * / Plan, cobertura y pagos vigentes de la red.
+     *
+     * @generated from protobuf rpc: GetMySubscription
+     */
+    getMySubscription(input: ClinicProofsRequest, options?: RpcOptions): UnaryCall<ClinicProofsRequest, NetworkSubscriptionInfo>;
+    /**
+     * @generated from protobuf rpc: GetMyPaymentReceipt
+     */
+    getMyPaymentReceipt(input: PaymentReceiptRequest, options?: RpcOptions): UnaryCall<PaymentReceiptRequest, PaymentReceipt>;
 }
 /**
  * / Comprobantes de pago, vistos por el dueño de la clínica.
@@ -1316,5 +1326,21 @@ export class ClinicSubscriptionApiClient implements IClinicSubscriptionApiClient
     listMyPaymentProofs(input: ClinicProofsRequest, options?: RpcOptions): UnaryCall<ClinicProofsRequest, PaymentProofs> {
         const method = this.methods[1], opt = this._transport.mergeOptions(options);
         return stackIntercept<ClinicProofsRequest, PaymentProofs>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * / Plan, cobertura y pagos vigentes de la red.
+     *
+     * @generated from protobuf rpc: GetMySubscription
+     */
+    getMySubscription(input: ClinicProofsRequest, options?: RpcOptions): UnaryCall<ClinicProofsRequest, NetworkSubscriptionInfo> {
+        const method = this.methods[2], opt = this._transport.mergeOptions(options);
+        return stackIntercept<ClinicProofsRequest, NetworkSubscriptionInfo>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * @generated from protobuf rpc: GetMyPaymentReceipt
+     */
+    getMyPaymentReceipt(input: PaymentReceiptRequest, options?: RpcOptions): UnaryCall<PaymentReceiptRequest, PaymentReceipt> {
+        const method = this.methods[3], opt = this._transport.mergeOptions(options);
+        return stackIntercept<PaymentReceiptRequest, PaymentReceipt>("unary", this._transport, method, opt, input);
     }
 }
