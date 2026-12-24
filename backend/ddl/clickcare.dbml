@@ -1,7 +1,7 @@
 Project ClickCare {
   database_type: 'PostgreSQL'
   Note: '''
-    Esquema consolidado de ClickCare (migraciones V1 a V15).
+    Esquema consolidado de ClickCare (migraciones V1 a V19).
     Arquitectura multi-tenant por red clínica (network_id) y clínica (organization_id),
     organizada en cinco contextos acotados: identity, administration, scheduling, subscription y platform.
     Modelado alineado a HL7 FHIR R4.
@@ -354,13 +354,14 @@ Table subscription.payment {
   voided_at timestamptz
   voided_by uuid
   void_reason text
+  receipt_number bigint [not null, unique, increment, note: 'Número correlativo de la constancia interna']
 
   indexes {
     network_id [name: 'idx_payment_network']
     (method, reference) [unique, name: 'uq_payment_method_reference', note: 'Índice único parcial: WHERE voided_at IS NULL']
   }
 
-  Note: 'Pagos registrados a mano. No se editan: se anulan.'
+  Note: 'Pagos registrados a mano. No se editan: se anulan. CHECK currency = PEN; los tres datos de anulación van juntos.'
 }
 
 Table subscription.monthly_usage {
@@ -397,6 +398,7 @@ Table platform.operator {
   google_sub text [unique, note: 'Se fija en el primer ingreso']
   totp_secret_encrypted bytea
   totp_last_step bigint
+  role varchar(10) [not null, default: 'ADMIN', note: 'ADMIN | SUPPORT']
   failed_attempts integer [not null, default: 0]
   first_failed_at timestamptz
   locked_until timestamptz
@@ -429,6 +431,55 @@ Table platform.audit_event {
   Note: 'Solo inserciones: un trigger rechaza UPDATE, DELETE y TRUNCATE. Se inserta con platform.record_audit (V15) en la transacción del cambio.'
 }
 
+Table subscription.payment_proof {
+  id uuid [pk]
+  network_id uuid [not null, note: 'Ref lógica a administration.clinical_network.id']
+  file_name text [not null]
+  content_type varchar(30) [not null]
+  content bytea [not null, note: 'PDF, PNG o JPG de hasta 3 MB']
+  uploaded_by uuid [not null, note: 'Ref lógica a identity.user_account.id']
+  status varchar(10) [not null, default: 'PENDING', note: 'PENDING | APPROVED | REJECTED']
+  reject_reason text
+  reviewed_by uuid [note: 'Ref lógica a platform.operator.id']
+  reviewed_at timestamptz
+  payment_id uuid
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (network_id, id) [name: 'idx_payment_proof_network']
+  }
+
+  Note: 'Comprobantes que sube la clínica para que el operador verifique el pago.'
+}
+
+Table subscription.plan_limits {
+  plan varchar(10) [pk, note: 'FREE | AGENDA | CLINIC']
+  max_practitioners integer [note: 'Nulo: los médicos contratados. CHECK > 0']
+  appointments_per_month integer [note: 'Nulo: sin límite. CHECK > 0']
+  updated_at timestamptz [not null, default: `now()`]
+
+  Note: 'Límites editables por el administrador. Sin fila rigen los del código.'
+}
+
+Table platform.support_access {
+  id uuid [pk]
+  organization_id uuid [not null, note: 'Ref lógica a administration.organization.id']
+  operator_id uuid [note: 'Nulo: cualquier operador']
+  reason text [not null]
+  code_hash text
+  code_expires_at timestamptz
+  failed_codes integer [not null, default: 0]
+  expires_at timestamptz [note: 'Nulo hasta que se confirma el código']
+  revoked_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (organization_id, created_at) [name: 'idx_support_access_organization']
+  }
+
+  Note: 'Acceso temporal de soporte a la agenda, sin datos de pacientes.'
+}
+
 TableGroup identity {
   identity.user_account
   identity.person_link
@@ -456,17 +507,21 @@ TableGroup subscription {
   subscription.payment
   subscription.monthly_usage
   subscription.notice
+  subscription.payment_proof
+  subscription.plan_limits
 }
 
 TableGroup platform {
   platform.operator
   platform.audit_event
+  platform.support_access
 }
 
 // ============================================================================
 // Relaciones físicas (Foreign Keys declaradas en PostgreSQL)
 // ============================================================================
 
+Ref fk_payment_proof_payment: subscription.payment_proof.payment_id > subscription.payment.id
 Ref fk_person_link_user: identity.person_link.user_id > identity.user_account.id [delete: cascade]
 
 Ref fk_organization_network: administration.organization.network_id > administration.clinical_network.id [delete: restrict]
