@@ -48,6 +48,9 @@ import type { CreateClinicResponse } from "./api";
 import type { CreateClinicRequest } from "./api";
 import { PlatformAdminApi } from "./api";
 import type { VoidPaymentRequest } from "./api";
+import type { PaymentReceipt } from "./api";
+import type { PaymentReceiptRequest } from "./api";
+import type { MarkMonthPaidRequest } from "./api";
 import type { RegisterPaymentRequest } from "./api";
 import type { NetworkSubscriptionInfo } from "./api";
 import type { ChangePlanRequest } from "./api";
@@ -409,6 +412,18 @@ export interface IPlatformAdminApiClient {
      */
     registerPayment(input: RegisterPaymentRequest, options?: RpcOptions): UnaryCall<RegisterPaymentRequest, NetworkSubscriptionInfo>;
     /**
+     * / Marca pagado el mes siguiente a lo ya cubierto.
+     *
+     * @generated from protobuf rpc: MarkMonthPaid
+     */
+    markMonthPaid(input: MarkMonthPaidRequest, options?: RpcOptions): UnaryCall<MarkMonthPaidRequest, NetworkSubscriptionInfo>;
+    /**
+     * / Constancia interna de un pago vigente; no es un comprobante ante SUNAT.
+     *
+     * @generated from protobuf rpc: GetPaymentReceipt
+     */
+    getPaymentReceipt(input: PaymentReceiptRequest, options?: RpcOptions): UnaryCall<PaymentReceiptRequest, PaymentReceipt>;
+    /**
      * / Anula un pago. Un pago nunca se edita ni se borra.
      *
      * @generated from protobuf rpc: VoidPayment
@@ -564,12 +579,30 @@ export class PlatformAdminApiClient implements IPlatformAdminApiClient, ServiceI
         return stackIntercept<RegisterPaymentRequest, NetworkSubscriptionInfo>("unary", this._transport, method, opt, input);
     }
     /**
+     * / Marca pagado el mes siguiente a lo ya cubierto.
+     *
+     * @generated from protobuf rpc: MarkMonthPaid
+     */
+    markMonthPaid(input: MarkMonthPaidRequest, options?: RpcOptions): UnaryCall<MarkMonthPaidRequest, NetworkSubscriptionInfo> {
+        const method = this.methods[16], opt = this._transport.mergeOptions(options);
+        return stackIntercept<MarkMonthPaidRequest, NetworkSubscriptionInfo>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * / Constancia interna de un pago vigente; no es un comprobante ante SUNAT.
+     *
+     * @generated from protobuf rpc: GetPaymentReceipt
+     */
+    getPaymentReceipt(input: PaymentReceiptRequest, options?: RpcOptions): UnaryCall<PaymentReceiptRequest, PaymentReceipt> {
+        const method = this.methods[17], opt = this._transport.mergeOptions(options);
+        return stackIntercept<PaymentReceiptRequest, PaymentReceipt>("unary", this._transport, method, opt, input);
+    }
+    /**
      * / Anula un pago. Un pago nunca se edita ni se borra.
      *
      * @generated from protobuf rpc: VoidPayment
      */
     voidPayment(input: VoidPaymentRequest, options?: RpcOptions): UnaryCall<VoidPaymentRequest, NetworkSubscriptionInfo> {
-        const method = this.methods[16], opt = this._transport.mergeOptions(options);
+        const method = this.methods[18], opt = this._transport.mergeOptions(options);
         return stackIntercept<VoidPaymentRequest, NetworkSubscriptionInfo>("unary", this._transport, method, opt, input);
     }
 }

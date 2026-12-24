@@ -4,7 +4,7 @@
 * **No confundir con `crates/billing`**, que es lo que la clínica cobra a sus pacientes.
 * **Recursos FHIR**: ninguno.
 * **Esquema**: `subscription` (`network_subscription`, `payment`, `monthly_usage`, `notice`), creado en V14.
-* **Estado**: dominio, planes y pagos implementados (los gestiona el operador por `PlatformAdminApi`). Aún no restringe a nadie: la aplicación en `authorize` y los límites están pendientes en [`platform-admin-and-subscriptions`](../../../openspec/changes/platform-admin-and-subscriptions/tasks.md).
+* **Estado**: dominio, planes y pagos implementados (los gestiona el operador por `PlatformAdminApi`), incluido marcar un mes pagado (`MarkMonthPaid`) y la constancia numerada de cada pago (`GetPaymentReceipt`, no es un comprobante ante SUNAT). Aún no restringe a nadie: la aplicación en `authorize` y los límites están pendientes en [`platform-admin-and-subscriptions`](../../../openspec/changes/platform-admin-and-subscriptions/tasks.md).
 
 | Módulo | Contenido |
 |---|---|

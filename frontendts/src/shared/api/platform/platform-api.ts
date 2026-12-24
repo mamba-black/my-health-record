@@ -6,8 +6,10 @@ import type {
   AdminClinicDetail,
   AuditEventInfo,
   ChangePlanRequest,
+  MarkMonthPaidRequest,
   MembershipRole,
   NetworkSubscriptionInfo,
+  PaymentReceipt,
   RegisterPaymentRequest,
   SupportAgendaInfo,
 } from "../grpc/generated/api";
@@ -99,6 +101,10 @@ export const platformApi = {
     call((options) => adminClient.changePlan(request, options)),
   registerPayment: (request: RegisterPaymentRequest): Promise<NetworkSubscriptionInfo> =>
     call((options) => adminClient.registerPayment(request, options)),
+  markMonthPaid: (request: MarkMonthPaidRequest): Promise<NetworkSubscriptionInfo> =>
+    call((options) => adminClient.markMonthPaid(request, options)),
+  getPaymentReceipt: (organizationId: string, paymentId: string): Promise<PaymentReceipt> =>
+    call((options) => adminClient.getPaymentReceipt({ organizationId, paymentId }, options)),
   voidPayment: (paymentId: string, reason: string): Promise<NetworkSubscriptionInfo> =>
     call((options) => adminClient.voidPayment({ paymentId, reason }, options)),
   /** Historial de una red, del más reciente al más antiguo. */

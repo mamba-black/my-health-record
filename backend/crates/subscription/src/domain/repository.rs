@@ -24,6 +24,9 @@ pub trait SubscriptionRepository: Send + Sync {
 
 #[async_trait]
 pub trait PaymentRepository: Send + Sync {
+    /// Número correlativo de la constancia del pago.
+    async fn receipt_number(&self, id: &Uuid) -> Result<i64, SubscriptionError>;
+
     /// Guarda el pago y `event` juntos.
     /// Falla con [`SubscriptionError::DuplicateReference`] si otro pago vigente tiene
     /// el mismo medio y la misma referencia.

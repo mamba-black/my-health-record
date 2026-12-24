@@ -81,6 +81,18 @@ impl PaymentRepositoryImpl {
 
 #[async_trait]
 impl PaymentRepository for PaymentRepositoryImpl {
+    async fn receipt_number(&self, id: &Uuid) -> Result<i64, SubscriptionError> {
+        toasty::sql::query("select receipt_number from subscription.payment where id = $1")
+            .bind(*id)
+            .column_types([Type::I64])
+            .exec(&mut self.db.clone())
+            .await
+            .map_err(db_error("Error al leer el número de constancia"))?
+            .pop()
+            .ok_or(SubscriptionError::PaymentNotFound)
+            .and_then(|row| Ok(Row::new(row).required()?))
+    }
+
     async fn insert(&self, payment: &Payment, event: &AuditEvent) -> Result<(), SubscriptionError> {
         let mut db = self.db.clone();
         let mut transaction = db

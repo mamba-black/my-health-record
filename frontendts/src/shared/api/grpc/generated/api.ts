@@ -2018,6 +2018,12 @@ export interface AdminClinic {
      * @generated from protobuf field: grpc.SubscriptionStage stage = 10
      */
     stage: SubscriptionStage;
+    /**
+     * / Plan de pago con el periodo al día. En el plan Gratis es falso.
+     *
+     * @generated from protobuf field: bool paid = 11
+     */
+    paid: boolean;
 }
 /**
  * @generated from protobuf message grpc.AdminClinicRequest
@@ -2491,6 +2497,47 @@ export interface RegisterPaymentRequest {
      * @generated from protobuf field: string period_end = 7
      */
     periodEnd: string; // YYYY-MM-DD, inclusive
+}
+/**
+ * @generated from protobuf message grpc.MarkMonthPaidRequest
+ */
+export interface MarkMonthPaidRequest {
+    /**
+     * @generated from protobuf field: string network_id = 1
+     */
+    networkId: string;
+    /**
+     * @generated from protobuf field: int64 amount_cents = 2
+     */
+    amountCents: string; // Céntimos de sol
+    /**
+     * @generated from protobuf field: grpc.PaymentMethod method = 3
+     */
+    method: PaymentMethod;
+}
+/**
+ * @generated from protobuf message grpc.PaymentReceiptRequest
+ */
+export interface PaymentReceiptRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+    /**
+     * @generated from protobuf field: string payment_id = 2
+     */
+    paymentId: string;
+}
+/**
+ * @generated from protobuf message grpc.PaymentReceipt
+ */
+export interface PaymentReceipt {
+    /**
+     * / Documento HTML listo para imprimir.
+     *
+     * @generated from protobuf field: string html = 1
+     */
+    html: string;
 }
 /**
  * @generated from protobuf message grpc.VoidPaymentRequest
@@ -8446,7 +8493,8 @@ class AdminClinic$Type extends MessageType<AdminClinic> {
             { no: 7, name: "custom_domain", kind: "scalar", opt: true, T: 9 /*ScalarType.STRING*/ },
             { no: 8, name: "status", kind: "enum", T: () => ["grpc.ClinicStatus", ClinicStatus, "CLINIC_STATUS_"] },
             { no: 9, name: "plan", kind: "enum", T: () => ["grpc.SubscriptionPlan", SubscriptionPlan, "SUBSCRIPTION_PLAN_"] },
-            { no: 10, name: "stage", kind: "enum", T: () => ["grpc.SubscriptionStage", SubscriptionStage, "SUBSCRIPTION_STAGE_"] }
+            { no: 10, name: "stage", kind: "enum", T: () => ["grpc.SubscriptionStage", SubscriptionStage, "SUBSCRIPTION_STAGE_"] },
+            { no: 11, name: "paid", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     create(value?: PartialMessage<AdminClinic>): AdminClinic {
@@ -8458,6 +8506,7 @@ class AdminClinic$Type extends MessageType<AdminClinic> {
         message.status = 0;
         message.plan = 0;
         message.stage = 0;
+        message.paid = false;
         if (value !== undefined)
             reflectionMergePartial<AdminClinic>(this, message, value);
         return message;
@@ -8496,6 +8545,9 @@ class AdminClinic$Type extends MessageType<AdminClinic> {
                     break;
                 case /* grpc.SubscriptionStage stage */ 10:
                     message.stage = reader.int32();
+                    break;
+                case /* bool paid */ 11:
+                    message.paid = reader.bool();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -8539,6 +8591,9 @@ class AdminClinic$Type extends MessageType<AdminClinic> {
         /* grpc.SubscriptionStage stage = 10; */
         if (message.stage !== 0)
             writer.tag(10, WireType.Varint).int32(message.stage);
+        /* bool paid = 11; */
+        if (message.paid !== false)
+            writer.tag(11, WireType.Varint).bool(message.paid);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -10104,6 +10159,171 @@ class RegisterPaymentRequest$Type extends MessageType<RegisterPaymentRequest> {
  */
 export const RegisterPaymentRequest = new RegisterPaymentRequest$Type();
 // @generated message type with reflection information, may provide speed optimized methods
+class MarkMonthPaidRequest$Type extends MessageType<MarkMonthPaidRequest> {
+    constructor() {
+        super("grpc.MarkMonthPaidRequest", [
+            { no: 1, name: "network_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "amount_cents", kind: "scalar", T: 3 /*ScalarType.INT64*/ },
+            { no: 3, name: "method", kind: "enum", T: () => ["grpc.PaymentMethod", PaymentMethod, "PAYMENT_METHOD_"] }
+        ]);
+    }
+    create(value?: PartialMessage<MarkMonthPaidRequest>): MarkMonthPaidRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.networkId = "";
+        message.amountCents = "0";
+        message.method = 0;
+        if (value !== undefined)
+            reflectionMergePartial<MarkMonthPaidRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: MarkMonthPaidRequest): MarkMonthPaidRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string network_id */ 1:
+                    message.networkId = reader.string();
+                    break;
+                case /* int64 amount_cents */ 2:
+                    message.amountCents = reader.int64().toString();
+                    break;
+                case /* grpc.PaymentMethod method */ 3:
+                    message.method = reader.int32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: MarkMonthPaidRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string network_id = 1; */
+        if (message.networkId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.networkId);
+        /* int64 amount_cents = 2; */
+        if (message.amountCents !== "0")
+            writer.tag(2, WireType.Varint).int64(message.amountCents);
+        /* grpc.PaymentMethod method = 3; */
+        if (message.method !== 0)
+            writer.tag(3, WireType.Varint).int32(message.method);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.MarkMonthPaidRequest
+ */
+export const MarkMonthPaidRequest = new MarkMonthPaidRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class PaymentReceiptRequest$Type extends MessageType<PaymentReceiptRequest> {
+    constructor() {
+        super("grpc.PaymentReceiptRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "payment_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<PaymentReceiptRequest>): PaymentReceiptRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        message.paymentId = "";
+        if (value !== undefined)
+            reflectionMergePartial<PaymentReceiptRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: PaymentReceiptRequest): PaymentReceiptRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                case /* string payment_id */ 2:
+                    message.paymentId = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: PaymentReceiptRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        /* string payment_id = 2; */
+        if (message.paymentId !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.paymentId);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.PaymentReceiptRequest
+ */
+export const PaymentReceiptRequest = new PaymentReceiptRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class PaymentReceipt$Type extends MessageType<PaymentReceipt> {
+    constructor() {
+        super("grpc.PaymentReceipt", [
+            { no: 1, name: "html", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<PaymentReceipt>): PaymentReceipt {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.html = "";
+        if (value !== undefined)
+            reflectionMergePartial<PaymentReceipt>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: PaymentReceipt): PaymentReceipt {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string html */ 1:
+                    message.html = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: PaymentReceipt, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string html = 1; */
+        if (message.html !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.html);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.PaymentReceipt
+ */
+export const PaymentReceipt = new PaymentReceipt$Type();
+// @generated message type with reflection information, may provide speed optimized methods
 class VoidPaymentRequest$Type extends MessageType<VoidPaymentRequest> {
     constructor() {
         super("grpc.VoidPaymentRequest", [
@@ -10203,6 +10423,8 @@ export const PlatformAdminApi = new ServiceType("grpc.PlatformAdminApi", [
     { name: "ChangeOwner", options: {}, I: ChangeOwnerRequest, O: AdminClinicDetail },
     { name: "ChangePlan", options: {}, I: ChangePlanRequest, O: NetworkSubscriptionInfo },
     { name: "RegisterPayment", options: {}, I: RegisterPaymentRequest, O: NetworkSubscriptionInfo },
+    { name: "MarkMonthPaid", options: {}, I: MarkMonthPaidRequest, O: NetworkSubscriptionInfo },
+    { name: "GetPaymentReceipt", options: {}, I: PaymentReceiptRequest, O: PaymentReceipt },
     { name: "VoidPayment", options: {}, I: VoidPaymentRequest, O: NetworkSubscriptionInfo }
 ]);
 /**

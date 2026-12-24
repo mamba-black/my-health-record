@@ -79,6 +79,10 @@ service PlatformAdminApi {
     /// Cambia el plan y los médicos contratados de una red.
     rpc ChangePlan (ChangePlanRequest) returns (NetworkSubscriptionInfo) {}
     rpc RegisterPayment (RegisterPaymentRequest) returns (NetworkSubscriptionInfo) {}
+    /// Marca pagado el mes siguiente a lo ya cubierto.
+    rpc MarkMonthPaid (MarkMonthPaidRequest) returns (NetworkSubscriptionInfo) {}
+    /// Constancia interna de un pago vigente; no es un comprobante ante SUNAT.
+    rpc GetPaymentReceipt (PaymentReceiptRequest) returns (PaymentReceipt) {}
     /// Anula un pago. Un pago nunca se edita ni se borra.
     rpc VoidPayment (VoidPaymentRequest) returns (NetworkSubscriptionInfo) {}
 }
@@ -1046,6 +1050,8 @@ message AdminClinic {
     ClinicStatus status = 8;
     SubscriptionPlan plan = 9;
     SubscriptionStage stage = 10;
+    /// Plan de pago con el periodo al día. En el plan Gratis es falso.
+    bool paid = 11;
 }
 
 message AdminClinicRequest {
@@ -1217,6 +1223,22 @@ message RegisterPaymentRequest {
     string paid_on = 5;      // YYYY-MM-DD
     string period_start = 6; // YYYY-MM-DD, inclusive
     string period_end = 7;   // YYYY-MM-DD, inclusive
+}
+
+message MarkMonthPaidRequest {
+    string network_id = 1;
+    int64 amount_cents = 2; // Céntimos de sol
+    PaymentMethod method = 3;
+}
+
+message PaymentReceiptRequest {
+    string organization_id = 1;
+    string payment_id = 2;
+}
+
+message PaymentReceipt {
+    /// Documento HTML listo para imprimir.
+    string html = 1;
 }
 
 message VoidPaymentRequest {

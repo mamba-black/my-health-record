@@ -3,7 +3,7 @@
 use crate::domain::calendar::{Date, Instant, lima_date};
 use crate::domain::error::SubscriptionError;
 use crate::domain::network_subscription::NetworkSubscription;
-use crate::domain::payment::{NewPayment, Payment};
+use crate::domain::payment::{NewPayment, Payment, PaymentMethod, next_month};
 use crate::domain::plan::Plan;
 use crate::domain::repository::{PaymentRepository, SubscriptionRepository};
 use app_core::domain::audit::{AuditActor, AuditEvent};
@@ -145,6 +145,55 @@ impl SubscriptionUseCases {
         .with_before("covered_through", text(current.covered_through))
         .with_after("covered_through", text(covered));
         self.payments.insert(&payment, &event).await
+    }
+
+    /// Marca pagado el mes siguiente. Sin número de operación, la referencia se genera.
+    pub async fn mark_month_paid(
+        &self,
+        operator_id: Uuid,
+        network_id: Uuid,
+        amount_cents: i64,
+        method: PaymentMethod,
+        now: Instant,
+    ) -> Result<(), SubscriptionError> {
+        let current = self.overview(&network_id, now).await?;
+        if current.subscription.plan == Plan::Free {
+            return Err(SubscriptionError::FreePlan);
+        }
+        let today = lima_date(now);
+        let (period_start, period_end) = next_month(current.covered_through, current.stage, today)?;
+        let payment = NewPayment {
+            network_id,
+            amount_cents,
+            method,
+            reference: format!("MANUAL-{}", Uuid::now_v7().simple()),
+            paid_on: today,
+            period_start,
+            period_end,
+            registered_by: operator_id,
+        };
+        self.register_payment(payment, now).await
+    }
+
+    /// Pago vigente de la red con el número de su constancia.
+    pub async fn receipt(
+        &self,
+        network_id: &Uuid,
+        payment_id: &Uuid,
+        now: Instant,
+    ) -> Result<(Payment, i64), SubscriptionError> {
+        let payment = self
+            .overview(network_id, now)
+            .await?
+            .payments
+            .into_iter()
+            .find(|payment| payment.id == *payment_id)
+            .ok_or(SubscriptionError::PaymentNotFound)?;
+        if payment.voided.is_some() {
+            return Err(SubscriptionError::AlreadyVoided);
+        }
+        let number = self.payments.receipt_number(payment_id).await?;
+        Ok((payment, number))
     }
 
     /// Anula un pago y devuelve su red. Sigue visible, pero deja de cubrir su periodo.

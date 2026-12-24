@@ -26,6 +26,8 @@ pub enum SubscriptionError {
     InvalidPractitioners(u32),
     #[error("Alguien cambió la suscripción mientras tanto. Vuelve a cargarla")]
     Conflict,
+    #[error("El plan Gratis no lleva pagos. Cambia primero el plan")]
+    FreePlan,
     #[error(transparent)]
     Unknown(#[from] ClickCareError),
 }

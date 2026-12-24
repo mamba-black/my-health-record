@@ -2,6 +2,8 @@
 
 use crate::domain::calendar::{Date, Instant};
 use crate::domain::error::SubscriptionError;
+use app_core::domain::subscription::SubscriptionStage;
+use jiff::ToSpan;
 use uuid::Uuid;
 
 /// Medio por el que pagó la clínica.
@@ -120,6 +122,23 @@ impl Payment {
     }
 }
 
+/// Mes que cubre el siguiente pago: continúa la cobertura mientras la red opera y, tras
+/// perderla, empieza hoy.
+pub fn next_month(
+    covered_through: Option<Date>,
+    stage: SubscriptionStage,
+    today: Date,
+) -> Result<(Date, Date), SubscriptionError> {
+    let keeps_service = matches!(stage, SubscriptionStage::Current | SubscriptionStage::Grace);
+    let start = match covered_through.filter(|_| keeps_service) {
+        Some(covered) => covered.tomorrow(),
+        None => Ok(today),
+    };
+    start
+        .and_then(|start| Ok((start, start.checked_add(1.month())?.yesterday()?)))
+        .map_err(|_| SubscriptionError::InvalidPeriod)
+}
+
 /// Último día cubierto por la cortesía y los pagos vigentes, visto desde `today`.
 ///
 /// Un pago adelantado extiende la cobertura si empieza a más tardar el día siguiente
@@ -170,6 +189,41 @@ mod tests {
 
     fn payment(period_start: Date, period_end: Date) -> Payment {
         Payment::register(new_payment(period_start, period_end)).expect("pago válido")
+    }
+
+    #[rstest]
+    #[case::continua(
+        Some(date(2026, 12, 31)),
+        SubscriptionStage::Current,
+        date(2027, 1, 1),
+        date(2027, 1, 31)
+    )]
+    #[case::en_gracia(
+        Some(date(2026, 12, 9)),
+        SubscriptionStage::Grace,
+        date(2026, 12, 10),
+        date(2027, 1, 9)
+    )]
+    #[case::sin_servicio(
+        Some(date(2026, 9, 1)),
+        SubscriptionStage::Terminated,
+        date(2026, 12, 20),
+        date(2027, 1, 19)
+    )]
+    #[case::primer_pago(
+        None,
+        SubscriptionStage::Terminated,
+        date(2026, 12, 20),
+        date(2027, 1, 19)
+    )]
+    fn el_mes_siguiente_continua_la_cobertura(
+        #[case] covered: Option<Date>,
+        #[case] stage: SubscriptionStage,
+        #[case] start: Date,
+        #[case] end: Date,
+    ) {
+        let period = next_month(covered, stage, date(2026, 12, 20)).expect("periodo");
+        assert_eq!(period, (start, end));
     }
 
     #[test]

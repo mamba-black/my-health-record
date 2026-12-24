@@ -1,11 +1,5 @@
 <script lang="ts">
-import {
-  monthFrom,
-  nextPeriodStart,
-  PAYMENT_METHOD_LABELS,
-  solesToCents,
-  todayInLima,
-} from "$entities/subscription";
+import { PAYMENT_METHOD_LABELS, solesToCents } from "$entities/subscription";
 import { type AdminClinic, PaymentMethod, platformApi } from "$shared/api";
 
 let { clinic, onpaid }: { clinic: AdminClinic; onpaid: () => void } = $props();
@@ -24,7 +18,7 @@ let method = $state(PaymentMethod.YAPE);
 let busy = $state(false);
 let errorMessage = $state<string | null>(null);
 
-/** Registra un mes pagado, a continuación de lo ya cubierto. */
+/** El servidor marca el mes siguiente a lo ya cubierto. */
 async function submit(event: SubmitEvent) {
   event.preventDefault();
   if (busy) return;
@@ -36,19 +30,7 @@ async function submit(event: SubmitEvent) {
   busy = true;
   errorMessage = null;
   try {
-    const { subscription } = await platformApi.getClinic(clinic.organizationId);
-    if (!subscription) throw new Error("La clínica no tiene suscripción.");
-    const periodStart = nextPeriodStart(subscription);
-    await platformApi.registerPayment({
-      networkId: subscription.networkId,
-      amountCents,
-      method,
-      // No hay número de operación: la referencia solo debe ser única.
-      reference: `MANUAL-${Date.now()}`,
-      paidOn: todayInLima(),
-      periodStart,
-      periodEnd: monthFrom(periodStart),
-    });
+    await platformApi.markMonthPaid({ networkId: clinic.networkId, amountCents, method });
     open = false;
     onpaid();
   } catch (error) {

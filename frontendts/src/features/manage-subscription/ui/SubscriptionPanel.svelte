@@ -28,6 +28,17 @@ let changingPlan = $state(false);
 let paying = $state(false);
 let voiding = $state<PaymentInfo | null>(null);
 
+let receiptError = $state<string | null>(null);
+
+async function receipt(payment: PaymentInfo) {
+  receiptError = null;
+  try {
+    await printReceipt(clinic.organizationId, payment.id);
+  } catch (error) {
+    receiptError = error instanceof Error ? error.message : "No se pudo generar la constancia.";
+  }
+}
+
 const isFree = $derived(subscription.plan === SubscriptionPlan.FREE);
 const BUTTON =
   "cursor-pointer rounded-lg border px-4 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500";
@@ -88,6 +99,7 @@ const BUTTON =
   {/if}
 
   <h3 class="mt-6 text-sm font-semibold text-slate-900">Pagos</h3>
+  {#if receiptError}<p class="mt-2 text-sm text-red-700" role="alert">{receiptError}</p>{/if}
   {#if subscription.payments.length === 0}
     <p class="mt-2 text-sm text-slate-500">
       {isFree ? "El plan Gratis no lleva pagos. Cambia el plan para registrar uno." : "Aún no hay pagos registrados."}
@@ -119,7 +131,7 @@ const BUTTON =
                   <button
                     aria-label={`Constancia del pago ${payment.reference}`}
                     class="mr-3 cursor-pointer text-blue-700 underline"
-                    onclick={() => printReceipt(clinic, payment)}
+                    onclick={() => receipt(payment)}
                     type="button"
                   >
                     Constancia

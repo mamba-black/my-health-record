@@ -4,7 +4,7 @@ import { goto } from "$app/navigation";
 import { page } from "$app/state";
 import { CLINIC_STATUS_LABELS } from "$entities/profile";
 import { PLAN_LABELS, STAGE_LABELS, STAGE_STYLES } from "$entities/subscription";
-import { ADMIN_PAGE_SIZE, type AdminClinic, ClinicStatus, platformApi, SubscriptionPlan, SubscriptionStage } from "$shared/api";
+import { ADMIN_PAGE_SIZE, type AdminClinic, ClinicStatus, platformApi, SubscriptionPlan } from "$shared/api";
 import { adminClinicPath } from "$shared/config";
 import { MarkPaidButton } from "$features/manage-subscription";
 
@@ -113,7 +113,7 @@ onMount(() => {
             <td class="px-4 py-3">
               {#if clinic.plan === SubscriptionPlan.FREE}
                 <span class="text-slate-500">Gratis</span>
-              {:else if clinic.stage === SubscriptionStage.CURRENT}
+              {:else if clinic.paid}
                 <span class="font-medium text-emerald-700">✓ Pagado</span>
               {:else}
                 <span class="mr-2 font-medium text-red-700">No pagado</span>

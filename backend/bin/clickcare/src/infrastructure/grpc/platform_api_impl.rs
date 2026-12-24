@@ -547,6 +547,52 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
         self.network_subscription(&network_id, now).await
     }
 
+    async fn mark_month_paid(
+        &self,
+        request: Request<grpc::MarkMonthPaidRequest>,
+    ) -> Result<Response<grpc::NetworkSubscriptionInfo>, Status> {
+        let operator = self.admin(&request).await?;
+        let request = request.into_inner();
+        let network_id = required_id(&request.network_id, "network_id")?;
+        let method = method_from_proto(request.method())?;
+        let now = jiff::Timestamp::now();
+        self.subscriptions
+            .mark_month_paid(operator.id, network_id, request.amount_cents, method, now)
+            .await
+            .map_err(subscription_to_status)?;
+        self.network_subscription(&network_id, now).await
+    }
+
+    async fn get_payment_receipt(
+        &self,
+        request: Request<grpc::PaymentReceiptRequest>,
+    ) -> Result<Response<grpc::PaymentReceipt>, Status> {
+        let operator = self.admin(&request).await?;
+        let request = request.into_inner();
+        let id = required_id(&request.organization_id, "organization_id")?;
+        let payment_id = required_id(&request.payment_id, "payment_id")?;
+        let now = jiff::Timestamp::now();
+        let clinic = self
+            .clinics
+            .detail(&operator, &id, now)
+            .await
+            .map_err(to_status)?
+            .clinic;
+        let (payment, number) = self
+            .subscriptions
+            .receipt(&clinic.network_id, &payment_id, now)
+            .await
+            .map_err(subscription_to_status)?;
+        let html = receipt_html(
+            clinic.legal_name.as_deref().unwrap_or(&clinic.name),
+            clinic.tax_id.as_deref(),
+            &payment,
+            number,
+            now,
+        );
+        Ok(Response::new(grpc::PaymentReceipt { html }))
+    }
+
     async fn void_payment(
         &self,
         request: Request<grpc::VoidPaymentRequest>,
@@ -562,6 +608,72 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
             .map_err(subscription_to_status)?;
         self.network_subscription(&network_id, now).await
     }
+}
+
+/// Constancia interna de un pago. No reemplaza a una boleta ni a una factura.
+fn receipt_html(
+    clinic_name: &str,
+    tax_id: Option<&str>,
+    payment: &Payment,
+    number: i64,
+    now: jiff::Timestamp,
+) -> String {
+    let day = |date: jiff::civil::Date| date.strftime("%d/%m/%Y").to_string();
+    let method = match payment.method {
+        PaymentMethod::Transfer => "Transferencia",
+        PaymentMethod::Yape => "Yape",
+        PaymentMethod::Plin => "Plin",
+        PaymentMethod::Cash => "Efectivo",
+        PaymentMethod::Other => "Otro",
+    };
+    let cells: String = [
+        ("Constancia N.º", format!("{number:06}")),
+        ("Clínica", clinic_name.to_string()),
+        ("RUC", tax_id.unwrap_or("—").to_string()),
+        (
+            "Monto",
+            format!(
+                "S/ {}.{:02}",
+                payment.amount_cents / 100,
+                payment.amount_cents % 100
+            ),
+        ),
+        ("Medio de pago", method.to_string()),
+        ("Referencia", payment.reference.clone()),
+        ("Fecha de pago", day(payment.paid_on)),
+        (
+            "Periodo cubierto",
+            format!(
+                "{} – {}",
+                day(payment.period_start),
+                day(payment.period_end)
+            ),
+        ),
+        (
+            "Emitida",
+            day(subscription::domain::calendar::lima_date(now)),
+        ),
+    ]
+    .into_iter()
+    .map(|(label, value)| format!("<tr><th>{label}</th><td>{}</td></tr>", escape_html(&value)))
+    .collect();
+    format!(
+        "<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\">\
+         <title>Constancia de pago {number:06}</title>\
+         <style>body{{font-family:sans-serif;margin:48px;color:#0f172a}}\
+         table{{border-collapse:collapse;width:100%}}\
+         th,td{{border-bottom:1px solid #cbd5e1;padding:8px;text-align:left}}\
+         th{{width:35%}}p{{color:#475569}}</style></head>\
+         <body><h1>ClickCare</h1><h2>Constancia de pago</h2><table>{cells}</table>\
+         <p>Documento informativo. No es un comprobante de pago ante SUNAT.</p></body></html>"
+    )
+}
+
+fn escape_html(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 fn role_from_proto(role: grpc::MembershipRole) -> Result<MembershipRole, Status> {
@@ -670,6 +782,9 @@ fn clinic_to_proto(
         stage: subscription
             .map(|overview| stage_to_proto(overview.stage))
             .unwrap_or_default() as i32,
+        paid: subscription.is_some_and(|overview| {
+            overview.subscription.plan != Plan::Free && overview.stage == SubscriptionStage::Current
+        }),
     }
 }
 
@@ -765,7 +880,9 @@ fn subscription_to_status(error: SubscriptionError) -> Status {
         | E::InvalidPractitioners(_) => Status::invalid_argument(error.to_string()),
         E::DuplicateReference => Status::already_exists(error.to_string()),
         E::NetworkNotFound | E::PaymentNotFound => Status::not_found(error.to_string()),
-        E::AlreadyVoided | E::PlanNotAvailable => Status::failed_precondition(error.to_string()),
+        E::AlreadyVoided | E::PlanNotAvailable | E::FreePlan => {
+            Status::failed_precondition(error.to_string())
+        }
         E::Conflict => Status::aborted(error.to_string()),
         E::Unknown(cause) => {
             error!("Error en la suscripción: {cause}");
