@@ -8,9 +8,24 @@ jobs:
     if: '${{ github.event.pull_request.head.repo.full_name == github.repository }}'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Compilar la web
+        working-directory: frontendts
+        env:
+          VITE_GRPC_API_URL: ${{ vars.VITE_GRPC_API_URL }}
+          PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.PUBLIC_GOOGLE_CLIENT_ID }}
+          PUBLIC_APP_DOMAIN: ${{ vars.PUBLIC_APP_DOMAIN }}
+        run: |
+          if [ -z "$VITE_GRPC_API_URL" ] || [ -z "$PUBLIC_GOOGLE_CLIENT_ID" ]; then
+            echo "::error::Define las variables VITE_GRPC_API_URL y PUBLIC_GOOGLE_CLIENT_ID del repositorio"
+            exit 1
+          fi
+          bun install
+          bun run build
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: '${{ secrets.GITHUB_TOKEN }}'
           firebaseServiceAccount: '${{ secrets.FIREBASE_SERVICE_ACCOUNT_MIULER_MEDICAL_001 }}'
           projectId: miuler-medical-001
+          entryPoint: frontendts
