@@ -113,6 +113,16 @@ pub fn normalize_subdomain(raw: &str) -> Result<String, PlatformError> {
     }
 }
 
+/// Clínica que el administrador crea para un dueño.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewClinic {
+    pub name: String,
+    pub subdomain: String,
+    pub owner_email: String,
+    pub given_name: String,
+    pub family_name: Option<String>,
+}
+
 /// Dominio en minúsculas, sin protocolo, puerto ni ruta (`miclinica.com`).
 pub fn normalize_domain(raw: &str) -> Result<String, PlatformError> {
     let domain = raw.trim().to_lowercase();

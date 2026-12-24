@@ -21,6 +21,7 @@ pub mod operation {
     pub const SUPPORT_REVOKED: &str = "SUPPORT_REVOKED";
     pub const SUPPORT_CODE_SENT: &str = "SUPPORT_CODE_SENT";
     pub const SUPPORT_VIEWED: &str = "SUPPORT_VIEWED";
+    pub const CLINIC_CREATED: &str = "CLINIC_CREATED";
     pub const OWNER_CHANGED: &str = "OWNER_CHANGED";
 }
 

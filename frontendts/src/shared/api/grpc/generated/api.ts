@@ -2276,6 +2276,35 @@ export interface SupportAgendaInfo {
     appointments: SupportAppointmentInfo[];
 }
 /**
+ * @generated from protobuf message grpc.CreateOwnerClinicRequest
+ */
+export interface CreateOwnerClinicRequest {
+    /**
+     * @generated from protobuf field: string name = 1
+     */
+    name: string;
+    /**
+     * @generated from protobuf field: string subdomain = 2
+     */
+    subdomain: string;
+    /**
+     * @generated from protobuf field: string owner_email = 3
+     */
+    ownerEmail: string;
+    /**
+     * @generated from protobuf field: string given_name = 4
+     */
+    givenName: string;
+    /**
+     * @generated from protobuf field: optional string family_name = 5
+     */
+    familyName?: string;
+    /**
+     * @generated from protobuf field: string reason = 6
+     */
+    reason: string;
+}
+/**
  * @generated from protobuf message grpc.RenameClinicRequest
  */
 export interface RenameClinicRequest {
@@ -9612,6 +9641,92 @@ class SupportAgendaInfo$Type extends MessageType<SupportAgendaInfo> {
  */
 export const SupportAgendaInfo = new SupportAgendaInfo$Type();
 // @generated message type with reflection information, may provide speed optimized methods
+class CreateOwnerClinicRequest$Type extends MessageType<CreateOwnerClinicRequest> {
+    constructor() {
+        super("grpc.CreateOwnerClinicRequest", [
+            { no: 1, name: "name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "subdomain", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "owner_email", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "given_name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "family_name", kind: "scalar", opt: true, T: 9 /*ScalarType.STRING*/ },
+            { no: 6, name: "reason", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<CreateOwnerClinicRequest>): CreateOwnerClinicRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.name = "";
+        message.subdomain = "";
+        message.ownerEmail = "";
+        message.givenName = "";
+        message.reason = "";
+        if (value !== undefined)
+            reflectionMergePartial<CreateOwnerClinicRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: CreateOwnerClinicRequest): CreateOwnerClinicRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string name */ 1:
+                    message.name = reader.string();
+                    break;
+                case /* string subdomain */ 2:
+                    message.subdomain = reader.string();
+                    break;
+                case /* string owner_email */ 3:
+                    message.ownerEmail = reader.string();
+                    break;
+                case /* string given_name */ 4:
+                    message.givenName = reader.string();
+                    break;
+                case /* optional string family_name */ 5:
+                    message.familyName = reader.string();
+                    break;
+                case /* string reason */ 6:
+                    message.reason = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: CreateOwnerClinicRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string name = 1; */
+        if (message.name !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.name);
+        /* string subdomain = 2; */
+        if (message.subdomain !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.subdomain);
+        /* string owner_email = 3; */
+        if (message.ownerEmail !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.ownerEmail);
+        /* string given_name = 4; */
+        if (message.givenName !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.givenName);
+        /* optional string family_name = 5; */
+        if (message.familyName !== undefined)
+            writer.tag(5, WireType.LengthDelimited).string(message.familyName);
+        /* string reason = 6; */
+        if (message.reason !== "")
+            writer.tag(6, WireType.LengthDelimited).string(message.reason);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.CreateOwnerClinicRequest
+ */
+export const CreateOwnerClinicRequest = new CreateOwnerClinicRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
 class RenameClinicRequest$Type extends MessageType<RenameClinicRequest> {
     constructor() {
         super("grpc.RenameClinicRequest", [
@@ -11050,6 +11165,7 @@ export const PlatformAdminApi = new ServiceType("grpc.PlatformAdminApi", [
     { name: "ListAuditEvents", options: {}, I: ListAuditEventsRequest, O: AuditEvents },
     { name: "SearchClinics", options: {}, I: SearchClinicsRequest, O: AdminClinics },
     { name: "GetClinic", options: {}, I: AdminClinicRequest, O: AdminClinicDetail },
+    { name: "CreateClinicForOwner", options: {}, I: CreateOwnerClinicRequest, O: AdminClinicDetail },
     { name: "SuspendClinic", options: {}, I: ClinicChangeRequest, O: AdminClinicDetail },
     { name: "ReactivateClinic", options: {}, I: ClinicChangeRequest, O: AdminClinicDetail },
     { name: "SetClinicDomain", options: {}, I: SetClinicDomainRequest, O: AdminClinicDetail },

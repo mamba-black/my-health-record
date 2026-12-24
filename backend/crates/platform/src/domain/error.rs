@@ -69,6 +69,8 @@ pub enum PlatformError {
     SupportNotGranted,
     #[error("No se pudo enviar el código: revisa la configuración del correo")]
     CodeNotSent,
+    #[error("Ese correo ya es dueño de una clínica")]
+    OwnerHasClinic,
     #[error(transparent)]
     Unknown(#[from] ClickCareError),
 }

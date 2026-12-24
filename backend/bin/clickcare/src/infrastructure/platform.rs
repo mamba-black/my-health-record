@@ -2,6 +2,9 @@
 //! `scheduling`. Solo entrega datos de la clínica, su dueño y totales.
 
 use crate::infrastructure::scheduling::SmtpNotificationSender;
+use administration::application::create_clinic_usecase::CreateClinicUseCase;
+use administration::application::dto::create_clinic::{CreateClinicCommand, CreateClinicError};
+use administration::application::root_organization::RootOrganizationUseCase;
 use administration::domain::membership::membership_repository::MembershipRepository;
 use administration::domain::organization::clinic_operation_repository::{
     ClinicOperationError, ClinicOperationRepository, OperatedClinic,
@@ -14,6 +17,7 @@ use app_core::domain::audit::AuditEvent;
 use app_core::domain::error::ClickCareError;
 use async_trait::async_trait;
 use platform::application::integration::{ClinicAdministration, SupportClinic};
+use platform::domain::clinic::NewClinic;
 use platform::domain::clinic::{
     Activity, Clinic, ClinicActivity, ClinicOwner, ClinicSearch, StaffMember, Suspension,
 };
@@ -25,6 +29,7 @@ use scheduling::domain::schedule::weekday_name;
 use std::sync::Arc;
 use subscription::domain::calendar::lima_date;
 use user::domain::user::user_repository::UserRepository;
+use user::domain::user::{SignUpIntent, User};
 use uuid::Uuid;
 
 pub struct ClinicAdministrationAdapter {
@@ -32,6 +37,8 @@ pub struct ClinicAdministrationAdapter {
     pub users: Arc<dyn UserRepository>,
     pub memberships: Arc<dyn MembershipRepository>,
     pub usage: Arc<dyn AppointmentUsage>,
+    pub root_organizations: Arc<RootOrganizationUseCase>,
+    pub create_clinic: Arc<CreateClinicUseCase>,
 }
 
 fn unknown(error: impl std::fmt::Display) -> PlatformError {
@@ -114,6 +121,67 @@ impl ClinicAdministration for ClinicAdministrationAdapter {
             .await
             .map_err(operation_error)?
             .map(clinic))
+    }
+
+    async fn create_for_owner(&self, clinic: &NewClinic) -> Result<Uuid, PlatformError> {
+        // Si ya tiene cuenta de dueño (un intento anterior a medias) se reutiliza.
+        let existing = self
+            .users
+            .find_users_by_email(&clinic.owner_email)
+            .await
+            .map_err(unknown)?
+            .into_iter()
+            .find(|user| user.is_owner);
+        let owner_id = match existing {
+            Some(user) => user.id,
+            None => {
+                let id = Uuid::now_v7();
+                let root = self
+                    .root_organizations
+                    .ensure_for_owner(id, &format!("Organización de {}", clinic.given_name))
+                    .await
+                    .map_err(unknown)?;
+                let mut user = User::new(
+                    id.to_string(),
+                    root.id,
+                    vec![clinic.given_name.clone()],
+                    clinic.family_name.clone(),
+                    None,
+                    None,
+                    true,
+                    clinic.owner_email.clone(),
+                    None,
+                    None,
+                )
+                .map_err(unknown)?;
+                user.preferred_role = SignUpIntent::ClinicOwner.preferred_role(true);
+                self.users.save_user(&user).await.map_err(unknown)?;
+                id
+            }
+        };
+        let response = self
+            .create_clinic
+            .execute(CreateClinicCommand {
+                owner_user_id: owner_id.to_string(),
+                name: clinic.name.clone(),
+                subdomain: clinic.subdomain.clone(),
+                tax_id: None,
+                given_name: clinic.given_name.clone(),
+                family_name: clinic.family_name.clone(),
+                second_family_name: None,
+                email: Some(clinic.owner_email.clone()),
+                phone: None,
+                medical_license_number: None,
+            })
+            .await
+            .map_err(|error| match error {
+                CreateClinicError::SubdomainAlreadyExists(_) => PlatformError::SubdomainTaken,
+                other => unknown(other),
+            })?;
+        if response.already_existed {
+            return Err(PlatformError::OwnerHasClinic);
+        }
+        Ok(response.organization_id)
     }
 
     async fn owner(&self, clinic: &Clinic) -> Result<Option<ClinicOwner>, PlatformError> {

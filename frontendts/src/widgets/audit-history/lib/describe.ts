@@ -11,6 +11,7 @@ const OPERATIONS: Record<string, string> = {
   MEMBER_UNBLOCKED: "Desbloqueó a una persona",
   MEMBER_INVITED: "Invitó a una persona",
   CLINIC_RENAMED: "Corrigió nombre o enlace",
+  CLINIC_CREATED: "Creó la clínica",
   OWNER_CHANGED: "Cambió el dueño",
   SUPPORT_GRANTED: "Abrió soporte temporal",
   SUPPORT_REVOKED: "Cerró el soporte temporal",

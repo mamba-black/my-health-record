@@ -387,6 +387,8 @@ pub async fn build_services(
             users: Arc::clone(&user_di.user_repository),
             memberships: Arc::clone(&administration.state.membership_repository),
             usage,
+            root_organizations: Arc::clone(&administration.root_organization_use_case),
+            create_clinic: Arc::clone(&administration.create_clinic_use_case),
         }),
     };
 

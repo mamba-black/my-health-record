@@ -1,5 +1,6 @@
 //! Puertos hacia el exterior.
 
+use crate::domain::clinic::NewClinic;
 use crate::domain::clinic::{Clinic, ClinicActivity, ClinicOwner, ClinicSearch, StaffMember};
 use crate::domain::error::PlatformError;
 use crate::domain::support::SupportAgenda;
@@ -74,6 +75,10 @@ pub trait ClinicAdministration: Send + Sync {
     async fn search(&self, search: &ClinicSearch) -> Result<Vec<Clinic>, PlatformError>;
 
     async fn find(&self, id: &Uuid) -> Result<Option<Clinic>, PlatformError>;
+
+    /// Crea la clínica y la cuenta de su dueño, que entra con su Google. Devuelve la
+    /// clínica creada.
+    async fn create_for_owner(&self, clinic: &NewClinic) -> Result<Uuid, PlatformError>;
 
     async fn owner(&self, clinic: &Clinic) -> Result<Option<ClinicOwner>, PlatformError>;
 

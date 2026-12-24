@@ -56,6 +56,8 @@ service PlatformAdminApi {
     /// Clínicas de todas las redes, de la más reciente a la más antigua.
     rpc SearchClinics (SearchClinicsRequest) returns (AdminClinics) {}
     rpc GetClinic (AdminClinicRequest) returns (AdminClinicDetail) {}
+    /// Crea una clínica y la cuenta de su dueño, que entra con su Google por el enlace.
+    rpc CreateClinicForOwner (CreateOwnerClinicRequest) returns (AdminClinicDetail) {}
     /// Suspende una clínica. Es independiente de la etapa de pago de su red.
     rpc SuspendClinic (ClinicChangeRequest) returns (AdminClinicDetail) {}
     /// Devuelve la clínica al estado que tenía antes de suspenderse.
@@ -1156,6 +1158,15 @@ message SupportAppointmentInfo {
 message SupportAgendaInfo {
     repeated SupportPractitionerInfo practitioners = 1;
     repeated SupportAppointmentInfo appointments = 2;
+}
+
+message CreateOwnerClinicRequest {
+    string name = 1;
+    string subdomain = 2;
+    string owner_email = 3;
+    string given_name = 4;
+    optional string family_name = 5;
+    string reason = 6;
 }
 
 message RenameClinicRequest {

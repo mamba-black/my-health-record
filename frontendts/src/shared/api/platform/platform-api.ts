@@ -7,6 +7,7 @@ import type {
   ApproveProofRequest,
   AuditEventInfo,
   ChangePlanRequest,
+  CreateOwnerClinicRequest,
   MarkMonthPaidRequest,
   MembershipRole,
   NetworkSubscriptionInfo,
@@ -69,6 +70,8 @@ export const platformApi = {
     call((options) => adminClient.confirmSupportCode({ organizationId, code }, options)),
   getSupportAgenda: (organizationId: string): Promise<SupportAgendaInfo> =>
     call((options) => adminClient.getSupportAgenda({ organizationId }, options)),
+  createClinicForOwner: (request: CreateOwnerClinicRequest): Promise<AdminClinicDetail> =>
+    call((options) => adminClient.createClinicForOwner(request, options)),
   suspendClinic: (organizationId: string, reason: string): Promise<AdminClinicDetail> =>
     call((options) => adminClient.suspendClinic({ organizationId, reason }, options)),
   reactivateClinic: (organizationId: string, reason: string): Promise<AdminClinicDetail> =>

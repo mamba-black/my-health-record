@@ -23,6 +23,7 @@ use platform::application::integration::{GoogleAccount, GoogleAccountVerifier};
 use platform::application::sign_in_usecase::SignInUseCases;
 use platform::application::support_usecase::SupportUseCases;
 use platform::domain::audit::{AuditEntry, AuditFilter};
+use platform::domain::clinic::NewClinic;
 use platform::domain::clinic::{Activity, Clinic, ClinicDetail, ClinicSearch};
 use platform::domain::error::PlatformError;
 use platform::domain::operator::Operator;
@@ -513,6 +514,28 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
     ) -> Result<Response<grpc::AdminClinicDetail>, Status> {
         let operator = self.operator(&request).await?;
         let id = required_id(&request.into_inner().organization_id, "organization_id")?;
+        self.clinic_detail(&operator, &id).await
+    }
+
+    async fn create_clinic_for_owner(
+        &self,
+        request: Request<grpc::CreateOwnerClinicRequest>,
+    ) -> Result<Response<grpc::AdminClinicDetail>, Status> {
+        let operator = self.admin(&request).await?;
+        let request = request.into_inner();
+        let clinic = NewClinic {
+            name: request.name,
+            subdomain: request.subdomain,
+            owner_email: request.owner_email,
+            given_name: request.given_name,
+            family_name: request.family_name,
+        };
+        let id = self
+            .clinics
+            .create(&operator, clinic, &request.reason)
+            .await
+            .map_err(to_status)?;
+        self.subdomains.forget_all().await;
         self.clinic_detail(&operator, &id).await
     }
 
@@ -1176,7 +1199,8 @@ fn to_status(error: PlatformError) -> Status {
         | PlatformError::InvalidCode => Status::invalid_argument(error.to_string()),
         PlatformError::OperatorAlreadyExists
         | PlatformError::DomainTaken
-        | PlatformError::SubdomainTaken => Status::already_exists(error.to_string()),
+        | PlatformError::SubdomainTaken
+        | PlatformError::OwnerHasClinic => Status::already_exists(error.to_string()),
         PlatformError::OperatorNotFound
         | PlatformError::ClinicNotFound
         | PlatformError::MemberNotFound

@@ -2,9 +2,12 @@
 
 use crate::application::integration::ClinicAdministration;
 use crate::domain::audit::operation;
-use crate::domain::clinic::{Clinic, ClinicDetail, ClinicSearch, StaffMember, normalize_domain, normalize_subdomain};
+use crate::domain::clinic::{
+    Clinic, ClinicDetail, ClinicSearch, NewClinic, StaffMember, normalize_domain,
+    normalize_subdomain,
+};
 use crate::domain::error::PlatformError;
-use crate::domain::operator::Operator;
+use crate::domain::operator::{Operator, normalize_email};
 use crate::domain::repository::AuditLog;
 use app_core::domain::access::{ClinicStatus, MembershipRole, MembershipStatus};
 use app_core::domain::audit::{AuditActor, AuditEvent};
@@ -47,6 +50,40 @@ impl ClinicUseCases {
             activity,
             staff,
         })
+    }
+
+    /// Crea una clínica para un dueño, que luego entra por su enlace.
+    pub async fn create(
+        &self,
+        operator: &Operator,
+        clinic: NewClinic,
+        reason: &str,
+    ) -> Result<Uuid, PlatformError> {
+        let reason = required_reason(reason)?;
+        let name = clinic.name.trim().to_string();
+        let given_name = clinic.given_name.trim().to_string();
+        if name.is_empty() || given_name.is_empty() {
+            return Err(PlatformError::EmptyName);
+        }
+        let clinic = NewClinic {
+            name,
+            given_name,
+            subdomain: normalize_subdomain(&clinic.subdomain)?,
+            owner_email: normalize_email(&clinic.owner_email)?,
+            family_name: clinic
+                .family_name
+                .map(|name| name.trim().to_string())
+                .filter(|name| !name.is_empty()),
+        };
+        let id = self.clinics.create_for_owner(&clinic).await?;
+        let created = self.clinic(&id).await?;
+        let mut event = event(operator, operation::CLINIC_CREATED, &created)
+            .with_after("name", clinic.name)
+            .with_after("subdomain", clinic.subdomain)
+            .with_after("owner_email", clinic.owner_email);
+        event.reason = Some(reason);
+        self.audit_log.record(&event).await?;
+        Ok(id)
     }
 
     pub async fn suspend(
@@ -138,9 +175,7 @@ impl ClinicUseCases {
             .with_before("subdomain", clinic.subdomain.clone())
             .with_after("subdomain", subdomain.clone());
         event.reason = Some(reason);
-        self.clinics
-            .rename(&clinic, name, &subdomain, &event)
-            .await
+        self.clinics.rename(&clinic, name, &subdomain, &event).await
     }
 
     /// Quita o devuelve el acceso de una persona a esta clínica; su cuenta no cambia.
