@@ -1,5 +1,7 @@
 use crate::application::create_clinic_usecase::{CreateClinicUseCase, CreateClinicUseCaseImpl};
+use crate::application::invitation_usecase::InvitationUseCases;
 use crate::application::membership_usecase::MembershipUseCases;
+use crate::infrastructure::repository::invitation_repository_impl::InvitationRepositoryImpl;
 use crate::application::root_organization::RootOrganizationUseCase;
 use crate::application::state::AdministrationState;
 use crate::domain::clinical_network::clinical_network_repository::ClinicalNetworkRepository;
@@ -71,6 +73,8 @@ pub struct DI {
     pub create_clinic_use_case: Arc<CreateClinicUseCase>,
     /// Casos de uso de membresías y de configuración y activación de la clínica.
     pub membership_use_cases: Arc<MembershipUseCases>,
+    /// Invitaciones por código.
+    pub invitation_use_cases: Arc<InvitationUseCases>,
     /// Organization raíz de cada dueño.
     pub root_organization_use_case: Arc<RootOrganizationUseCase>,
     /// Vínculos de pacientes registrados sin cuenta (los usa la agenda).
@@ -98,6 +102,10 @@ pub async fn new(
 
     let storage = build_event_storage(&database_url).await?;
     let (state, db) = build_state(&database_url, person_links).await?;
+    let invitation_use_cases = Arc::new(InvitationUseCases {
+        state: state.clone(),
+        invitations: Arc::new(InvitationRepositoryImpl { db: db.clone() }),
+    });
     let patient_links: Arc<dyn PatientLinkRepository> =
         Arc::new(PatientLinkRepositoryImpl { db: db.clone() });
     let clinic_operations: Arc<dyn ClinicOperationRepository> =
@@ -117,6 +125,7 @@ pub async fn new(
         state,
         create_clinic_use_case,
         membership_use_cases,
+        invitation_use_cases,
         root_organization_use_case,
         patient_links,
         clinic_operations,

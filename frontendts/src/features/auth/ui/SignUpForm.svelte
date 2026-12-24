@@ -11,6 +11,8 @@ import { LOGIN, MY_CLINICS } from "$shared/config";
 import { env } from "$env/dynamic/public";
 import {
   generateUuidV7,
+  inviteCode,
+  rememberInviteCode,
   log,
   parseClinicInput,
   rememberedClinicLink,
@@ -32,6 +34,8 @@ let selectedIntent = $state<SignUpIntent>(SignUpIntent.INTENT_PATIENT);
 const arrivedFromClinic = rememberedClinicLink();
 /** Enlace (subdominio) de la clínica existente a la que pide entrar el personal. */
 let clinicLink = $state(arrivedFromClinic);
+/** Código de invitación, ya puesto si llegó por un enlace de invitación. */
+let code = $state(inviteCode());
 /** El médico elige entre unirse a una clínica por su enlace o crear la suya. */
 let practitionerPath = $state<"join" | "create">("join");
 
@@ -148,8 +152,12 @@ const handleSignUpSubmit = async (event: Event) => {
     // El personal que indicó una clínica sigue en «Mis clínicas», donde se envía su
     // solicitud de ingreso y queda a la espera de que el dueño la apruebe. El médico que
     // creó la suya también va allí, a configurarla.
-    const redirectTo =
-      asksForClinic && clinicSubdomain
+    // Con código entra directo: no se pide el ingreso.
+    const invitation = asksForClinic ? code.trim() : "";
+    rememberInviteCode(invitation);
+    const redirectTo = invitation
+      ? MY_CLINICS
+      : asksForClinic && clinicSubdomain
         ? `${MY_CLINICS}?solicitar=${encodeURIComponent(clinicSubdomain)}&rol=${
             isReceptionist ? "recepcionista" : "medico"
           }`
@@ -288,6 +296,19 @@ const handleSignUpSubmit = async (event: Event) => {
           Pides entrar y el dueño o un administrador aprueba tu ingreso. Si te invitaron por
           correo, déjalo vacío: verás la invitación en «Mis clínicas».
         </p>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1" for="signup-code">
+          Código de invitación (opcional)
+        </label>
+        <input
+          bind:value={code}
+          class="w-full rounded-md border border-gray-300 px-3 py-2 font-mono uppercase text-gray-900 focus:border-cyan-600 focus:outline-none"
+          id="signup-code"
+          placeholder="XXXX-XXXX"
+          type="text"
+        />
       </div>
     {/if}
 

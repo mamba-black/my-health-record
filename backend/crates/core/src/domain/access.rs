@@ -115,6 +115,8 @@ pub enum ProtectedAction {
     RescheduleAppointment,
     /// Ver el personal de la clínica.
     ViewStaff,
+    /// Entrar a una clínica con un código de invitación.
+    RedeemInvitation,
     /// El dueño descarga los datos de su clínica, en cualquier estado y etapa.
     ExportClinicData,
     /// Registrar llegada, verificación del documento e inasistencia.
@@ -257,6 +259,7 @@ pub const CATALOG: &[FieldSpec] = {
                 A::ActivatePractitioner,
                 A::ActivateClinic,
                 A::RequestMembership,
+                A::RedeemInvitation,
             ],
             user_editable: true,
         },
@@ -269,6 +272,7 @@ pub const CATALOG: &[FieldSpec] = {
                 A::ActivatePractitioner,
                 A::ActivateClinic,
                 A::RequestMembership,
+                A::RedeemInvitation,
             ],
             user_editable: true,
         },
@@ -295,6 +299,7 @@ pub const CATALOG: &[FieldSpec] = {
                 A::ActivatePractitioner,
                 A::ActivateClinic,
                 A::RequestMembership,
+                A::RedeemInvitation,
             ],
             user_editable: true,
         },
@@ -307,6 +312,7 @@ pub const CATALOG: &[FieldSpec] = {
                 A::ActivatePractitioner,
                 A::ActivateClinic,
                 A::RequestMembership,
+                A::RedeemInvitation,
             ],
             user_editable: true,
         },
@@ -591,7 +597,9 @@ fn required_membership<'a>(
     match action {
         // Pedir el ingreso no exige membresía: que no tenga ya una en la clínica lo
         // revisa el caso de uso.
-        A::ConfirmAppointment | A::CreateClinic | A::RequestMembership => Ok(None),
+        A::ConfirmAppointment | A::CreateClinic | A::RequestMembership | A::RedeemInvitation => {
+            Ok(None)
+        }
         A::JoinClinic => own_membership(
             ctx,
             target,
@@ -664,6 +672,7 @@ fn subscription_allows(
         | A::ConfirmLicense
         | A::RegisterPatient
         | A::RequestMembership
+        | A::RedeemInvitation
         | A::ApproveMember
         | A::ManageSchedule
         | A::BookForPatient
@@ -1021,12 +1030,12 @@ mod tests {
 
     /// Cada fila de la tabla del catálogo de `design.md`.
     #[rstest::rstest]
-    #[case(F::GivenName, &[A::ConfirmAppointment, A::JoinClinic, A::CreateClinic, A::ActivatePractitioner, A::ActivateClinic, A::RequestMembership][..])]
-    #[case(F::FamilyName, &[A::ConfirmAppointment, A::ActivatePractitioner, A::ActivateClinic, A::RequestMembership][..])]
+    #[case(F::GivenName, &[A::ConfirmAppointment, A::JoinClinic, A::CreateClinic, A::ActivatePractitioner, A::ActivateClinic, A::RequestMembership, A::RedeemInvitation][..])]
+    #[case(F::FamilyName, &[A::ConfirmAppointment, A::ActivatePractitioner, A::ActivateClinic, A::RequestMembership, A::RedeemInvitation][..])]
     #[case(F::SecondFamilyName, &[][..])]
     #[case(F::Email, &[][..])]
-    #[case(F::Phone, &[A::ConfirmAppointment, A::ActivatePractitioner, A::ActivateClinic, A::RequestMembership][..])]
-    #[case(F::Document, &[A::ConfirmAppointment, A::ActivatePractitioner, A::ActivateClinic, A::RequestMembership][..])]
+    #[case(F::Phone, &[A::ConfirmAppointment, A::ActivatePractitioner, A::ActivateClinic, A::RequestMembership, A::RedeemInvitation][..])]
+    #[case(F::Document, &[A::ConfirmAppointment, A::ActivatePractitioner, A::ActivateClinic, A::RequestMembership, A::RedeemInvitation][..])]
     #[case(F::BirthDate, &[A::OpenFirstEncounter][..])]
     #[case(F::Sex, &[A::OpenFirstEncounter][..])]
     #[case(F::Address, &[][..])]
@@ -1124,8 +1133,18 @@ mod tests {
         MembershipRole::Admin,
         false
     )]
-    #[case::baja_dueno_exporta(SubscriptionStage::Terminated, A::ExportClinicData, MembershipRole::Owner, true)]
-    #[case::admin_no_exporta(SubscriptionStage::Current, A::ExportClinicData, MembershipRole::Admin, false)]
+    #[case::baja_dueno_exporta(
+        SubscriptionStage::Terminated,
+        A::ExportClinicData,
+        MembershipRole::Owner,
+        true
+    )]
+    #[case::admin_no_exporta(
+        SubscriptionStage::Current,
+        A::ExportClinicData,
+        MembershipRole::Admin,
+        false
+    )]
     #[case::baja_dueno_ve_personal(
         SubscriptionStage::Terminated,
         A::ViewStaff,

@@ -1,5 +1,6 @@
 pub(crate) mod clinic_operation_repository_impl;
 pub(crate) mod clinical_network_repository_impl;
+pub(crate) mod invitation_repository_impl;
 pub(crate) mod membership_repository_impl;
 pub(crate) mod organization_repository_impl;
 pub(crate) mod patient_link_repository_impl;

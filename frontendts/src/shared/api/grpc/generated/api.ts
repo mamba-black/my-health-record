@@ -497,6 +497,109 @@ export interface Membership {
     restriction: ServiceRestriction;
 }
 /**
+ * @generated from protobuf message grpc.IssueInvitationRequest
+ */
+export interface IssueInvitationRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+    /**
+     * @generated from protobuf field: grpc.MembershipRole role = 2
+     */
+    role: MembershipRole; // PRACTITIONER o RECEPTIONIST
+}
+/**
+ * @generated from protobuf message grpc.IssuedInvitation
+ */
+export interface IssuedInvitation {
+    /**
+     * @generated from protobuf field: grpc.Invitation invitation = 1
+     */
+    invitation?: Invitation;
+    /**
+     * / Solo se muestra esta vez.
+     *
+     * @generated from protobuf field: string code = 2
+     */
+    code: string;
+}
+/**
+ * @generated from protobuf message grpc.ListInvitationsRequest
+ */
+export interface ListInvitationsRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+}
+/**
+ * @generated from protobuf message grpc.RevokeInvitationRequest
+ */
+export interface RevokeInvitationRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+    /**
+     * @generated from protobuf field: string invitation_id = 2
+     */
+    invitationId: string;
+}
+/**
+ * @generated from protobuf message grpc.RedeemInvitationRequest
+ */
+export interface RedeemInvitationRequest {
+    /**
+     * @generated from protobuf field: string code = 1
+     */
+    code: string;
+}
+/**
+ * @generated from protobuf message grpc.Invitation
+ */
+export interface Invitation {
+    /**
+     * @generated from protobuf field: string id = 1
+     */
+    id: string;
+    /**
+     * @generated from protobuf field: grpc.MembershipRole role = 2
+     */
+    role: MembershipRole;
+    /**
+     * @generated from protobuf field: grpc.InvitationStatus status = 3
+     */
+    status: InvitationStatus;
+    /**
+     * / Segundos Unix.
+     *
+     * @generated from protobuf field: int64 expires_at = 4
+     */
+    expiresAt: string;
+    /**
+     * @generated from protobuf field: string issued_by_name = 5
+     */
+    issuedByName: string;
+    /**
+     * @generated from protobuf field: optional string redeemed_by_name = 6
+     */
+    redeemedByName?: string;
+    /**
+     * @generated from protobuf field: optional string revoked_by_name = 7
+     */
+    revokedByName?: string;
+}
+/**
+ * @generated from protobuf message grpc.Invitations
+ */
+export interface Invitations {
+    /**
+     * @generated from protobuf field: repeated grpc.Invitation invitations = 1
+     */
+    invitations: Invitation[];
+}
+/**
  * @generated from protobuf message grpc.ExportClinicRequest
  */
 export interface ExportClinicRequest {
@@ -3226,6 +3329,31 @@ export enum ServiceRestriction {
     TERMINATED = 2
 }
 /**
+ * @generated from protobuf enum grpc.InvitationStatus
+ */
+export enum InvitationStatus {
+    /**
+     * @generated from protobuf enum value: INVITATION_STATUS_UNSPECIFIED = 0;
+     */
+    UNSPECIFIED = 0,
+    /**
+     * @generated from protobuf enum value: INVITATION_STATUS_ACTIVE = 1;
+     */
+    ACTIVE = 1,
+    /**
+     * @generated from protobuf enum value: INVITATION_STATUS_REDEEMED = 2;
+     */
+    REDEEMED = 2,
+    /**
+     * @generated from protobuf enum value: INVITATION_STATUS_EXPIRED = 3;
+     */
+    EXPIRED = 3,
+    /**
+     * @generated from protobuf enum value: INVITATION_STATUS_REVOKED = 4;
+     */
+    REVOKED = 4
+}
+/**
  * @generated from protobuf enum grpc.AppointmentStatus
  */
 export enum AppointmentStatus {
@@ -4734,6 +4862,404 @@ class Membership$Type extends MessageType<Membership> {
  * @generated MessageType for protobuf message grpc.Membership
  */
 export const Membership = new Membership$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class IssueInvitationRequest$Type extends MessageType<IssueInvitationRequest> {
+    constructor() {
+        super("grpc.IssueInvitationRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "role", kind: "enum", T: () => ["grpc.MembershipRole", MembershipRole, "MEMBERSHIP_ROLE_"] }
+        ]);
+    }
+    create(value?: PartialMessage<IssueInvitationRequest>): IssueInvitationRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        message.role = 0;
+        if (value !== undefined)
+            reflectionMergePartial<IssueInvitationRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: IssueInvitationRequest): IssueInvitationRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                case /* grpc.MembershipRole role */ 2:
+                    message.role = reader.int32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: IssueInvitationRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        /* grpc.MembershipRole role = 2; */
+        if (message.role !== 0)
+            writer.tag(2, WireType.Varint).int32(message.role);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.IssueInvitationRequest
+ */
+export const IssueInvitationRequest = new IssueInvitationRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class IssuedInvitation$Type extends MessageType<IssuedInvitation> {
+    constructor() {
+        super("grpc.IssuedInvitation", [
+            { no: 1, name: "invitation", kind: "message", T: () => Invitation },
+            { no: 2, name: "code", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<IssuedInvitation>): IssuedInvitation {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.code = "";
+        if (value !== undefined)
+            reflectionMergePartial<IssuedInvitation>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: IssuedInvitation): IssuedInvitation {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* grpc.Invitation invitation */ 1:
+                    message.invitation = Invitation.internalBinaryRead(reader, reader.uint32(), options, message.invitation);
+                    break;
+                case /* string code */ 2:
+                    message.code = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: IssuedInvitation, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* grpc.Invitation invitation = 1; */
+        if (message.invitation)
+            Invitation.internalBinaryWrite(message.invitation, writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        /* string code = 2; */
+        if (message.code !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.code);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.IssuedInvitation
+ */
+export const IssuedInvitation = new IssuedInvitation$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ListInvitationsRequest$Type extends MessageType<ListInvitationsRequest> {
+    constructor() {
+        super("grpc.ListInvitationsRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<ListInvitationsRequest>): ListInvitationsRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        if (value !== undefined)
+            reflectionMergePartial<ListInvitationsRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ListInvitationsRequest): ListInvitationsRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: ListInvitationsRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.ListInvitationsRequest
+ */
+export const ListInvitationsRequest = new ListInvitationsRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class RevokeInvitationRequest$Type extends MessageType<RevokeInvitationRequest> {
+    constructor() {
+        super("grpc.RevokeInvitationRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "invitation_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<RevokeInvitationRequest>): RevokeInvitationRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        message.invitationId = "";
+        if (value !== undefined)
+            reflectionMergePartial<RevokeInvitationRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: RevokeInvitationRequest): RevokeInvitationRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                case /* string invitation_id */ 2:
+                    message.invitationId = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: RevokeInvitationRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        /* string invitation_id = 2; */
+        if (message.invitationId !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.invitationId);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.RevokeInvitationRequest
+ */
+export const RevokeInvitationRequest = new RevokeInvitationRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class RedeemInvitationRequest$Type extends MessageType<RedeemInvitationRequest> {
+    constructor() {
+        super("grpc.RedeemInvitationRequest", [
+            { no: 1, name: "code", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<RedeemInvitationRequest>): RedeemInvitationRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.code = "";
+        if (value !== undefined)
+            reflectionMergePartial<RedeemInvitationRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: RedeemInvitationRequest): RedeemInvitationRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string code */ 1:
+                    message.code = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: RedeemInvitationRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string code = 1; */
+        if (message.code !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.code);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.RedeemInvitationRequest
+ */
+export const RedeemInvitationRequest = new RedeemInvitationRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class Invitation$Type extends MessageType<Invitation> {
+    constructor() {
+        super("grpc.Invitation", [
+            { no: 1, name: "id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "role", kind: "enum", T: () => ["grpc.MembershipRole", MembershipRole, "MEMBERSHIP_ROLE_"] },
+            { no: 3, name: "status", kind: "enum", T: () => ["grpc.InvitationStatus", InvitationStatus, "INVITATION_STATUS_"] },
+            { no: 4, name: "expires_at", kind: "scalar", T: 3 /*ScalarType.INT64*/ },
+            { no: 5, name: "issued_by_name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 6, name: "redeemed_by_name", kind: "scalar", opt: true, T: 9 /*ScalarType.STRING*/ },
+            { no: 7, name: "revoked_by_name", kind: "scalar", opt: true, T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<Invitation>): Invitation {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.id = "";
+        message.role = 0;
+        message.status = 0;
+        message.expiresAt = "0";
+        message.issuedByName = "";
+        if (value !== undefined)
+            reflectionMergePartial<Invitation>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: Invitation): Invitation {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string id */ 1:
+                    message.id = reader.string();
+                    break;
+                case /* grpc.MembershipRole role */ 2:
+                    message.role = reader.int32();
+                    break;
+                case /* grpc.InvitationStatus status */ 3:
+                    message.status = reader.int32();
+                    break;
+                case /* int64 expires_at */ 4:
+                    message.expiresAt = reader.int64().toString();
+                    break;
+                case /* string issued_by_name */ 5:
+                    message.issuedByName = reader.string();
+                    break;
+                case /* optional string redeemed_by_name */ 6:
+                    message.redeemedByName = reader.string();
+                    break;
+                case /* optional string revoked_by_name */ 7:
+                    message.revokedByName = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: Invitation, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string id = 1; */
+        if (message.id !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.id);
+        /* grpc.MembershipRole role = 2; */
+        if (message.role !== 0)
+            writer.tag(2, WireType.Varint).int32(message.role);
+        /* grpc.InvitationStatus status = 3; */
+        if (message.status !== 0)
+            writer.tag(3, WireType.Varint).int32(message.status);
+        /* int64 expires_at = 4; */
+        if (message.expiresAt !== "0")
+            writer.tag(4, WireType.Varint).int64(message.expiresAt);
+        /* string issued_by_name = 5; */
+        if (message.issuedByName !== "")
+            writer.tag(5, WireType.LengthDelimited).string(message.issuedByName);
+        /* optional string redeemed_by_name = 6; */
+        if (message.redeemedByName !== undefined)
+            writer.tag(6, WireType.LengthDelimited).string(message.redeemedByName);
+        /* optional string revoked_by_name = 7; */
+        if (message.revokedByName !== undefined)
+            writer.tag(7, WireType.LengthDelimited).string(message.revokedByName);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.Invitation
+ */
+export const Invitation = new Invitation$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class Invitations$Type extends MessageType<Invitations> {
+    constructor() {
+        super("grpc.Invitations", [
+            { no: 1, name: "invitations", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => Invitation }
+        ]);
+    }
+    create(value?: PartialMessage<Invitations>): Invitations {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.invitations = [];
+        if (value !== undefined)
+            reflectionMergePartial<Invitations>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: Invitations): Invitations {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated grpc.Invitation invitations */ 1:
+                    message.invitations.push(Invitation.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: Invitations, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated grpc.Invitation invitations = 1; */
+        for (let i = 0; i < message.invitations.length; i++)
+            Invitation.internalBinaryWrite(message.invitations[i], writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.Invitations
+ */
+export const Invitations = new Invitations$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class ExportClinicRequest$Type extends MessageType<ExportClinicRequest> {
     constructor() {
@@ -11716,6 +12242,10 @@ export const PlatformAdminApi = new ServiceType("grpc.PlatformAdminApi", [
  */
 export const ClinicApi = new ServiceType("grpc.ClinicApi", [
     { name: "CreateClinic", options: {}, I: CreateClinicRequest, O: CreateClinicResponse },
+    { name: "IssueInvitation", options: {}, I: IssueInvitationRequest, O: IssuedInvitation },
+    { name: "ListInvitations", options: {}, I: ListInvitationsRequest, O: Invitations },
+    { name: "RevokeInvitation", options: {}, I: RevokeInvitationRequest, O: Invitations },
+    { name: "RedeemInvitation", options: {}, I: RedeemInvitationRequest, O: Membership },
     { name: "ExportClinic", options: {}, I: ExportClinicRequest, O: ClinicExport },
     { name: "UpdateClinicSetup", options: {}, I: UpdateClinicSetupRequest, O: ClinicSummary },
     { name: "ActivateClinic", options: {}, I: ClinicIdRequest, O: ClinicSummary },

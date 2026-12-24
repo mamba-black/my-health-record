@@ -403,6 +403,7 @@ pub async fn build_services(
         Arc::clone(&access),
         Arc::clone(&user_di.user_repository),
         Arc::new(export::ClinicExporter::connect(&resolved_url).await?),
+        Arc::clone(&administration.invitation_use_cases),
     );
     let patient_api = PatientApiImpl::new(
         Arc::clone(&administration.state.patient_repository),

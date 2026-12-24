@@ -1,7 +1,7 @@
 Project ClickCare {
   database_type: 'PostgreSQL'
   Note: '''
-    Esquema consolidado de ClickCare (migraciones V1 a V21).
+    Esquema consolidado de ClickCare (migraciones V1 a V22).
     Arquitectura multi-tenant por red clínica (network_id) y clínica (organization_id),
     organizada en cinco contextos acotados: identity, administration, scheduling, subscription y platform.
     Modelado alineado a HL7 FHIR R4.
@@ -194,6 +194,35 @@ Table administration.membership {
   }
 
   Note: 'Única fuente de permisos dentro de una clínica. Un usuario puede tener múltiples roles/clínicas.'
+}
+
+Table administration.clinic_invitation {
+  id uuid [pk]
+  organization_id uuid [not null]
+  role varchar(20) [not null, note: 'PRACTITIONER | RECEPTIONIST']
+  code_hash text [not null, unique, note: 'SHA-256 del código; el código no se guarda']
+  expires_at timestamptz [not null]
+  issued_by uuid [not null, note: 'Ref lógica a identity.user_account.id']
+  issued_at timestamptz [not null, default: `now()`]
+  redeemed_by uuid
+  redeemed_at timestamptz
+  revoked_by uuid
+  revoked_at timestamptz
+
+  indexes {
+    organization_id [name: 'idx_invitation_organization']
+  }
+  Note: 'Invitación de un solo uso. Check ck_invitation_role'
+}
+
+Table administration.invitation_redeem_failure {
+  user_id uuid [not null]
+  failed_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (user_id, failed_at) [name: 'idx_invitation_failure_user']
+  }
+  Note: 'Canjes fallidos, para limitar los intentos'
 }
 
 Table administration.patient_link {
@@ -491,6 +520,8 @@ TableGroup administration {
   administration.practitioner
   administration.patient
   administration.membership
+  administration.clinic_invitation
+  administration.invitation_redeem_failure
   administration.patient_link
 }
 
@@ -527,6 +558,7 @@ Ref fk_person_link_user: identity.person_link.user_id > identity.user_account.id
 Ref fk_organization_network: administration.organization.network_id > administration.clinical_network.id [delete: restrict]
 Ref fk_practitioner_organization: administration.practitioner.organization_id > administration.organization.id [delete: cascade]
 Ref fk_patient_organization: administration.patient.organization_id > administration.organization.id [delete: cascade]
+Ref fk_invitation_organization: administration.clinic_invitation.organization_id > administration.organization.id [delete: cascade]
 Ref fk_membership_organization: administration.membership.organization_id > administration.organization.id [delete: cascade]
 Ref fk_patient_link_patient: administration.patient_link.patient_id > administration.patient.id [delete: cascade]
 

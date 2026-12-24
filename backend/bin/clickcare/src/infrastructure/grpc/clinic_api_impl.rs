@@ -1,20 +1,28 @@
 use crate::infrastructure::export::ClinicExporter;
 use crate::infrastructure::grpc;
+use crate::infrastructure::grpc as grpc_invitation;
 use crate::infrastructure::grpc::access::{AccessContextBuilder, claims_of, denied_to_status};
 use crate::infrastructure::grpc::clinic_api_impl::mapper::to_status;
 use crate::infrastructure::grpc::clinic_api_server::ClinicApi;
 use crate::infrastructure::grpc::user_api_impl::{clinic_status_to_proto, membership_to_proto};
-use crate::infrastructure::grpc::{ClinicExport, ExportClinicRequest};
+use crate::infrastructure::grpc::{
+    ClinicExport, ExportClinicRequest, Invitations, IssueInvitationRequest, IssuedInvitation,
+    ListInvitationsRequest, Membership, RedeemInvitationRequest, RevokeInvitationRequest,
+};
 use administration::application::create_clinic_usecase::CreateClinicUseCase;
 use administration::application::dto::create_clinic::CreateClinicCommand;
+use administration::application::invitation_usecase::InvitationUseCases;
 use administration::application::membership_usecase::{
     ClinicSetup, MembershipError, MembershipUseCases, MembershipWithClinic,
 };
+use administration::domain::invitation::InvitationStatus;
 use administration::domain::organization::Organization;
+use app_core::domain::access::RequestContext;
 use app_core::domain::access::{AccessTarget, MembershipRole, ProtectedAction, authorize};
 use std::sync::Arc;
 use tonic::{Request, Response, Status};
 use tracing::debug;
+use user::domain::user::user::User;
 use user::domain::user::user_repository::UserRepository;
 use uuid::Uuid;
 
@@ -26,6 +34,7 @@ pub struct ClinicApiImpl {
     access: Arc<AccessContextBuilder>,
     user_repository: Arc<dyn UserRepository>,
     exporter: Arc<ClinicExporter>,
+    invitations: Arc<InvitationUseCases>,
 }
 
 impl ClinicApiImpl {
@@ -35,6 +44,7 @@ impl ClinicApiImpl {
         access: Arc<AccessContextBuilder>,
         user_repository: Arc<dyn UserRepository>,
         exporter: Arc<ClinicExporter>,
+        invitations: Arc<InvitationUseCases>,
     ) -> Self {
         Self {
             create_clinic_use_case,
@@ -42,6 +52,7 @@ impl ClinicApiImpl {
             access,
             user_repository,
             exporter,
+            invitations,
         }
     }
 
@@ -72,6 +83,7 @@ fn membership_error(error: MembershipError, organization_id: Option<Uuid>) -> St
         MembershipError::AlreadyExists(message) => Status::already_exists(message),
         MembershipError::InvalidInput(message) => Status::invalid_argument(message),
         MembershipError::LastOwner => Status::failed_precondition(error.to_string()),
+        MembershipError::TooManyAttempts => Status::resource_exhausted(error.to_string()),
         // El tope lo impone la base al activar a un médico.
         MembershipError::Unknown(error) if error.to_string().contains("limit_practitioners") => {
             Status::resource_exhausted("Se llegó al límite de médicos del plan de la clínica")
@@ -89,6 +101,74 @@ fn clinic_summary(organization: &Organization) -> grpc::ClinicSummary {
         legal_name: organization.legal_name.clone(),
         trade_name: organization.trade_name.clone(),
         ipress_code: organization.ipress_code.clone(),
+    }
+}
+
+impl ClinicApiImpl {
+    async fn invitations_of(
+        &self,
+        ctx: &RequestContext,
+        organization_id: Uuid,
+    ) -> Result<Response<Invitations>, Status> {
+        let found = self
+            .invitations
+            .list(ctx, organization_id)
+            .await
+            .map_err(|error| membership_error(error, Some(organization_id)))?;
+        let mut invitations = Vec::with_capacity(found.len());
+        for (invitation, status) in found {
+            invitations.push(self.invitation(invitation, status, None).await?);
+        }
+        Ok(Response::new(Invitations { invitations }))
+    }
+
+    /// Con los nombres de quienes intervinieron.
+    async fn invitation(
+        &self,
+        invitation: administration::domain::invitation::Invitation,
+        status: InvitationStatus,
+        issuer: Option<&User>,
+    ) -> Result<grpc_invitation::Invitation, Status> {
+        let issued_by_name = match issuer {
+            Some(user) => user.person.name().text().clone(),
+            None => self.name(invitation.issued_by).await?,
+        };
+        let redeemed_by_name = match invitation.redeemed_by {
+            Some(id) => Some(self.name(id).await?),
+            None => None,
+        };
+        let revoked_by_name = match invitation.revoked_by {
+            Some(id) => Some(self.name(id).await?),
+            None => None,
+        };
+        let status = match status {
+            InvitationStatus::Active => grpc_invitation::InvitationStatus::Active,
+            InvitationStatus::Redeemed => grpc_invitation::InvitationStatus::Redeemed,
+            InvitationStatus::Expired => grpc_invitation::InvitationStatus::Expired,
+            InvitationStatus::Revoked => grpc_invitation::InvitationStatus::Revoked,
+        };
+        Ok(grpc_invitation::Invitation {
+            id: invitation.id.to_string(),
+            role: match invitation.role {
+                MembershipRole::Practitioner => grpc::MembershipRole::Practitioner,
+                _ => grpc::MembershipRole::Receptionist,
+            } as i32,
+            status: status as i32,
+            expires_at: invitation.expires_at,
+            issued_by_name,
+            redeemed_by_name,
+            revoked_by_name,
+        })
+    }
+
+    async fn name(&self, user_id: Uuid) -> Result<String, Status> {
+        Ok(self
+            .user_repository
+            .find_user_by_id(&user_id)
+            .await
+            .map_err(|error| Status::internal(error.to_string()))?
+            .map(|user| user.person.name().text().clone())
+            .unwrap_or_default())
     }
 }
 
@@ -205,6 +285,76 @@ impl ClinicApi for ClinicApiImpl {
             .await
             .map_err(|error| membership_error(error, Some(organization_id)))?;
         self.access.invalidate(&invitee.id);
+        Ok(Response::new(membership_to_proto(&entry)))
+    }
+
+    async fn issue_invitation(
+        &self,
+        request: Request<IssueInvitationRequest>,
+    ) -> Result<Response<IssuedInvitation>, Status> {
+        let (user, ctx) = self.ctx(&request).await?;
+        let request = request.into_inner();
+        let organization_id = parse_id(&request.organization_id, "organization_id")?;
+        let role = match grpc::MembershipRole::try_from(request.role) {
+            Ok(grpc::MembershipRole::Practitioner) => MembershipRole::Practitioner,
+            Ok(grpc::MembershipRole::Receptionist) => MembershipRole::Receptionist,
+            _ => {
+                return Err(Status::invalid_argument(
+                    "Solo se puede invitar como médico o recepcionista",
+                ));
+            }
+        };
+        let (invitation, code) = self
+            .invitations
+            .issue(&ctx, organization_id, role)
+            .await
+            .map_err(|error| membership_error(error, Some(organization_id)))?;
+        let status = invitation.status(invitation.issued_at);
+        Ok(Response::new(IssuedInvitation {
+            invitation: Some(self.invitation(invitation, status, Some(&user)).await?),
+            code,
+        }))
+    }
+
+    async fn list_invitations(
+        &self,
+        request: Request<ListInvitationsRequest>,
+    ) -> Result<Response<Invitations>, Status> {
+        let (_user, ctx) = self.ctx(&request).await?;
+        let organization_id = parse_id(&request.get_ref().organization_id, "organization_id")?;
+        self.invitations_of(&ctx, organization_id).await
+    }
+
+    async fn revoke_invitation(
+        &self,
+        request: Request<RevokeInvitationRequest>,
+    ) -> Result<Response<Invitations>, Status> {
+        let (_user, ctx) = self.ctx(&request).await?;
+        let request = request.into_inner();
+        let organization_id = parse_id(&request.organization_id, "organization_id")?;
+        self.invitations
+            .revoke(
+                &ctx,
+                organization_id,
+                parse_id(&request.invitation_id, "invitation_id")?,
+            )
+            .await
+            .map_err(|error| membership_error(error, Some(organization_id)))?;
+        self.invitations_of(&ctx, organization_id).await
+    }
+
+    async fn redeem_invitation(
+        &self,
+        request: Request<RedeemInvitationRequest>,
+    ) -> Result<Response<Membership>, Status> {
+        let (user, ctx) = self.ctx(&request).await?;
+        // El código no se registra en el log.
+        let entry = self
+            .invitations
+            .redeem(&ctx, &request.get_ref().code)
+            .await
+            .map_err(|error| membership_error(error, None))?;
+        self.access.invalidate(&user.id);
         Ok(Response::new(membership_to_proto(&entry)))
     }
 

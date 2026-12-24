@@ -1,4 +1,5 @@
 <script lang="ts">
+import Invitations from "./Invitations.svelte";
 import { onMount } from "svelte";
 import { MEMBERSHIP_ROLE_LABELS, MEMBERSHIP_STATUS_LABELS } from "$entities/profile";
 import { type ClinicMember, clinicApi, MembershipRole, MembershipStatus } from "$shared/api";
@@ -8,8 +9,11 @@ import { log } from "$shared/lib";
  * Personal de una clínica para el dueño o un administrador: aprueba o rechaza las
  * solicitudes de ingreso e invita por correo.
  */
-let { organizationId, restricted = false }: { organizationId: string; restricted?: boolean } =
-  $props();
+let {
+  organizationId,
+  subdomain,
+  restricted = false,
+}: { organizationId: string; subdomain: string; restricted?: boolean } = $props();
 
 let members = $state<ClinicMember[]>([]);
 let loading = $state(true);
@@ -157,4 +161,5 @@ onMount(load);
     <p class="mt-2 text-sm text-emerald-700" role="status">{inviteMessage}</p>
   {/if}
   {/if}
+  <Invitations {organizationId} {restricted} {subdomain} />
 </section>

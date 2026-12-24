@@ -311,7 +311,7 @@ pub fn action_to_proto(action: ProtectedAction) -> grpc::ProtectedAction {
         ProtectedAction::ConfirmLicense => P::ActionConfirmLicense,
         ProtectedAction::ActivateClinic => P::ActionActivateClinic,
         ProtectedAction::RegisterPatient => P::ActionRegisterPatient,
-        ProtectedAction::RequestMembership => P::ActionRequestMembership,
+        ProtectedAction::RequestMembership | ProtectedAction::RedeemInvitation => P::ActionRequestMembership,
         ProtectedAction::ApproveMember => P::ActionApproveMember,
         ProtectedAction::ManageSchedule => P::ActionManageSchedule,
         ProtectedAction::ViewClinicAgenda => P::ActionViewClinicAgenda,

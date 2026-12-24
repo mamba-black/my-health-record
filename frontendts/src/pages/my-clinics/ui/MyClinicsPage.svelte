@@ -20,7 +20,7 @@ import {
   MembershipStatus,
   ServiceRestriction,
 } from "$shared/api";
-import { log } from "$shared/lib";
+import { forgetInviteCode, inviteCode, log } from "$shared/lib";
 
 interface MembershipAction {
   label: string;
@@ -47,8 +47,33 @@ const managesStaff = (membership: Membership) =>
   (membership.role === MembershipRole.OWNER || membership.role === MembershipRole.ADMIN) &&
   membership.status === MembershipStatus.ACTIVE;
 
-onMount(() => {
-  void loadProfileContext();
+let code = $state("");
+
+async function redeem(value: string) {
+  busy = "invitation";
+  message = null;
+  errorMessage = null;
+  try {
+    const membership = await runWithRequirements(() => clinicApi.redeemInvitation(value));
+    if (membership !== undefined) {
+      message = `Listo: ya eres parte de ${membership.organizationName}.`;
+      code = "";
+    }
+    await loadProfileContext();
+  } catch (error) {
+    log.info("No se canjeó el código", error);
+    errorMessage = error instanceof Error ? error.message : "No se pudo canjear el código.";
+  } finally {
+    busy = null;
+  }
+}
+
+onMount(async () => {
+  await loadProfileContext();
+  // Llegó con un enlace o un código de invitación: se canjea una sola vez.
+  const invited = page.url.searchParams.get("canjear") || inviteCode();
+  forgetInviteCode();
+  if (invited) await redeem(invited);
 });
 
 /** Acciones que la persona puede iniciar sobre cada membresía. */
@@ -169,6 +194,7 @@ async function start(membership: Membership, action: MembershipAction) {
               <StaffPanel
                 organizationId={membership.organizationId}
                 restricted={membership.restriction !== ServiceRestriction.NONE}
+                subdomain={membership.organizationSubdomain}
               />
             </div>
           {/if}
@@ -176,6 +202,22 @@ async function start(membership: Membership, action: MembershipAction) {
       {/each}
     </ul>
   {/if}
+
+  <section class="mt-8 border-t border-gray-200 pt-6">
+    <h2 class="text-lg font-semibold text-gray-900">Tengo un código de invitación</h2>
+    <form
+      class="mt-2 flex flex-wrap items-center gap-3"
+      onsubmit={(event) => {
+        event.preventDefault();
+        if (code.trim()) void redeem(code.trim());
+      }}
+    >
+      <input aria-label="Código de invitación" bind:value={code} class="rounded-md border border-gray-300 px-3 py-2 font-mono uppercase" placeholder="XXXX-XXXX" />
+      <button class="rounded-md bg-cyan-600 px-4 py-2 text-sm font-medium text-white hover:bg-cyan-700 disabled:opacity-50" disabled={busy !== null} type="submit">
+        Canjear
+      </button>
+    </form>
+  </section>
 
   <section class="mt-8 border-t border-gray-200 pt-6">
     <h2 class="text-lg font-semibold text-gray-900">Pedir entrar a una clínica</h2>

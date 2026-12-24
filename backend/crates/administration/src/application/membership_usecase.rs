@@ -27,6 +27,8 @@ pub enum MembershipError {
     AlreadyExists(String),
     #[error("{0}")]
     InvalidInput(String),
+    #[error("Demasiados intentos. Espera unos minutos.")]
+    TooManyAttempts,
     #[error("No se puede suspender al único dueño activo de la clínica")]
     LastOwner,
     #[error(transparent)]
@@ -491,7 +493,7 @@ impl MembershipUseCases {
 
 /// Estado de quien entra a la clínica, por invitación aceptada o por solicitud aprobada:
 /// el médico aún debe activar su perfil; los demás quedan activos.
-fn status_after_admission(role: MembershipRole) -> MembershipStatus {
+pub(crate) fn status_after_admission(role: MembershipRole) -> MembershipStatus {
     match role {
         MembershipRole::Practitioner => MembershipStatus::Pending,
         _ => MembershipStatus::Active,

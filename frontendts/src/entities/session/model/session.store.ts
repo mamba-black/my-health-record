@@ -16,8 +16,8 @@ import {
   userApi,
   ServiceRestriction,
 } from "$shared/api";
-import { isAdminPath, LOGIN, type Page, PORTAL } from "$shared/config";
-import { log, rememberSessionClinic, takeReturnToClinic } from "$shared/lib";
+import { isAdminPath, LOGIN, MY_CLINICS, type Page, PORTAL } from "$shared/config";
+import { inviteCode, log, rememberSessionClinic, takeReturnToClinic } from "$shared/lib";
 
 export interface PendingRegistration {
   idToken: string;
@@ -132,7 +132,12 @@ export const setAuthSession = (
 
   // Una reserva a medias manda sobre el destino habitual (portal o inicio).
   const booking = !redirectTo || redirectTo === PORTAL ? takeReturnToClinic() : "";
-  const destination = booking ? `${base}/c/${booking}` : (redirectTo ?? url);
+  // Quien llegó con un código de invitación lo canjea en «Mis clínicas».
+  const destination = booking
+    ? `${base}/c/${booking}`
+    : inviteCode()
+      ? MY_CLINICS
+      : (redirectTo ?? url);
   log.debug(`AuthService: redirecting to ${destination}`);
   goto(destination);
 };

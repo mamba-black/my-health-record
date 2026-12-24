@@ -41,3 +41,18 @@ export function takeReturnToClinic(): string {
   sessionStorage.removeItem(RETURN_KEY);
   return subdomain;
 }
+
+const INVITE_KEY = "invite_code";
+
+/** Código de invitación que trae el enlace, hasta que haya sesión para canjearlo. */
+export function rememberInviteCode(code: string) {
+  if (browser) sessionStorage.setItem(INVITE_KEY, code);
+}
+
+export function inviteCode(): string {
+  return browser ? (sessionStorage.getItem(INVITE_KEY) ?? "") : "";
+}
+
+export function forgetInviteCode() {
+  if (browser) sessionStorage.removeItem(INVITE_KEY);
+}

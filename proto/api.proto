@@ -104,6 +104,13 @@ service ClinicApi {
     /// crear una clínica, y puede crear más de una.
     rpc CreateClinic (CreateClinicRequest) returns (CreateClinicResponse) {}
 
+    /// El dueño o un administrador crea un código de un solo uso, válido 7 días.
+    rpc IssueInvitation (IssueInvitationRequest) returns (IssuedInvitation) {}
+    rpc ListInvitations (ListInvitationsRequest) returns (Invitations) {}
+    rpc RevokeInvitation (RevokeInvitationRequest) returns (Invitations) {}
+    /// Quien tiene el código entra a la clínica sin aprobación.
+    rpc RedeemInvitation (RedeemInvitationRequest) returns (Membership) {}
+
     /// ZIP con los datos de una clínica, solo para su dueño. Disponible en cualquier
     /// estado y etapa de pago. Cada descarga queda auditada.
     rpc ExportClinic (ExportClinicRequest) returns (ClinicExport) {}
@@ -481,6 +488,53 @@ enum ServiceRestriction {
     SERVICE_RESTRICTION_NONE = 0;
     SERVICE_RESTRICTION_READ_ONLY = 1;
     SERVICE_RESTRICTION_TERMINATED = 2;
+}
+
+message IssueInvitationRequest {
+    string organization_id = 1;
+    MembershipRole role = 2; // PRACTITIONER o RECEPTIONIST
+}
+
+message IssuedInvitation {
+    Invitation invitation = 1;
+    /// Solo se muestra esta vez.
+    string code = 2;
+}
+
+message ListInvitationsRequest {
+    string organization_id = 1;
+}
+
+message RevokeInvitationRequest {
+    string organization_id = 1;
+    string invitation_id = 2;
+}
+
+message RedeemInvitationRequest {
+    string code = 1;
+}
+
+enum InvitationStatus {
+    INVITATION_STATUS_UNSPECIFIED = 0;
+    INVITATION_STATUS_ACTIVE = 1;
+    INVITATION_STATUS_REDEEMED = 2;
+    INVITATION_STATUS_EXPIRED = 3;
+    INVITATION_STATUS_REVOKED = 4;
+}
+
+message Invitation {
+    string id = 1;
+    MembershipRole role = 2;
+    InvitationStatus status = 3;
+    /// Segundos Unix.
+    int64 expires_at = 4;
+    string issued_by_name = 5;
+    optional string redeemed_by_name = 6;
+    optional string revoked_by_name = 7;
+}
+
+message Invitations {
+    repeated Invitation invitations = 1;
 }
 
 message ExportClinicRequest {

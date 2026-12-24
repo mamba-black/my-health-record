@@ -18,8 +18,10 @@ await sql`
   values (${ownerId}, ${networkId}, 'Dueña E2E', ${ownerEmail}, 'CLINIC_OWNER')`;
 const memberEmail = `e2e.personal.${suffix}@clickcare.test`;
 await sql`
-  insert into identity.user_account (id, network_id, given_name, email, preferred_role)
-  values (${Bun.randomUUIDv7()}, ${networkId}, 'Personal E2E', ${memberEmail}, 'PATIENT')`;
+  insert into identity.user_account
+    (id, network_id, given_name, family_name, phone, document_type, document_value, email, preferred_role)
+  values (${Bun.randomUUIDv7()}, ${networkId}, 'Personal E2E', 'Prueba', '+51999888777', 'DNI',
+    ${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}, ${memberEmail}, 'PATIENT')`;
 await sql`
   insert into administration.organization
     (id, network_id, subdomain, name, tax_id, owner_user_id, status, active)

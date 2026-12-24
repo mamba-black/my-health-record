@@ -2,6 +2,8 @@ import { clinicApiClient, clinicSubscriptionApiClient, supportAccessApiClient } 
 import type {
   ClinicMember,
   ClinicExport,
+  Invitation,
+  IssuedInvitation,
   ClinicSummary,
   Membership,
   MembershipRole,
@@ -59,6 +61,14 @@ export const clinicApi = {
   /** Suspende una membresía; sobre una solicitud, la rechaza. */
   suspendMembership: (membershipId: string): Promise<Membership> =>
     call(() => clinicApiClient.suspendMembership({ membershipId })),
+  issueInvitation: (organizationId: string, role: MembershipRole): Promise<IssuedInvitation> =>
+    call(() => clinicApiClient.issueInvitation({ organizationId, role })),
+  listInvitations: async (organizationId: string): Promise<Invitation[]> =>
+    (await call(() => clinicApiClient.listInvitations({ organizationId }))).invitations,
+  revokeInvitation: async (organizationId: string, invitationId: string): Promise<Invitation[]> =>
+    (await call(() => clinicApiClient.revokeInvitation({ organizationId, invitationId }))).invitations,
+  redeemInvitation: (code: string): Promise<Membership> =>
+    call(() => clinicApiClient.redeemInvitation({ code })),
   inviteMember: (organizationId: string, email: string, role: MembershipRole): Promise<Membership> =>
     call(() => clinicApiClient.inviteMember({ organizationId, email, role })),
   listClinicMembers: async (organizationId: string): Promise<ClinicMember[]> =>
