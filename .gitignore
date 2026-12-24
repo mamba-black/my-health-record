@@ -219,3 +219,6 @@ backend/docs/fhir_json
 .codex
 .cursor
 .gemini
+
+# Caché local de Synapse
+.synapse/
