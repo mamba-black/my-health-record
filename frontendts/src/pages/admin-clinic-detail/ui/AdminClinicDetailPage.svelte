@@ -129,6 +129,7 @@ onMount(() => {
 
     {#if detail.subscription && detail.canAdminister}
       <SubscriptionPanel
+        {clinic}
         onchange={(subscription) => {
           if (detail) detail = { ...detail, subscription };
         }}

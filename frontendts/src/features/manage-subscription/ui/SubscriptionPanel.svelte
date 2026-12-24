@@ -8,15 +8,18 @@ import {
   STAGE_LABELS,
   STAGE_STYLES,
 } from "$entities/subscription";
-import { type NetworkSubscriptionInfo, type PaymentInfo, platformApi, SubscriptionPlan } from "$shared/api";
+import { type AdminClinic, type NetworkSubscriptionInfo, type PaymentInfo, platformApi, SubscriptionPlan } from "$shared/api";
 import { ReasonDialog } from "$shared/ui";
+import { printReceipt } from "../lib/receipt";
 import ChangePlanDialog from "./ChangePlanDialog.svelte";
 import PaymentForm from "./PaymentForm.svelte";
 
 let {
+  clinic,
   subscription,
   onchange,
 }: {
+  clinic: AdminClinic;
   subscription: NetworkSubscriptionInfo;
   onchange: (subscription: NetworkSubscriptionInfo) => void;
 } = $props();
@@ -113,6 +116,14 @@ const BUTTON =
                 {#if voided}
                   <span class="block max-w-56 text-left">Anulado: {payment.voidReason}</span>
                 {:else}
+                  <button
+                    aria-label={`Constancia del pago ${payment.reference}`}
+                    class="mr-3 cursor-pointer text-blue-700 underline"
+                    onclick={() => printReceipt(clinic, payment)}
+                    type="button"
+                  >
+                    Constancia
+                  </button>
                   <button
                     aria-label={`Anular el pago ${payment.reference}`}
                     class="cursor-pointer text-red-700 underline"

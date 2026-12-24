@@ -4,8 +4,9 @@ import { goto } from "$app/navigation";
 import { page } from "$app/state";
 import { CLINIC_STATUS_LABELS } from "$entities/profile";
 import { PLAN_LABELS, STAGE_LABELS, STAGE_STYLES } from "$entities/subscription";
-import { ADMIN_PAGE_SIZE, type AdminClinic, ClinicStatus, platformApi } from "$shared/api";
+import { ADMIN_PAGE_SIZE, type AdminClinic, ClinicStatus, platformApi, SubscriptionPlan, SubscriptionStage } from "$shared/api";
 import { adminClinicPath } from "$shared/config";
+import { MarkPaidButton } from "$features/manage-subscription";
 
 let text = $state(page.url.searchParams.get("q") ?? "");
 /** Texto de la búsqueda que se está mostrando: «Ver más» continúa esa, no la escrita. */
@@ -87,6 +88,7 @@ onMount(() => {
           <th class="px-4 py-3 font-medium">Estado</th>
           <th class="px-4 py-3 font-medium">Plan</th>
           <th class="px-4 py-3 font-medium">Etapa</th>
+          <th class="px-4 py-3 font-medium">Pago</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-100">
@@ -107,6 +109,16 @@ onMount(() => {
               <span class="rounded-md px-2 py-0.5 font-medium whitespace-nowrap {STAGE_STYLES[clinic.stage]}">
                 {STAGE_LABELS[clinic.stage]}
               </span>
+            </td>
+            <td class="px-4 py-3">
+              {#if clinic.plan === SubscriptionPlan.FREE}
+                <span class="text-slate-500">Gratis</span>
+              {:else if clinic.stage === SubscriptionStage.CURRENT}
+                <span class="font-medium text-emerald-700">✓ Pagado</span>
+              {:else}
+                <span class="mr-2 font-medium text-red-700">No pagado</span>
+                <MarkPaidButton {clinic} onpaid={() => load(searched)} />
+              {/if}
             </td>
           </tr>
         {/each}
