@@ -1,6 +1,8 @@
+mod platform;
 mod scenarios;
 mod scheduling;
 mod steps;
+mod subscription;
 
 use clickcare::infrastructure::grpc::clinic_api_server::ClinicApiServer;
 use clickcare::infrastructure::grpc::patient_api_server::PatientApiServer;
@@ -198,6 +200,7 @@ pub async fn test_env() -> &'static TestEnv {
                 .unwrap();
 
             let conn_str = pg_connection_string.clone();
+            let platform_url = pg_connection_string.clone();
             let grpc_addr = server_rt
                 .spawn(async move {
                     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -219,6 +222,13 @@ pub async fn test_env() -> &'static TestEnv {
                     .await
                     .unwrap();
                     let authenticator = services.authenticator.clone();
+                    let platform = clickcare::infrastructure::build_platform(
+                        &platform_url,
+                        &crate::platform::config(),
+                        services.platform_ports,
+                    )
+                    .await
+                    .unwrap();
                     // Worker de recordatorios con su barrido, como en el servidor real.
                     tokio::spawn(clickcare::infrastructure::SchedulingServices::run_reminders(
                         std::sync::Arc::clone(&services.scheduling.reminders),
@@ -236,6 +246,16 @@ pub async fn test_env() -> &'static TestEnv {
                             .add_service(
                                 clickcare::infrastructure::grpc::public_scheduling_api_server::PublicSchedulingApiServer::new(
                                     services.scheduling.public_api,
+                                ),
+                            )
+                            .add_service(
+                                clickcare::infrastructure::grpc::platform_auth_api_server::PlatformAuthApiServer::new(
+                                    platform.auth_api,
+                                ),
+                            )
+                            .add_service(
+                                clickcare::infrastructure::grpc::platform_admin_api_server::PlatformAdminApiServer::new(
+                                    platform.admin_api,
                                 ),
                             )
                             .add_service(UserApiServer::new(services.user_api))

@@ -4,7 +4,7 @@
 //! tests de integración del binario. Nada de este módulo entra en el binario de producción.
 
 use crate::application::dto::sign_in::SignInError;
-use crate::application::integration::service::token_service::TokenService;
+use crate::application::integration::service::token_service::{GoogleIdentity, TokenService};
 use crate::domain::user::User;
 use crate::domain::user::user_repository::{ProfileUpdate, UserRepository};
 use app_core::domain::error::ClickCareError;
@@ -199,7 +199,7 @@ pub struct MockTokenServiceImpl;
 
 #[async_trait]
 impl TokenService for MockTokenServiceImpl {
-    async fn validate_and_extract_email(&self, id_token: &str) -> Result<String, SignInError> {
+    async fn validate_identity(&self, id_token: &str) -> Result<GoogleIdentity, SignInError> {
         let segments: Vec<&str> = id_token.trim().split('.').collect();
         if segments.len() != 3 || segments.iter().any(|s| s.is_empty()) {
             return Err(SignInError::InvalidToken(ClickCareError::generic(
@@ -210,6 +210,9 @@ impl TokenService for MockTokenServiceImpl {
         #[derive(serde::Deserialize)]
         struct Claims {
             email: String,
+            sub: Option<String>,
+            #[serde(default)]
+            email_verified: bool,
             exp: Option<i64>,
         }
 
@@ -227,6 +230,10 @@ impl TokenService for MockTokenServiceImpl {
             }
         }
 
-        Ok(token_data.claims.email)
+        Ok(GoogleIdentity {
+            email: token_data.claims.email,
+            subject: token_data.claims.sub,
+            email_verified: token_data.claims.email_verified,
+        })
     }
 }

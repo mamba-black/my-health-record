@@ -1,5 +1,5 @@
 use crate::application::dto::sign_in::SignInError;
-use crate::application::integration::service::token_service::TokenService;
+use crate::application::integration::service::token_service::{GoogleIdentity, TokenService};
 use app_core::domain::error::ClickCareError;
 use async_trait::async_trait;
 use jsonwebtoken_google2::{Parser, ParserError};
@@ -10,6 +10,9 @@ use std::sync::OnceLock;
 #[derive(Deserialize)]
 struct GoogleIdTokenClaims {
     email: String,
+    sub: Option<String>,
+    #[serde(default)]
+    email_verified: bool,
 }
 
 pub struct TokenServiceImpl {
@@ -27,7 +30,7 @@ impl TokenServiceImpl {
 
 #[async_trait]
 impl TokenService for TokenServiceImpl {
-    async fn validate_and_extract_email(&self, id_token: &str) -> Result<String, SignInError> {
+    async fn validate_identity(&self, id_token: &str) -> Result<GoogleIdentity, SignInError> {
         let id_token = id_token.trim();
         let token_segments: Vec<&str> = id_token.split('.').collect();
         if token_segments.len() != 3
@@ -62,8 +65,8 @@ fn build_parser(google_client_id: &str) -> Parser {
     Parser::new(google_client_id)
 }
 
-/// Verifica firma, audiencia, emisor y expiración del token, y devuelve su `email`.
-async fn verify_id_token(parser: &Parser, id_token: &str) -> Result<String, SignInError> {
+/// Verifica firma, audiencia, emisor y expiración del token, y devuelve su cuenta.
+async fn verify_id_token(parser: &Parser, id_token: &str) -> Result<GoogleIdentity, SignInError> {
     let claims = parser
         .parse::<GoogleIdTokenClaims>(id_token)
         .await
@@ -78,7 +81,11 @@ async fn verify_id_token(parser: &Parser, id_token: &str) -> Result<String, Sign
             }
         })?;
 
-    Ok(claims.email)
+    Ok(GoogleIdentity {
+        email: claims.email,
+        subject: claims.sub,
+        email_verified: claims.email_verified,
+    })
 }
 
 #[cfg(test)]
@@ -94,9 +101,9 @@ mod tests {
     async fn accepts_valid_token_without_optional_google_claims() {
         let (id_token, parser, _server) = setup(&TokenClaims::new());
 
-        let email = verify_id_token(&parser, &id_token).await;
+        let identity = verify_id_token(&parser, &id_token).await;
 
-        assert!(matches!(email, Ok(email) if email == EMAIL));
+        assert!(matches!(identity, Ok(identity) if identity.email == EMAIL));
     }
 
     #[tokio::test]

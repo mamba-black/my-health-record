@@ -11,6 +11,26 @@ use uuid::Uuid;
 /// Comprueba el horario nuevo contra los del mismo médico en otras clínicas de su red.
 pub type OverlapCheck<'a> = &'a (dyn Fn(&[Schedule]) -> Result<(), SchedulingError> + Sync);
 
+/// Citas creadas, solo como totales.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CreatedAppointments {
+    pub in_clinic: u32,
+    pub in_network: u32,
+}
+
+/// Uso de la agenda para quien opera la plataforma: nunca devuelve citas.
+#[async_trait]
+pub trait AppointmentUsage: Send + Sync {
+    /// Citas creadas en `[from, to)`: reservas y sobrecupos, también las canceladas.
+    async fn created_between(
+        &self,
+        network_id: &Uuid,
+        organization_id: &Uuid,
+        from: Instant,
+        to: Instant,
+    ) -> Result<CreatedAppointments, SchedulingError>;
+}
+
 #[async_trait]
 pub trait ScheduleRepository: Send + Sync {
     /// Horario del médico en la clínica.

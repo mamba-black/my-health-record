@@ -1,0 +1,105 @@
+//! Puertos hacia el exterior.
+
+use crate::domain::clinic::{Clinic, ClinicActivity, ClinicOwner, ClinicSearch};
+use crate::domain::error::PlatformError;
+use app_core::domain::access::ClinicStatus;
+use app_core::domain::audit::AuditEvent;
+use async_trait::async_trait;
+use uuid::Uuid;
+
+/// Cuenta de Google con el correo verificado.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GoogleAccount {
+    pub subject: String,
+    pub email: String,
+}
+
+/// Valida el `id_token` de Google. Lo implementa `bin/clickcare` con el verificador
+/// del contexto `user`, así este crate no depende de él.
+#[async_trait]
+pub trait GoogleAccountVerifier: Send + Sync {
+    /// Falla con [`PlatformError::SignInRejected`] si el token o el correo no son válidos.
+    async fn verify(&self, id_token: &str) -> Result<GoogleAccount, PlatformError>;
+}
+
+/// Segundo factor recién creado.
+pub struct Enrollment {
+    /// `otpauth://…` para la app de autenticación. Contiene el secreto: se muestra una
+    /// sola vez y nunca se registra en el log.
+    pub uri: String,
+    pub encrypted_secret: Vec<u8>,
+}
+
+/// Códigos temporales de segundo factor.
+pub trait SecondFactor: Send + Sync {
+    fn enroll(&self, operator_id: &Uuid, email: &str) -> Result<Enrollment, PlatformError>;
+
+    /// Paso de tiempo al que corresponde `code`, si es válido en `now`.
+    fn matching_step(
+        &self,
+        operator_id: &Uuid,
+        encrypted_secret: &[u8],
+        code: &str,
+        now: jiff::Timestamp,
+    ) -> Result<Option<i64>, PlatformError>;
+}
+
+/// Sesión de un operador. No se renueva: al vencer, vuelve a ingresar.
+#[derive(Clone, PartialEq, Eq)]
+pub struct OperatorSession {
+    pub token: String,
+    /// Vencimiento en segundos Unix.
+    pub expires_at: i64,
+}
+
+pub trait OperatorSessions: Send + Sync {
+    fn issue(
+        &self,
+        operator_id: &Uuid,
+        now: jiff::Timestamp,
+    ) -> Result<OperatorSession, PlatformError>;
+
+    /// Operador del token. Falla con [`PlatformError::Unauthenticated`].
+    fn verify(&self, token: &str) -> Result<Uuid, PlatformError>;
+}
+
+/// Clínicas de todas las redes. Lo implementa `bin/clickcare` sobre `administration`,
+/// `user` y `scheduling`.
+///
+/// Cada cambio se guarda junto con su evento, y falla con [`PlatformError::Conflict`]
+/// si la clínica ya no está como en `clinic`.
+#[async_trait]
+pub trait ClinicAdministration: Send + Sync {
+    async fn search(&self, search: &ClinicSearch) -> Result<Vec<Clinic>, PlatformError>;
+
+    async fn find(&self, id: &Uuid) -> Result<Option<Clinic>, PlatformError>;
+
+    async fn owner(&self, clinic: &Clinic) -> Result<Option<ClinicOwner>, PlatformError>;
+
+    async fn activity(
+        &self,
+        clinic: &Clinic,
+        now: jiff::Timestamp,
+    ) -> Result<ClinicActivity, PlatformError>;
+
+    async fn suspend(
+        &self,
+        clinic: &Clinic,
+        reason: &str,
+        event: &AuditEvent,
+    ) -> Result<(), PlatformError>;
+
+    async fn reactivate(
+        &self,
+        clinic: &Clinic,
+        restored: ClinicStatus,
+        event: &AuditEvent,
+    ) -> Result<(), PlatformError>;
+
+    async fn set_domain(
+        &self,
+        clinic: &Clinic,
+        domain: Option<&str>,
+        event: &AuditEvent,
+    ) -> Result<(), PlatformError>;
+}

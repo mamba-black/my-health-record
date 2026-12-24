@@ -15,6 +15,8 @@ test-support = ["user/test-support"]
 app_core.workspace = true
 administration.workspace = true
 scheduling.workspace = true
+platform.workspace = true
+subscription.workspace = true
 jiff.workspace = true
 async-trait.workspace = true
 lettre.workspace = true
@@ -71,6 +73,7 @@ base64.workspace = true
 tonic-prost-build.workspace = true
 
 [dev-dependencies]
+data-encoding.workspace = true
 user = { workspace = true, features = ["test-support"] }
 rstest.workspace = true
 rstest-bdd.workspace = true

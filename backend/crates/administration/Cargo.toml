@@ -12,6 +12,7 @@ doctest = false
 
 [dependencies]
 app_core = { path = "../core", package = "core" }
+audit_writer = { path = "../audit_writer" }
 thiserror.workspace = true
 async-trait.workspace = true
 serde.workspace = true

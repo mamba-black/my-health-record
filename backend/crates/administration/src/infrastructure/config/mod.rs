@@ -4,11 +4,13 @@ use crate::application::root_organization::RootOrganizationUseCase;
 use crate::application::state::AdministrationState;
 use crate::domain::clinical_network::clinical_network_repository::ClinicalNetworkRepository;
 use crate::domain::membership::membership_repository::MembershipRepository;
+use crate::domain::organization::clinic_operation_repository::ClinicOperationRepository;
 use crate::domain::organization::organization_repository::OrganizationRepository;
 use crate::domain::patient::patient_link_repository::PatientLinkRepository;
 use crate::domain::patient::patient_repository::PatientRepository;
 use crate::domain::practitioner::practitioner_repository::PractitionerRepository;
 use crate::infrastructure::entrypoint::subscriber::user_created_handler::handle_user_created_event;
+use crate::infrastructure::repository::clinic_operation_repository_impl::ClinicOperationRepositoryImpl;
 use crate::infrastructure::repository::clinical_network_repository_impl::{
     ClinicalNetworkRecord, ClinicalNetworkRepositoryImpl,
 };
@@ -73,6 +75,8 @@ pub struct DI {
     pub root_organization_use_case: Arc<RootOrganizationUseCase>,
     /// Vínculos de pacientes registrados sin cuenta (los usa la agenda).
     pub patient_links: Arc<dyn PatientLinkRepository>,
+    /// Clínicas de todas las redes, solo para quien opera la plataforma.
+    pub clinic_operations: Arc<dyn ClinicOperationRepository>,
 }
 
 // ─── Constructores ───────────────────────────────────────────────────────────
@@ -94,7 +98,10 @@ pub async fn new(
 
     let storage = build_event_storage(&database_url).await?;
     let (state, db) = build_state(&database_url, person_links).await?;
-    let patient_links: Arc<dyn PatientLinkRepository> = Arc::new(PatientLinkRepositoryImpl { db });
+    let patient_links: Arc<dyn PatientLinkRepository> =
+        Arc::new(PatientLinkRepositoryImpl { db: db.clone() });
+    let clinic_operations: Arc<dyn ClinicOperationRepository> =
+        Arc::new(ClinicOperationRepositoryImpl { db });
 
     let create_clinic_use_case = Arc::new(CreateClinicUseCaseImpl {
         state: state.clone(),
@@ -112,6 +119,7 @@ pub async fn new(
         membership_use_cases,
         root_organization_use_case,
         patient_links,
+        clinic_operations,
     })
 }
 

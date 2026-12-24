@@ -1,9 +1,9 @@
 Project ClickCare {
   database_type: 'PostgreSQL'
   Note: '''
-    Esquema consolidado de ClickCare (migraciones V1 a V12).
+    Esquema consolidado de ClickCare (migraciones V1 a V15).
     Arquitectura multi-tenant por red clínica (network_id) y clínica (organization_id),
-    organizada en tres contextos acotados: identity, administration y scheduling.
+    organizada en cinco contextos acotados: identity, administration, scheduling, subscription y platform.
     Modelado alineado a HL7 FHIR R4.
     Nota: todas las columnas de auditoría fueron migradas a TIMESTAMPTZ en V9.
     Extensión requerida: btree_gist (para exclusión de solapamientos en scheduling).
@@ -113,6 +113,11 @@ Table administration.organization {
   timezone text [not null, default: 'America/Lima']
   address varchar(300)
   custom_domain text [unique, note: 'Dominio propio en minúsculas']
+
+  // Suspensión por el operador de la plataforma (V14)
+  suspended_from_status varchar(20) [note: 'PENDING_SETUP | ACTIVE: estado al que vuelve al reactivarse']
+  suspended_at timestamptz
+  suspension_reason text
 
   created_at timestamptz [default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [default: `CURRENT_TIMESTAMP`]
@@ -319,6 +324,111 @@ Table scheduling.reminder {
 // Agrupación visual por Bounded Context
 // ============================================================================
 
+// ============================================================================
+// Bounded Context: subscription (V14)
+// ============================================================================
+
+Table subscription.network_subscription {
+  network_id uuid [pk, note: 'Ref lógica a administration.clinical_network.id. Un trigger crea la fila con cada red']
+  plan varchar(20) [not null, default: 'FREE', note: 'FREE | AGENDA | CLINIC']
+  contracted_practitioners integer [not null, default: 1, note: 'CHECK >= 1']
+  courtesy_through date [note: 'Último día de servicio sin pago. Obligatorio si plan <> FREE']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Note: 'Lo que contrata cada red. La etapa de impago se calcula, no se guarda.'
+}
+
+Table subscription.payment {
+  id uuid [pk]
+  network_id uuid [not null, note: 'Ref lógica a administration.clinical_network.id']
+  amount_cents bigint [not null, note: 'CHECK > 0']
+  currency char(3) [not null, default: 'PEN']
+  method varchar(20) [not null, note: 'TRANSFER | YAPE | PLIN | CASH | OTHER']
+  reference text [not null]
+  paid_on date [not null]
+  period_start date [not null]
+  period_end date [not null, note: 'Inclusive. CHECK >= period_start']
+  registered_by uuid [not null, note: 'Ref lógica a platform.operator.id']
+  created_at timestamptz [not null, default: `now()`]
+  voided_at timestamptz
+  voided_by uuid
+  void_reason text
+
+  indexes {
+    network_id [name: 'idx_payment_network']
+    (method, reference) [unique, name: 'uq_payment_method_reference', note: 'Índice único parcial: WHERE voided_at IS NULL']
+  }
+
+  Note: 'Pagos registrados a mano. No se editan: se anulan.'
+}
+
+Table subscription.monthly_usage {
+  network_id uuid [not null]
+  month date [not null, note: 'Primer día del mes en hora de Lima']
+  appointments integer [not null, note: 'La incrementa subscription.consume_appointment']
+
+  indexes {
+    (network_id, month) [pk]
+  }
+}
+
+Table subscription.notice {
+  network_id uuid [not null]
+  covered_through date [not null]
+  kind varchar(30) [not null]
+  created_at timestamptz [not null, default: `now()`]
+  sent_at timestamptz
+
+  indexes {
+    (network_id, covered_through, kind) [pk]
+  }
+
+  Note: 'Avisos de vencimiento al dueño, una sola vez por vencimiento.'
+}
+
+// ============================================================================
+// Bounded Context: platform (V14)
+// ============================================================================
+
+Table platform.operator {
+  id uuid [pk]
+  email text [not null, unique, note: 'En minúsculas']
+  google_sub text [unique, note: 'Se fija en el primer ingreso']
+  totp_secret_encrypted bytea
+  totp_last_step bigint
+  failed_attempts integer [not null, default: 0]
+  first_failed_at timestamptz
+  locked_until timestamptz
+  active boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Note: 'Operadores de ClickCare. No son cuentas de identity ni pertenecen a una red.'
+}
+
+Table platform.audit_event {
+  id uuid [pk]
+  actor_type varchar(20) [not null, note: 'OPERATOR | OWNER | CLI']
+  actor_id uuid [note: 'NULL solo si actor_type = CLI']
+  operation varchar(60) [not null]
+  network_id uuid
+  organization_id uuid
+  reason text
+  before jsonb
+  after jsonb
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    created_at [name: 'idx_audit_event_created']
+    (organization_id, created_at) [name: 'idx_audit_event_organization']
+    (network_id, created_at) [name: 'idx_audit_event_network']
+    (actor_id, created_at) [name: 'idx_audit_event_actor']
+  }
+
+  Note: 'Solo inserciones: un trigger rechaza UPDATE, DELETE y TRUNCATE. Se inserta con platform.record_audit (V15) en la transacción del cambio.'
+}
+
 TableGroup identity {
   identity.user_account
   identity.person_link
@@ -339,6 +449,18 @@ TableGroup scheduling {
   scheduling.schedule_exception
   scheduling.appointment
   scheduling.reminder
+}
+
+TableGroup subscription {
+  subscription.network_subscription
+  subscription.payment
+  subscription.monthly_usage
+  subscription.notice
+}
+
+TableGroup platform {
+  platform.operator
+  platform.audit_event
 }
 
 // ============================================================================
@@ -379,3 +501,6 @@ Ref fk_reminder_appointment: scheduling.reminder.appointment_id - scheduling.app
 // Ref: scheduling.appointment.practitioner_user_id > identity.user_account.id
 // Ref: scheduling.appointment.patient_id > administration.patient.id
 // Ref: scheduling.reminder.network_id > administration.clinical_network.id
+// Ref: subscription.network_subscription.network_id - administration.clinical_network.id
+// Ref: subscription.payment.network_id > administration.clinical_network.id
+// Ref: subscription.payment.registered_by > platform.operator.id

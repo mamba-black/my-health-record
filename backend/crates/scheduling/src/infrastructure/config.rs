@@ -1,7 +1,9 @@
 //! Conexión y repositorios del contexto de agenda.
 
 use crate::domain::error::SchedulingError;
-use crate::domain::repository::{AppointmentRepository, ReminderRepository, ScheduleRepository};
+use crate::domain::repository::{
+    AppointmentRepository, AppointmentUsage, ReminderRepository, ScheduleRepository,
+};
 use crate::infrastructure::repository::{
     PgAppointmentRepository, PgReminderRepository, PgScheduleRepository,
 };
@@ -14,6 +16,7 @@ pub struct Repositories {
     pub schedules: Arc<dyn ScheduleRepository>,
     pub appointments: Arc<dyn AppointmentRepository>,
     pub reminders: Arc<dyn ReminderRepository>,
+    pub usage: Arc<dyn AppointmentUsage>,
 }
 
 /// Abre su propia conexión: la agenda no comparte pool con otros contextos.
@@ -30,6 +33,7 @@ pub async fn repositories(database_url: &str) -> Result<Repositories, Scheduling
     Ok(Repositories {
         schedules: Arc::new(PgScheduleRepository { db: db.clone() }),
         appointments: Arc::new(PgAppointmentRepository { db: db.clone() }),
+        usage: Arc::new(PgAppointmentRepository { db: db.clone() }),
         reminders: Arc::new(PgReminderRepository { db }),
     })
 }

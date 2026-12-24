@@ -1,0 +1,31 @@
+use app_core::domain::error::ClickCareError;
+use thiserror::Error;
+
+/// Errores de la suscripción.
+#[derive(Debug, Error)]
+pub enum SubscriptionError {
+    #[error("El monto debe ser mayor que cero")]
+    InvalidAmount,
+    #[error("El pago necesita una referencia")]
+    EmptyReference,
+    #[error("El periodo termina antes de empezar")]
+    InvalidPeriod,
+    #[error("Ya hay un pago vigente con ese medio y esa referencia")]
+    DuplicateReference,
+    #[error("Indica el motivo del cambio")]
+    EmptyReason,
+    #[error("El pago ya está anulado")]
+    AlreadyVoided,
+    #[error("El pago no existe")]
+    PaymentNotFound,
+    #[error("La red clínica no existe")]
+    NetworkNotFound,
+    #[error("El plan Clínica aún no está disponible")]
+    PlanNotAvailable,
+    #[error("Los médicos contratados deben ser entre 1 y {0}")]
+    InvalidPractitioners(u32),
+    #[error("Alguien cambió la suscripción mientras tanto. Vuelve a cargarla")]
+    Conflict,
+    #[error(transparent)]
+    Unknown(#[from] ClickCareError),
+}

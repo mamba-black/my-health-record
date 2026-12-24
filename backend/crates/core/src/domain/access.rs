@@ -606,8 +606,9 @@ fn required_membership<'a>(
 fn allowed_clinic_statuses(action: ProtectedAction) -> &'static [ClinicStatus] {
     use ProtectedAction as A;
     match action {
-        A::CreateClinic | A::JoinClinic => &[],
-        A::ConfigureClinic
+        A::CreateClinic => &[],
+        A::JoinClinic
+        | A::ConfigureClinic
         | A::InviteStaff
         | A::SuspendMember
         | A::ConfirmLicense
@@ -747,7 +748,10 @@ mod tests {
         Err(AccessDenied::Forbidden))]
     // Médico
     #[case::unirse_ok(A::JoinClinic, fields(&[F::GivenName]),
-        vec![membership(Practitioner, Invited, false)], None, Ok(()))]
+        vec![membership(Practitioner, Invited, false)], Some(PendingSetup), Ok(()))]
+    #[case::unirse_a_una_clinica_suspendida(A::JoinClinic, fields(&[F::GivenName]),
+        vec![membership(Practitioner, Invited, false)], Some(ClinicStatus::Suspended),
+        Err(AccessDenied::ClinicNotActive))]
     #[case::unirse_sin_invitacion(A::JoinClinic, fields(&[F::GivenName]),
         vec![membership(Practitioner, Active, false)], None, Err(AccessDenied::Forbidden))]
     #[case::activar_perfil_ok(A::ActivatePractitioner, all_person_fields(),

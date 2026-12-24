@@ -32,6 +32,17 @@ use uuid::Uuid;
 /// incluso entre procesos; dentro del mismo proceso se invalida al instante.
 const MEMBERSHIP_CACHE_TTL: Duration = Duration::from_secs(5);
 
+/// Token de `authorization: Bearer <token>`.
+pub fn bearer_token(metadata: &MetadataMap) -> Result<&str, Status> {
+    metadata
+        .get("authorization")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .map(str::trim)
+        .filter(|token| !token.is_empty())
+        .ok_or_else(|| Status::unauthenticated("Inicia sesión para continuar"))
+}
+
 /// Valida el token de sesión de una llamada.
 #[derive(Clone)]
 pub struct Authenticator {
@@ -46,13 +57,7 @@ impl Authenticator {
     /// Identidad de la sesión. Sin credencial válida responde `UNAUTHENTICATED` sin
     /// revelar nada del recurso pedido.
     pub fn authenticate(&self, metadata: &MetadataMap) -> Result<SessionClaims, Status> {
-        let token = metadata
-            .get("authorization")
-            .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.strip_prefix("Bearer "))
-            .map(str::trim)
-            .filter(|token| !token.is_empty())
-            .ok_or_else(|| Status::unauthenticated("Inicia sesión para continuar"))?;
+        let token = bearer_token(metadata)?;
         self.session_service
             .verify_access(token)
             .map_err(|error| match error {

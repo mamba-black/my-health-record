@@ -1,0 +1,17 @@
+[package]
+name = "audit_writer"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+app_core = { path = "../core", package = "core" }
+serde_json.workspace = true
+toasty.workspace = true
+tracing.workspace = true

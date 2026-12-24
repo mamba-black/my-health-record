@@ -8,7 +8,8 @@ use crate::domain::calendar::{Instant, format_local_time, parse_local_time};
 use crate::domain::error::SchedulingError;
 use crate::domain::reminder::{Reminder, ReminderStatus};
 use crate::domain::repository::{
-    AppointmentRepository, ClaimedReminder, OverlapCheck, ReminderRepository, ScheduleRepository,
+    AppointmentRepository, AppointmentUsage, ClaimedReminder, CreatedAppointments, OverlapCheck,
+    ReminderRepository, ScheduleRepository,
 };
 use crate::domain::schedule::{Schedule, ScheduleException, TimeBlock};
 use app_core::domain::error::ClickCareError;
@@ -479,6 +480,43 @@ async fn load_appointments(
     .into_iter()
     .map(map_appointment)
     .collect()
+}
+
+#[async_trait]
+impl AppointmentUsage for PgAppointmentRepository {
+    async fn created_between(
+        &self,
+        network_id: &Uuid,
+        organization_id: &Uuid,
+        from: Instant,
+        to: Instant,
+    ) -> Result<CreatedAppointments, SchedulingError> {
+        let mut row = query(
+            &mut self.db.clone(),
+            "select count(*) filter (where organization_id = $2), count(*) \
+             from scheduling.appointment \
+             where network_id = $1 and created_at >= $3 and created_at < $4",
+            vec![
+                (*network_id).into(),
+                (*organization_id).into(),
+                from.into(),
+                to.into(),
+            ],
+            vec![Type::I64, Type::I64],
+        )
+        .await?
+        .pop()
+        .ok_or_else(|| db_error("Error al contar las citas", "sin filas"))?;
+        let mut count = || {
+            row.i64().and_then(|count| {
+                u32::try_from(count).map_err(|error| db_error("Error al contar las citas", error))
+            })
+        };
+        Ok(CreatedAppointments {
+            in_clinic: count()?,
+            in_network: count()?,
+        })
+    }
 }
 
 #[async_trait]

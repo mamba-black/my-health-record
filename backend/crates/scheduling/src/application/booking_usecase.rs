@@ -7,7 +7,7 @@ use crate::domain::calendar::{Instant, plus_hours};
 use crate::domain::error::SchedulingError;
 use crate::domain::reminder::{Reminder, ReminderStatus, due_at};
 use crate::domain::schedule::Availability;
-use app_core::domain::access::{AccessDenied, ProtectedAction, RequestContext};
+use app_core::domain::access::{AccessDenied, ClinicStatus, ProtectedAction, RequestContext};
 use tracing::{info, warn};
 use uuid::Uuid;
 
@@ -350,6 +350,11 @@ impl BookingUseCases {
         start: Instant,
     ) -> Result<Appointment, SchedulingError> {
         let (mut appointment, clinic) = self.actionable(ctx, appointment_id).await?;
+        // El paciente actúa sobre su cita sin pasar por `authorize`: puede cancelarla en
+        // una clínica suspendida, pero no tomar otro cupo.
+        if clinic.status != ClinicStatus::Active {
+            return Err(AccessDenied::ClinicNotActive.into());
+        }
         if appointment.is_walk_in() {
             return Err(SchedulingError::WalkInNotAllowed);
         }

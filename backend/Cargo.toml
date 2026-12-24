@@ -9,6 +9,8 @@ members = [
     "crates/clinic",
     "crates/clinic_admin",
     "crates/scheduling",
+    "crates/subscription",
+    "crates/platform",
 ]
 
 [workspace.package]
@@ -29,6 +31,8 @@ clinic = { path = "crates/clinic" }
 clinic_admin = { path = "crates/clinic_admin" }
 patient = { path = "crates/patient" }
 scheduling = { path = "crates/scheduling" }
+subscription = { path = "crates/subscription" }
+platform = { path = "crates/platform" }
 
 chrono = "0.4.45"
 bon = "3.9.3"
@@ -88,6 +92,9 @@ prost-types = "0.14.4"
 
 jsonwebtoken = { version = "11.1.0", features = ["rust_crypto"] }
 jsonwebtoken-google2 = "0.3.0"
+# HMAC-SHA1 y AES-256-GCM del segundo factor de los operadores.
+ring = "0.17.14"
+data-encoding = "2.11"
 
 
 ## =============================

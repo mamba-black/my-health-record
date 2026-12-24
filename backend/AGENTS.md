@@ -318,6 +318,9 @@ Leyenda de estado: ✅ implementado · 🚧 andamiaje (miembro del workspace, si
 | **Clínica**                   | `backend/crates/clinic`         | 🚧     | `Organization` (solapa con `administration`)                                                       | [backend/crates/clinic/AGENTS.md](crates/clinic/AGENTS.md)                 |
 | **Administración de Clínica** | `backend/crates/clinic_admin`   | 🚧     | Rol de administrador (solapa con `user.is_owner`)                                                  | [backend/crates/clinic_admin/AGENTS.md](crates/clinic_admin/AGENTS.md)     |
 | **Reserva de Citas**          | `backend/crates/scheduling`     | ✅     | `Schedule`, `Slot`, `Appointment`                                                                  | [backend/crates/scheduling/AGENTS.md](crates/scheduling/AGENTS.md)         |
+| **Suscripciones**             | `backend/crates/subscription`   | ✅     | N/A: planes, pagos y etapas de cada red                                                            | [backend/crates/subscription/AGENTS.md](crates/subscription/AGENTS.md)     |
+| **Operación de la Plataforma**| `backend/crates/platform`       | ✅     | N/A: operadores, administración de clínicas y auditoría                                              | [backend/crates/platform/AGENTS.md](crates/platform/AGENTS.md)             |
+| **Escritura de Auditoría**    | `backend/crates/audit_writer`   | ✅     | N/A: infraestructura compartida                                                                    | [backend/crates/audit_writer/AGENTS.md](crates/audit_writer/AGENTS.md)     |
 | **Historia Clínica**          | `backend/crates/clinical`       | 📄     | `Encounter`, `Condition`, `AllergyIntolerance`, `CarePlan`, `MedicationRequest`, `Questionnaire`   | [backend/crates/clinical/AGENTS.md](crates/clinical/AGENTS.md)             |
 | **Laboratorio e Imágenes**    | `backend/crates/diagnostics`    | 📄     | `ServiceRequest`, `Observation`, `DiagnosticReport`, `ImagingStudy`, `Specimen`                    | [backend/crates/diagnostics/AGENTS.md](crates/diagnostics/AGENTS.md)       |
 | **Farmacia e Insumos**        | `backend/crates/pharmacy`       | 📄     | `Medication`, `MedicationDispense`, `MedicationAdministration`, `SupplyRequest` / `SupplyDelivery` | [backend/crates/pharmacy/AGENTS.md](crates/pharmacy/AGENTS.md)             |
@@ -475,7 +478,14 @@ cargo clippy --workspace -- -D warnings
 ## 7. Entorno e Infraestructura Local
 
 * **Sesión**: `SESSION_SECRET` firma los tokens de sesión (definirla fuera de desarrollo); `SESSION_ACCESS_TTL_SECS` y `SESSION_REFRESH_TTL_SECS` ajustan su vida.
+* **Operadores de la plataforma** (`crates/platform`): `PLATFORM_SESSION_SECRET` (mínimo 32 caracteres, distinta de `SESSION_SECRET`) firma sus sesiones y `PLATFORM_TOTP_KEY` (32 bytes en base64) cifra sus segundos factores. Van juntas: sin ninguna, el servidor arranca sin esas APIs; con una sola, no arranca. Se generan con `openssl rand -hex 32` y `openssl rand -base64 32`. `PLATFORM_ALLOWED_HOSTS` lista los hosts que atienden esas APIs (`admin.clickcare.pe`); sin definir, solo responden en `localhost`. El proxy debe conservar el host original. Se compara el host al que se pide la API, no el de la página: el panel debe pedirla a su propio host, no a uno común con las clínicas (`VITE_PLATFORM_API_URL`). Para dar de alta al primer operador:
+  1. Definir ambas claves en `backend/.env` y arrancar el servidor una vez, para que aplique las migraciones.
+  2. Ejecutar `cargo run -p clickcare -- operator add correo@ejemplo.com` con el correo de su cuenta de Google. El comando muestra **una sola vez** el enlace `otpauth://` para la app de autenticación.
+  3. Para retirarlo, `operator disable <correo>`; si pierde su dispositivo, `operator reset-totp <correo>`.
 * **Variable requerida**: `DATABASE_URL` (URL de conexión a PostgreSQL), cargada desde `.env` vía `dotenvy`. `PG_URL` se acepta como respaldo. Si ninguna está definida, el DI cae al valor por defecto `postgres://user:password@localhost:5432`.
+* **Pooler de conexiones** (Neon con `-pooler`, PgBouncer): puede entregar conexiones con un `search_path` anterior a la última migración.
+  * Toasty no califica las tablas de un `Model` con su esquema. En un esquema nuevo no uses `Model`: escribe SQL con el esquema (`platform.operator`), como `scheduling`, `platform` y `subscription`.
+  * `user` y `administration` sí usan `Model` y dependen del `search_path` que fija V1. Si tras crear la base responden «relation … does not exist» por el pooler, usa la conexión directa (el host sin `-pooler`).
 * **Recordatorios de citas** (`crates/scheduling`):
   * `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` y `SMTP_FROM` configuran el correo (lettre, STARTTLS). **Sin `SMTP_HOST` no se envía correo**: los avisos solo se registran en el log, sin datos personales (desarrollo y pruebas).
   * `REMINDER_LEAD_HOURS` (24 por defecto): anticipación del aviso.

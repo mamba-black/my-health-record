@@ -31,6 +31,10 @@ pub struct OrganizationRecord {
     pub timezone: String,
     pub address: Option<String>,
     pub custom_domain: Option<String>,
+    // Solo los escribe `ClinicOperationRepositoryImpl`.
+    pub suspended_from_status: Option<String>,
+    pub suspended_at: Option<jiff::Timestamp>,
+    pub suspension_reason: Option<String>,
     #[auto]
     pub created_at: jiff::Timestamp,
     #[update(jiff::Timestamp::now())]
@@ -166,20 +170,34 @@ impl OrganizationRepository for OrganizationRepositoryImpl {
     }
 
     async fn update_setup(&self, organization: &Organization) -> Result<(), ClickCareError> {
-        OrganizationRecord::filter_by_id(organization.id)
-            .update()
-            .status(organization.status.code().to_string())
-            .active(organization.status == ClinicStatus::Active)
-            .tax_id(non_empty(organization.tax_id.clone()))
-            .legal_name(non_empty(organization.legal_name.clone()))
-            .trade_name(non_empty(organization.trade_name.clone()))
-            .ipress_code(non_empty(organization.ipress_code.clone()))
-            .exec(&mut self.db.clone())
-            .await
-            .map_err(db_error(format!(
-                "Error al actualizar la organización id={}",
+        // SQL crudo por necesidad: hacen falta las filas afectadas. El estado viene de una
+        // lectura anterior, así que no debe pisar una suspensión hecha mientras tanto.
+        let text = |value: &Option<String>| value.clone().unwrap_or_default();
+        let updated = toasty::sql::statement(
+            "update administration.organization \
+             set status = $2, active = ($2 = 'ACTIVE'), tax_id = nullif($3, ''), \
+                 legal_name = nullif($4, ''), trade_name = nullif($5, ''), \
+                 ipress_code = nullif($6, ''), updated_at = now() \
+             where id = $1 and status <> 'SUSPENDED'",
+        )
+        .bind(organization.id)
+        .bind(organization.status.code().to_string())
+        .bind(text(&organization.tax_id))
+        .bind(text(&organization.legal_name))
+        .bind(text(&organization.trade_name))
+        .bind(text(&organization.ipress_code))
+        .exec(&mut self.db.clone())
+        .await
+        .map_err(db_error(format!(
+            "Error al actualizar la organización id={}",
+            organization.id
+        )))?;
+        if updated != 1 {
+            return Err(ClickCareError::generic(format!(
+                "La organización id={} no existe o fue suspendida mientras se actualizaba",
                 organization.id
-            )))?;
+            )));
+        }
         Ok(())
     }
 }

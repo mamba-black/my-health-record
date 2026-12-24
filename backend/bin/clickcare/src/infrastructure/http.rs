@@ -7,6 +7,7 @@
 //! | `CLICKCARE_HOST` | `127.0.0.1` | Interfaz de escucha. En un contenedor, `0.0.0.0`. |
 //! | `CLICKCARE_PORT` | `50051` | Puerto de escucha. |
 //! | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Orígenes del navegador permitidos, separados por comas. Admite un comodín de subdominio: `https://*.clickcare.pe`. |
+//! | `PLATFORM_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Hosts que atienden las APIs de operadores, separados por comas y sin puerto (`admin.clickcare.pe`). |
 //! | `QUEUE_BOARD_USER` / `QUEUE_BOARD_PASSWORD` | — | Credenciales del tablero de colas (apalis-board). Sin ambas, el tablero no se publica. |
 
 use apalis_board::axum::ui::ServeUI;
@@ -20,6 +21,9 @@ use base64::engine::general_purpose::STANDARD;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
+/// Rutas gRPC de los operadores.
+const PLATFORM_API_PREFIXES: [&str; 2] = ["/grpc.PlatformAuthApi/", "/grpc.PlatformAdminApi/"];
+
 const DEFAULT_HOST: &str = "127.0.0.1";
 const DEFAULT_PORT: u16 = 50051;
 const DEFAULT_ORIGIN: &str = "http://localhost:5173";
@@ -32,19 +36,27 @@ pub struct HttpConfig {
     pub addr: SocketAddr,
     pub cors: CorsPolicy,
     pub queue_board: Option<BoardCredentials>,
+    pub platform_hosts: PlatformHosts,
 }
 
 impl HttpConfig {
     /// Lee la configuración del entorno; falla si la dirección o un origen son inválidos.
     pub fn from_env() -> Result<Self, ClickCareError> {
         let var = |name: &str| std::env::var(name).ok().filter(|v| !v.trim().is_empty());
-        Self::from_values(
+        let config = Self::from_values(
             var("CLICKCARE_HOST").as_deref(),
             var("CLICKCARE_PORT").as_deref(),
             var("CORS_ALLOWED_ORIGINS").as_deref(),
             var("QUEUE_BOARD_USER").as_deref(),
             var("QUEUE_BOARD_PASSWORD").as_deref(),
-        )
+        )?;
+        Ok(match var("PLATFORM_ALLOWED_HOSTS") {
+            Some(hosts) => Self {
+                platform_hosts: PlatformHosts::parse(&hosts)?,
+                ..config
+            },
+            None => config,
+        })
     }
 
     fn from_values(
@@ -77,8 +89,73 @@ impl HttpConfig {
             addr: SocketAddr::new(host, port),
             cors,
             queue_board,
+            platform_hosts: PlatformHosts::default(),
         })
     }
+}
+
+/// Hosts que atienden las APIs de operadores. Es una defensa adicional: quien autoriza
+/// es la sesión. Sin configurar, solo responden en la propia máquina.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlatformHosts(Vec<String>);
+
+impl Default for PlatformHosts {
+    fn default() -> Self {
+        Self(vec!["localhost".to_string(), "127.0.0.1".to_string()])
+    }
+}
+
+impl PlatformHosts {
+    pub fn parse(list: &str) -> Result<Self, ClickCareError> {
+        let hosts: Vec<String> = list
+            .split(',')
+            .map(|host| host.trim().to_ascii_lowercase())
+            .filter(|host| !host.is_empty())
+            .collect();
+        let valid = !hosts.is_empty() && hosts.iter().all(|host| host.split('.').all(is_dns_label));
+        if valid {
+            Ok(Self(hosts))
+        } else {
+            Err(ClickCareError::generic(
+                "PLATFORM_ALLOWED_HOSTS debe ser una lista de hosts sin protocolo ni puerto",
+            ))
+        }
+    }
+
+    /// El host de la petición: `:authority` en HTTP/2, `Host` en HTTP/1.1.
+    fn accepts(&self, request: &Request) -> bool {
+        let authority = request
+            .uri()
+            .authority()
+            .map(|authority| authority.as_str());
+        let header = request
+            .headers()
+            .get(header::HOST)
+            .and_then(|host| host.to_str().ok());
+        authority.or(header).is_some_and(|host| {
+            let name = host.rsplit_once(':').map_or(host, |(name, _port)| name);
+            self.0
+                .iter()
+                .any(|allowed| allowed.eq_ignore_ascii_case(name))
+        })
+    }
+}
+
+/// Rechaza las APIs de operadores fuera de sus hosts.
+async fn require_platform_host(
+    State(hosts): State<Arc<PlatformHosts>>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let is_platform = PLATFORM_API_PREFIXES
+        .iter()
+        .any(|prefix| request.uri().path().starts_with(prefix));
+    if is_platform && !hosts.accepts(&request) {
+        tracing::warn!("API de plataforma rechazada: el host no está en PLATFORM_ALLOWED_HOSTS");
+        return tonic::Status::permission_denied("Esta dirección no atiende a operadores")
+            .into_http();
+    }
+    next.run(request).await
 }
 
 /// Origen permitido: exacto o con comodín de subdominio (`https://*.dominio`).
@@ -233,6 +310,10 @@ pub fn build_app(
     }
 
     app.layer(axum::middleware::from_fn_with_state(
+        Arc::new(config.platform_hosts.clone()),
+        require_platform_host,
+    ))
+    .layer(axum::middleware::from_fn_with_state(
         Arc::new(config.cors.clone()),
         cors_middleware,
     ))
@@ -486,6 +567,67 @@ mod tests {
         assert_eq!(r.status(), StatusCode::OK);
         let r = send(app, get("/api/v1/queues").body(Body::empty()).expect("req")).await;
         assert_eq!(r.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn las_apis_de_plataforma_solo_responden_en_sus_hosts() {
+        let grpc = axum::Router::new()
+            .route(
+                "/grpc.PlatformAdminApi/GetClinic",
+                axum::routing::post(|| async { "ok" }),
+            )
+            .route(
+                "/grpc.ClinicApi/GetClinic",
+                axum::routing::post(|| async { "ok" }),
+            );
+        let mut config = config("http://localhost:5173", None);
+        let call = async |config: &HttpConfig, path: &str, host: Option<&str>| {
+            let mut request = get(path).method(Method::POST);
+            if let Some(host) = host {
+                request = request.header(header::HOST, host);
+            }
+            let request = request.body(Body::empty()).expect("req");
+            let app = build_app(grpc.clone(), axum::Router::new(), config);
+            send(app, request)
+                .await
+                .headers()
+                .get("grpc-status")
+                .cloned()
+        };
+        let admin = "/grpc.PlatformAdminApi/GetClinic";
+        let denied = Some(HeaderValue::from_static("7"));
+
+        // Sin configurar, solo en la propia máquina.
+        assert_eq!(call(&config, admin, Some("localhost:50051")).await, None);
+        assert_eq!(
+            call(&config, admin, Some("admin.clickcare.pe")).await,
+            denied
+        );
+
+        config.platform_hosts = PlatformHosts::parse("admin.clickcare.pe").expect("hosts");
+        assert_eq!(
+            call(&config, admin, Some("Admin.ClickCare.pe:443")).await,
+            None
+        );
+        // `:authority` manda sobre la cabecera `Host`.
+        let absolute = format!("http://san-borja.clickcare.pe{admin}");
+        for (path, host) in [
+            (admin, Some("san-borja.clickcare.pe")),
+            (admin, Some("localhost")),
+            (admin, Some("admin.clickcare.pe.evil.com")),
+            (absolute.as_str(), Some("admin.clickcare.pe")),
+            (admin, None),
+        ] {
+            assert_eq!(call(&config, path, host).await, denied, "{path} {host:?}");
+        }
+        let clinic = "/grpc.ClinicApi/GetClinic";
+        assert_eq!(
+            call(&config, clinic, Some("san-borja.clickcare.pe")).await,
+            None
+        );
+
+        assert!(PlatformHosts::parse("https://admin.clickcare.pe").is_err());
+        assert!(PlatformHosts::parse(" , ").is_err());
     }
 
     #[tokio::test]

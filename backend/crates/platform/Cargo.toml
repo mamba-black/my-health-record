@@ -1,0 +1,30 @@
+[package]
+name = "platform"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+app_core = { path = "../core", package = "core" }
+audit_writer = { path = "../audit_writer" }
+thiserror.workspace = true
+async-trait.workspace = true
+uuid.workspace = true
+tracing.workspace = true
+jiff.workspace = true
+toasty.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+jsonwebtoken.workspace = true
+base64.workspace = true
+ring.workspace = true
+data-encoding.workspace = true
+
+[dev-dependencies]
+rstest.workspace = true

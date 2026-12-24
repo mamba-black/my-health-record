@@ -1,4 +1,4 @@
-use clap::Parser;
+use clap::{Parser, Subcommand};
 
 /// Argumentos de línea de comandos para el ejecutable `clickcare`.
 #[derive(Parser, Debug, Clone, PartialEq, Eq)]
@@ -27,6 +27,30 @@ pub struct Cli {
         help = "Deshabilitar el worker de administración"
     )]
     pub disable_administration_worker: bool,
+
+    /// Sin comando, arranca el servidor.
+    #[command(subcommand)]
+    pub command: Option<Command>,
+}
+
+#[derive(Subcommand, Debug, Clone, PartialEq, Eq)]
+pub enum Command {
+    /// Gestiona los operadores de la plataforma.
+    #[command(subcommand)]
+    Operator(OperatorCommand),
+}
+
+#[derive(Subcommand, Debug, Clone, PartialEq, Eq)]
+pub enum OperatorCommand {
+    /// Da de alta a un operador y muestra una vez su segundo factor.
+    Add {
+        /// Correo de su cuenta de Google.
+        email: String,
+    },
+    /// Desactiva a un operador.
+    Disable { email: String },
+    /// Cambia el segundo factor de un operador que perdió su dispositivo.
+    ResetTotp { email: String },
 }
 
 impl Cli {
@@ -49,6 +73,18 @@ mod tests {
         assert!(!cli.enable_administration_worker);
         assert!(!cli.disable_administration_worker);
         assert!(cli.is_administration_worker_enabled());
+    }
+
+    #[test]
+    fn operator_commands_are_parsed() {
+        let cli = Cli::parse_from(["clickcare", "operator", "reset-totp", "ana@example.com"]);
+        assert_eq!(
+            cli.command,
+            Some(Command::Operator(OperatorCommand::ResetTotp {
+                email: "ana@example.com".to_string()
+            }))
+        );
+        assert_eq!(Cli::parse_from(["clickcare"]).command, None);
     }
 
     #[test]

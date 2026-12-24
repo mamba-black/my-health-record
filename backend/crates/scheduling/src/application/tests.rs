@@ -649,6 +649,28 @@ async fn reprogramar() {
     assert!(matches!(other, Err(SchedulingError::DifferentPractitioner)));
 }
 
+/// Con la clínica suspendida, el paciente conserva su cita y puede cancelarla.
+#[tokio::test]
+async fn clinica_suspendida_no_reprograma_pero_si_cancela() {
+    let w = World::new();
+    w.publish_schedule().await;
+    let me = w.patient();
+    let a = w.book_monday(&me, 10).await;
+    w.d.clinics.clinics.lock().unwrap()[0].status = ClinicStatus::Suspended;
+
+    let moved = w
+        .booking()
+        .reschedule(&me, a.id, w.doctor, monday(12, 0))
+        .await;
+    assert!(matches!(
+        moved,
+        Err(SchedulingError::Denied(AccessDenied::ClinicNotActive))
+    ));
+    let kept = w.booking().my_appointments(&me).await.unwrap();
+    assert_eq!(kept[0].appointment.start, a.start);
+    w.booking().cancel(&me, a.id).await.unwrap();
+}
+
 // ─── 6. Recepción ───────────────────────────────────────────────────────────
 
 /// «Paciente llega», «Llegada en otro día», «Médico intenta registrar la llegada» y

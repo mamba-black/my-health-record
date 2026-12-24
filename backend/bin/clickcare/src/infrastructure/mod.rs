@@ -4,6 +4,11 @@ use crate::infrastructure::grpc::clinic_api_impl::ClinicApiImpl;
 use crate::infrastructure::grpc::clinic_api_server::ClinicApiServer;
 use crate::infrastructure::grpc::patient_api_impl::PatientApiImpl;
 use crate::infrastructure::grpc::patient_api_server::PatientApiServer;
+use crate::infrastructure::grpc::platform_admin_api_server::PlatformAdminApiServer;
+use crate::infrastructure::grpc::platform_api_impl::{
+    GoogleAccountVerifierAdapter, PlatformAdminApiImpl, PlatformAuthApiImpl,
+};
+use crate::infrastructure::grpc::platform_auth_api_server::PlatformAuthApiServer;
 use crate::infrastructure::grpc::public_scheduling_api_server::PublicSchedulingApiServer;
 use crate::infrastructure::grpc::scheduling_api_impl::{
     PublicSchedulingApiImpl, SchedulingApiImpl,
@@ -16,15 +21,21 @@ use crate::infrastructure::scheduling as scheduling_adapters;
 use administration::infrastructure::config as administration_di;
 use apalis_board::axum::framework::{ApiBuilder, RegisterRoute};
 use app_core::domain::error::ClickCareError;
+use ::platform::application::integration::ClinicAdministration;
+use ::platform::domain::error::PlatformError;
+use ::platform::infrastructure::config::PlatformConfig;
 use std::sync::Arc;
 use tonic_web::GrpcWebLayer;
 use tracing::info;
+use user::application::integration::service::token_service::TokenService;
 
 pub mod cli;
 pub mod grpc;
 pub mod http;
 pub mod log;
 pub mod migration;
+pub mod operator_cli;
+pub mod platform;
 pub mod scheduling;
 
 /// Inicia el servidor gRPC y gRPC-Web de ClickCare junto con los workers de eventos en segundo plano.
@@ -40,6 +51,7 @@ pub async fn start_server(
     enable_administration_worker: bool,
 ) -> Result<(), ClickCareError> {
     let http_config = http::HttpConfig::from_env()?;
+    let platform_config = platform_config()?;
 
     let reflection_server_v1alpha = tonic_reflection::server::Builder::configure()
         .register_encoded_file_descriptor_set(FILE_DESCRIPTOR_SET)
@@ -60,6 +72,7 @@ pub async fn start_server(
         None => tracing::warn!("Sin DATABASE_URL ni PG_URL: se omiten las migraciones del esquema"),
     }
 
+    let platform_url = resolve_database_url(database_url.clone());
     let services = build_services(
         database_url,
         user::infrastructure::config::DIOverrides::default(),
@@ -81,16 +94,28 @@ pub async fn start_server(
         .register(reminder_storage.clone())
         .build();
 
-    let grpc_router: axum::Router = tonic::service::Routes::default()
+    let mut routes = tonic::service::Routes::default()
         .add_service(patient_service_server)
         .add_service(user_service_server)
         .add_service(clinic_service_server)
         .add_service(scheduling_service_server)
         .add_service(public_scheduling_server)
         .add_service(reflection_server_v1alpha)
-        .add_service(reflection_server_v1)
-        .into_axum_router()
-        .layer(GrpcWebLayer::new());
+        .add_service(reflection_server_v1);
+    match platform_config {
+        Some(config) => {
+            let platform =
+                build_platform(&platform_url, &config, services.platform_ports).await?;
+            routes = routes
+                .add_service(PlatformAuthApiServer::new(platform.auth_api))
+                .add_service(PlatformAdminApiServer::new(platform.admin_api));
+        }
+        None => info!(
+            "APIs de plataforma deshabilitadas: define PLATFORM_SESSION_SECRET y PLATFORM_TOTP_KEY \
+             para publicarlas"
+        ),
+    }
+    let grpc_router: axum::Router = routes.into_axum_router().layer(GrpcWebLayer::new());
 
     let app = http::build_app(grpc_router, queue_board_api, &http_config);
 
@@ -122,6 +147,73 @@ pub async fn start_server(
     }
 
     Ok(())
+}
+
+/// URL de la base: el argumento, `DATABASE_URL`, `PG_URL` o el valor local por defecto.
+fn resolve_database_url(database_url: Option<String>) -> String {
+    database_url
+        .or_else(|| std::env::var("DATABASE_URL").ok())
+        .or_else(|| std::env::var("PG_URL").ok())
+        .unwrap_or_else(|| "postgres://user:password@localhost:5432".to_string())
+}
+
+fn platform_config() -> Result<Option<PlatformConfig>, ClickCareError> {
+    PlatformConfig::from_env().map_err(|error| ClickCareError::generic(error.to_string()))
+}
+
+/// Ejecuta `clickcare operator …` contra la base del entorno. No aplica migraciones: el
+/// servidor debe haber arrancado antes con esta versión.
+pub async fn run_operator_command(command: cli::OperatorCommand) -> Result<(), PlatformError> {
+    let config = PlatformConfig::from_env()?.ok_or_else(|| {
+        ClickCareError::generic("Define PLATFORM_SESSION_SECRET y PLATFORM_TOTP_KEY")
+    })?;
+    let database_url = resolve_database_url(None);
+    operator_cli::run(command, &database_url, &config, &mut std::io::stdout()).await
+}
+
+/// Lo que `platform` necesita de los demás contextos.
+pub struct PlatformPorts {
+    /// Verificador de Google, compartido con el ingreso de las cuentas.
+    pub token_service: Arc<dyn TokenService>,
+    pub clinics: Arc<dyn ClinicAdministration>,
+}
+
+/// APIs de los operadores de la plataforma.
+pub struct PlatformServices {
+    pub auth_api: PlatformAuthApiImpl,
+    pub admin_api: PlatformAdminApiImpl,
+}
+
+/// Arma las APIs de plataforma sobre los puertos de los demás contextos.
+pub async fn build_platform(
+    database_url: &str,
+    config: &PlatformConfig,
+    ports: PlatformPorts,
+) -> Result<PlatformServices, ClickCareError> {
+    let di = ::platform::infrastructure::config::new(
+        database_url,
+        config,
+        Arc::new(GoogleAccountVerifierAdapter {
+            token_service: ports.token_service,
+        }),
+        ports.clinics,
+    )
+    .await
+    .map_err(|error| ClickCareError::generic(error.to_string()))?;
+    let subscriptions = subscription::infrastructure::config::use_cases(database_url)
+        .await
+        .map_err(|error| ClickCareError::generic(error.to_string()))?;
+    Ok(PlatformServices {
+        auth_api: PlatformAuthApiImpl {
+            sign_in: Arc::clone(&di.sign_in),
+        },
+        admin_api: PlatformAdminApiImpl {
+            sign_in: di.sign_in,
+            audit: di.audit,
+            clinics: di.clinics,
+            subscriptions: Arc::new(subscriptions),
+        },
+    })
 }
 
 /// Agenda: sus APIs, el worker de recordatorios y su cola.
@@ -181,6 +273,7 @@ pub struct Services {
     pub scheduling: SchedulingServices,
     pub administration: administration_di::DI,
     pub authenticator: Authenticator,
+    pub platform_ports: PlatformPorts,
     pub user_api: UserApiImpl,
     pub clinic_api: ClinicApiImpl,
     pub patient_api: PatientApiImpl,
@@ -194,11 +287,7 @@ pub async fn build_services(
     database_url: Option<String>,
     user_overrides: user::infrastructure::config::DIOverrides,
 ) -> Result<Services, ClickCareError> {
-    let resolved_url = database_url
-        .clone()
-        .or_else(|| std::env::var("DATABASE_URL").ok())
-        .or_else(|| std::env::var("PG_URL").ok())
-        .unwrap_or_else(|| "postgres://user:password@localhost:5432".to_string());
+    let resolved_url = resolve_database_url(database_url.clone());
     let user_di = user::infrastructure::config::new_with_overrides(
         user::infrastructure::config::DBType::Postgres(database_url.clone()),
         user_overrides,
@@ -246,12 +335,22 @@ pub async fn build_services(
         subdomain_resolver,
     );
 
-    let scheduling = build_scheduling(&resolved_url, &administration, &user_di, &access).await?;
+    let (scheduling, usage) =
+        build_scheduling(&resolved_url, &administration, &user_di, &access).await?;
+    let platform_ports = PlatformPorts {
+        token_service: Arc::clone(&user_di.token_service),
+        clinics: Arc::new(platform::ClinicAdministrationAdapter {
+            clinics: Arc::clone(&administration.clinic_operations),
+            users: Arc::clone(&user_di.user_repository),
+            usage,
+        }),
+    };
 
     Ok(Services {
         scheduling,
         administration,
         authenticator,
+        platform_ports,
         user_api,
         clinic_api,
         patient_api,
@@ -259,13 +358,19 @@ pub async fn build_services(
 }
 
 /// Arma la agenda: sus repositorios, la cola de recordatorios y los adaptadores de sus
-/// puertos sobre `administration` y `user`.
+/// puertos sobre `administration` y `user`. Devuelve también el conteo de citas.
 async fn build_scheduling(
     resolved_url: &str,
     administration: &administration_di::DI,
     user_di: &user::infrastructure::config::DI,
     access: &Arc<AccessContextBuilder>,
-) -> Result<SchedulingServices, ClickCareError> {
+) -> Result<
+    (
+        SchedulingServices,
+        Arc<dyn ::scheduling::domain::repository::AppointmentUsage>,
+    ),
+    ClickCareError,
+> {
     let scheduling_err = |e: ::scheduling::domain::error::SchedulingError| {
         ClickCareError::generic(format!("Error al preparar la agenda ({e})"))
     };
@@ -339,7 +444,7 @@ async fn build_scheduling(
         ),
         reminder_storage,
     };
-    Ok(scheduling)
+    Ok((scheduling, repositories.usage))
 }
 
 /// Espera a `Ctrl-C` para permitir un apagado ordenado del servidor gRPC.

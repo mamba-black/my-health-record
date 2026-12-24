@@ -41,6 +41,34 @@ service UserApi {
     rpc GetProfileRequirements (GetProfileRequirementsRequest) returns (ProfileRequirements) {}
 }
 
+/// Ingreso de los operadores de la plataforma ClickCare. Sus sesiones no sirven en las
+/// demás APIs, ni las de ellas aquí.
+service PlatformAuthApi {
+    /// Ingresa con Google y un código temporal. La sesión no se renueva.
+    rpc SignIn (OperatorSignInRequest) returns (OperatorSession) {}
+}
+
+/// Operación de la plataforma. Exige sesión de operador y nunca devuelve datos de
+/// pacientes. Cada llamada queda en el registro de auditoría.
+service PlatformAdminApi {
+    /// Registro de auditoría, del evento más reciente al más antiguo.
+    rpc ListAuditEvents (ListAuditEventsRequest) returns (AuditEvents) {}
+    /// Clínicas de todas las redes, de la más reciente a la más antigua.
+    rpc SearchClinics (SearchClinicsRequest) returns (AdminClinics) {}
+    rpc GetClinic (AdminClinicRequest) returns (AdminClinicDetail) {}
+    /// Suspende una clínica. Es independiente de la etapa de pago de su red.
+    rpc SuspendClinic (ClinicChangeRequest) returns (AdminClinicDetail) {}
+    /// Devuelve la clínica al estado que tenía antes de suspenderse.
+    rpc ReactivateClinic (ClinicChangeRequest) returns (AdminClinicDetail) {}
+    /// Asigna, cambia o quita (vacío) el dominio propio de una clínica.
+    rpc SetClinicDomain (SetClinicDomainRequest) returns (AdminClinicDetail) {}
+    /// Cambia el plan y los médicos contratados de una red.
+    rpc ChangePlan (ChangePlanRequest) returns (NetworkSubscriptionInfo) {}
+    rpc RegisterPayment (RegisterPaymentRequest) returns (NetworkSubscriptionInfo) {}
+    /// Anula un pago. Un pago nunca se edita ni se borra.
+    rpc VoidPayment (VoidPaymentRequest) returns (NetworkSubscriptionInfo) {}
+}
+
 /// Servicio de gestión de clínicas (FHIR R4 Organization).
 service ClinicApi {
     /// Crea una clínica y deja a quien la solicita como su propietario.
@@ -902,4 +930,194 @@ message UnlinkPatientAccountRequest {
     string organization_id = 1;
     string link_id = 2;
     string reason = 3;
+}
+
+// ============================================================================
+// OPERACIÓN DE LA PLATAFORMA
+// ============================================================================
+
+message OperatorSignInRequest {
+    string id_token = 1;
+    /// Código de 6 dígitos de la app de autenticación.
+    string totp_code = 2;
+}
+
+message OperatorSession {
+    string access_token = 1;
+    /// Vencimiento en segundos Unix.
+    int64 expires_at = 2;
+    string email = 3;
+}
+
+message ListAuditEventsRequest {
+    optional string organization_id = 1;
+    optional string network_id = 2;
+    optional string operator_id = 3;
+    /// Desde este instante, en segundos Unix, inclusive.
+    optional int64 from = 4;
+    /// Hasta este instante, en segundos Unix, exclusive.
+    optional int64 until = 5;
+    /// Id del último evento de la página anterior.
+    optional string before_id = 6;
+    /// Máximo 100. Cero pide el máximo.
+    uint32 limit = 7;
+}
+
+message AuditEvents {
+    repeated AuditEventInfo events = 1;
+}
+
+message AuditEventInfo {
+    string id = 1;
+    /// Segundos Unix.
+    int64 at = 2;
+    /// OPERATOR, OWNER o CLI.
+    string actor_type = 3;
+    optional string actor_id = 4;
+    optional string actor_email = 5;
+    string operation = 6;
+    optional string network_id = 7;
+    optional string organization_id = 8;
+    optional string reason = 9;
+    map<string, string> before = 10;
+    map<string, string> after = 11;
+}
+
+enum SubscriptionPlan {
+    SUBSCRIPTION_PLAN_UNSPECIFIED = 0;
+    SUBSCRIPTION_PLAN_FREE = 1;
+    SUBSCRIPTION_PLAN_AGENDA = 2;
+    SUBSCRIPTION_PLAN_CLINIC = 3; // Aún no se puede asignar
+}
+
+/// Etapa de pago de una red.
+enum SubscriptionStage {
+    SUBSCRIPTION_STAGE_UNSPECIFIED = 0;
+    SUBSCRIPTION_STAGE_CURRENT = 1;
+    SUBSCRIPTION_STAGE_GRACE = 2;
+    SUBSCRIPTION_STAGE_READ_ONLY = 3;
+    SUBSCRIPTION_STAGE_TERMINATED = 4;
+}
+
+enum PaymentMethod {
+    PAYMENT_METHOD_UNSPECIFIED = 0;
+    PAYMENT_METHOD_TRANSFER = 1;
+    PAYMENT_METHOD_YAPE = 2;
+    PAYMENT_METHOD_PLIN = 3;
+    PAYMENT_METHOD_CASH = 4;
+    PAYMENT_METHOD_OTHER = 5;
+}
+
+message SearchClinicsRequest {
+    /// Parte del nombre, enlace o dominio, o el RUC completo. Vacío: todas.
+    string text = 1;
+    /// Id de la última clínica de la página anterior.
+    optional string before_id = 2;
+    /// Máximo 50. Cero pide el máximo.
+    uint32 limit = 3;
+}
+
+message AdminClinics {
+    repeated AdminClinic clinics = 1;
+}
+
+message AdminClinic {
+    string organization_id = 1;
+    string network_id = 2;
+    string name = 3;
+    optional string legal_name = 4;
+    optional string tax_id = 5;
+    string subdomain = 6;
+    optional string custom_domain = 7;
+    ClinicStatus status = 8;
+    SubscriptionPlan plan = 9;
+    SubscriptionStage stage = 10;
+}
+
+message AdminClinicRequest {
+    string organization_id = 1;
+}
+
+/// Actividad, solo como totales.
+message ActivityTotals {
+    uint32 active_practitioners = 1;
+    /// Citas creadas en el mes calendario de Lima, también las canceladas.
+    uint32 appointments_this_month = 2;
+}
+
+message AdminClinicDetail {
+    AdminClinic clinic = 1;
+    optional string owner_name = 2;
+    optional string owner_email = 3;
+    /// Datos de la clínica que faltan para activarla.
+    repeated ProfileField missing_fields = 4;
+    ActivityTotals clinic_activity = 5;
+    /// Toda la red, que es la que cuenta para el plan.
+    ActivityTotals network_activity = 6;
+    NetworkSubscriptionInfo subscription = 7;
+    ClinicSuspensionInfo suspension = 8;
+}
+
+message ClinicSuspensionInfo {
+    optional string reason = 1;
+    /// Segundos Unix.
+    optional int64 at = 2;
+    /// Estado al que vuelve si se reactiva.
+    ClinicStatus previous_status = 3;
+}
+
+message ClinicChangeRequest {
+    string organization_id = 1;
+    string reason = 2;
+}
+
+message SetClinicDomainRequest {
+    string organization_id = 1;
+    /// Sin protocolo ni ruta (`miclinica.com`). Vacío: lo quita.
+    string domain = 2;
+    string reason = 3;
+}
+
+message NetworkSubscriptionInfo {
+    string network_id = 1;
+    SubscriptionPlan plan = 2;
+    uint32 contracted_practitioners = 3;
+    SubscriptionStage stage = 4;
+    optional string covered_through = 5; // YYYY-MM-DD, último día cubierto
+    /// También los anulados, del más reciente al más antiguo.
+    repeated PaymentInfo payments = 6;
+}
+
+message PaymentInfo {
+    string id = 1;
+    int64 amount_cents = 2; // Céntimos de sol
+    PaymentMethod method = 3;
+    string reference = 4;
+    string paid_on = 5;      // YYYY-MM-DD
+    string period_start = 6; // YYYY-MM-DD, inclusive
+    string period_end = 7;   // YYYY-MM-DD, inclusive
+    optional int64 voided_at = 8; // Segundos Unix
+    optional string void_reason = 9;
+}
+
+message ChangePlanRequest {
+    string network_id = 1;
+    SubscriptionPlan plan = 2;
+    uint32 contracted_practitioners = 3;
+    string reason = 4;
+}
+
+message RegisterPaymentRequest {
+    string network_id = 1;
+    int64 amount_cents = 2; // Céntimos de sol
+    PaymentMethod method = 3;
+    string reference = 4;
+    string paid_on = 5;      // YYYY-MM-DD
+    string period_start = 6; // YYYY-MM-DD, inclusive
+    string period_end = 7;   // YYYY-MM-DD, inclusive
+}
+
+message VoidPaymentRequest {
+    string payment_id = 1;
+    string reason = 2;
 }
