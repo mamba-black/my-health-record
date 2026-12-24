@@ -27,6 +27,7 @@ use scheduling::domain::calendar::format_local_time;
 use scheduling::domain::repository::{AppointmentRepository, AppointmentUsage, ScheduleRepository};
 use scheduling::domain::schedule::weekday_name;
 use std::sync::Arc;
+use subscription::application::notice_usecase::NoticeMailer;
 use subscription::domain::calendar::lima_date;
 use user::domain::user::user_repository::UserRepository;
 use user::domain::user::{SignUpIntent, User};
@@ -364,6 +365,28 @@ impl ClinicAdministration for ClinicAdministrationAdapter {
 
 /// Días de citas que ve soporte.
 const SUPPORT_DAYS: i64 = 14;
+
+/// Correo de los avisos de vencimiento al dueño.
+pub struct NoticeMailAdapter {
+    pub users: Arc<dyn UserRepository>,
+    pub mail: Arc<SmtpNotificationSender>,
+}
+
+#[async_trait]
+impl NoticeMailer for NoticeMailAdapter {
+    async fn send(&self, user_id: &Uuid, subject: &str, body: String) -> Result<(), String> {
+        let user = self
+            .users
+            .find_user_by_id(user_id)
+            .await
+            .map_err(|error| error.to_string())?
+            .ok_or_else(|| "La cuenta del dueño no existe".to_string())?;
+        self.mail
+            .send_text(&user.email(), subject, body)
+            .await
+            .map_err(|error| error.to_string())
+    }
+}
 
 /// Agenda sin pacientes y envío del código, para el soporte temporal.
 pub struct SupportClinicAdapter {

@@ -81,6 +81,8 @@ pub async fn start_server(
         user::infrastructure::config::DIOverrides::default(),
     )
     .await?;
+    let notice_url = platform_url.clone();
+    let notice_users = Arc::clone(&services.user_repository);
     let administration = services.administration;
     let authenticator = services.authenticator;
     let patient_service_server =
@@ -144,6 +146,7 @@ pub async fn start_server(
     let server = axum::serve(listener, app).with_graceful_shutdown(shutdown_signal());
 
     if enable_administration_worker {
+        run_subscription_notices(Some(notice_url), notice_users).await?;
         info!("Iniciando servidor gRPC/Web y worker de administración...");
         tokio::select! {
             result = server => result
@@ -246,6 +249,46 @@ pub async fn build_platform(
     })
 }
 
+/// Cada hora envía al dueño el aviso de vencimiento que corresponda. Sin `SMTP_HOST` no
+/// hace nada: los avisos quedan pendientes hasta que haya correo.
+pub async fn run_subscription_notices(
+    database_url: Option<String>,
+    users: Arc<dyn ::user::domain::user::user_repository::UserRepository>,
+) -> Result<(), ClickCareError> {
+    let Some(mail) = scheduling_adapters::SmtpNotificationSender::from_env()? else {
+        tracing::info!("Sin SMTP_HOST: no se envían avisos de vencimiento");
+        return Ok(());
+    };
+    let url = resolve_database_url(database_url);
+    let generic = |error: ::subscription::domain::error::SubscriptionError| {
+        ClickCareError::generic(error.to_string())
+    };
+    let notices = ::subscription::application::notice_usecase::NoticeUseCases {
+        subscriptions: Arc::new(
+            ::subscription::infrastructure::config::use_cases(&url)
+                .await
+                .map_err(generic)?,
+        ),
+        notices: ::subscription::infrastructure::config::notice_repository(&url)
+            .await
+            .map_err(generic)?,
+        mailer: Arc::new(platform::NoticeMailAdapter {
+            users,
+            mail: Arc::new(mail),
+        }),
+    };
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(std::time::Duration::from_secs(3600));
+        loop {
+            interval.tick().await;
+            if let Err(error) = notices.send_due(jiff::Timestamp::now()).await {
+                tracing::warn!("Envío de avisos de vencimiento fallido: {error}");
+            }
+        }
+    });
+    Ok(())
+}
+
 /// Agenda: sus APIs, el worker de recordatorios y su cola.
 pub struct SchedulingServices {
     pub public_api: PublicSchedulingApiImpl,
@@ -300,6 +343,7 @@ fn scheduling_config() -> ::scheduling::application::state::SchedulingConfig {
 
 /// Servicios gRPC ya cableados, compartidos por el servidor y el arnés de pruebas.
 pub struct Services {
+    pub user_repository: Arc<dyn ::user::domain::user::user_repository::UserRepository>,
     pub scheduling: SchedulingServices,
     pub administration: administration_di::DI,
     pub authenticator: Authenticator,
@@ -337,6 +381,11 @@ pub async fn build_services(
     let access = Arc::new(AccessContextBuilder::new(
         Arc::clone(&user_di.user_repository),
         Arc::clone(&administration.membership_use_cases),
+        Arc::new(
+            subscription::infrastructure::config::use_cases(&resolved_url)
+                .await
+                .map_err(|error| ClickCareError::generic(error.to_string()))?,
+        ),
     ));
 
     let user_api = UserApiImpl::new(
@@ -393,6 +442,7 @@ pub async fn build_services(
     };
 
     Ok(Services {
+        user_repository: Arc::clone(&user_di.user_repository),
         scheduling,
         administration,
         authenticator,
@@ -465,7 +515,7 @@ async fn build_scheduling(
         ),
     );
     let scheduling = SchedulingServices {
-        public_api: PublicSchedulingApiImpl::new(Arc::clone(&schedule_use_cases)),
+        public_api: PublicSchedulingApiImpl::new(Arc::clone(&schedule_use_cases), Arc::clone(access)),
         api: SchedulingApiImpl::new(
             schedule_use_cases,
             Arc::new(

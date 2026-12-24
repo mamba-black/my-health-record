@@ -189,6 +189,9 @@ mod tests {
         status: MembershipStatus,
     ) -> RequestContext {
         RequestContext {
+            subscriptions: app_core::domain::subscription::Subscriptions::account_only(
+                app_core::domain::subscription::SubscriptionView::FULL,
+            ),
             user_id: Uuid::now_v7(),
             memberships: vec![
                 Membership::new(organization_id, Uuid::now_v7(), role, status).view(),

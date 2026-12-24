@@ -14,13 +14,17 @@ use administration::application::membership_usecase::MembershipUseCases;
 use app_core::domain::access::{
     AccessDenied, MembershipView, ProfileField, ProtectedAction, RequestContext,
 };
+use app_core::domain::subscription::{SubscriptionStage, SubscriptionView, Subscriptions};
 use prost::Message;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use subscription::application::subscription_usecase::SubscriptionUseCases;
+use subscription::domain::error::SubscriptionError;
 use tonic::metadata::MetadataMap;
 use tonic::{Code, Request, Status};
 use tracing::debug;
+use tracing::{info, warn};
 use user::application::integration::service::session_service::{
     SessionClaims, SessionError, SessionService,
 };
@@ -92,21 +96,30 @@ pub fn claims_of<T>(request: &Request<T>) -> Result<SessionClaims, Status> {
         .ok_or_else(|| Status::unauthenticated("Inicia sesión para continuar"))
 }
 
+/// Membresías con la red de cada clínica, que dice qué suscripción le toca.
+type Memberships = Vec<(MembershipView, Uuid)>;
+
 /// Arma el contexto de quien llama: su cuenta, sus datos y sus membresías.
 pub struct AccessContextBuilder {
     user_repository: Arc<dyn UserRepository>,
     membership_use_cases: Arc<MembershipUseCases>,
-    cache: Mutex<HashMap<Uuid, (Instant, Vec<MembershipView>)>>,
+    subscriptions: Arc<SubscriptionUseCases>,
+    /// `false` (`SUBSCRIPTION_ENFORCEMENT=observe`): registra lo que rechazaría sin hacerlo.
+    enforce: bool,
+    cache: Mutex<HashMap<Uuid, (Instant, Memberships)>>,
 }
 
 impl AccessContextBuilder {
     pub fn new(
         user_repository: Arc<dyn UserRepository>,
         membership_use_cases: Arc<MembershipUseCases>,
+        subscriptions: Arc<SubscriptionUseCases>,
     ) -> Self {
         Self {
             user_repository,
             membership_use_cases,
+            subscriptions,
+            enforce: std::env::var("SUBSCRIPTION_ENFORCEMENT").as_deref() != Ok("observe"),
             cache: Mutex::new(HashMap::new()),
         }
     }
@@ -125,14 +138,66 @@ impl AccessContextBuilder {
     pub async fn build(&self, claims: &SessionClaims) -> Result<(User, RequestContext), Status> {
         let user = self.user(claims).await?;
         let memberships = self.memberships(&claims.user_id).await?;
+        let account = self.subscription(&user.network_id).await;
+        let mut subscriptions = Subscriptions {
+            account,
+            ..Subscriptions::default()
+        };
+        for (membership, network_id) in &memberships {
+            let view = if *network_id == user.network_id {
+                account
+            } else {
+                self.subscription(network_id).await
+            };
+            subscriptions
+                .clinics
+                .insert(membership.organization_id, view);
+        }
         let ctx = RequestContext {
             user_id: user.id,
             network_id: user.network_id,
             preferred_role: user.preferred_role,
             present_fields: user.present_fields(),
-            memberships,
+            memberships: memberships.into_iter().map(|(view, _)| view).collect(),
+            subscriptions,
         };
         Ok((user, ctx))
+    }
+
+    /// Suscripción de la red, leída en cada petición para que un pago surta efecto al
+    /// instante. `None` si no se pudo leer.
+    pub async fn subscription(&self, network_id: &Uuid) -> Option<SubscriptionView> {
+        let overview = match self
+            .subscriptions
+            .overview(network_id, jiff::Timestamp::now())
+            .await
+        {
+            Ok(overview) => overview,
+            // Una red sin clínicas no tiene fila: vale como una Gratis nueva.
+            Err(SubscriptionError::NetworkNotFound) => return Some(SubscriptionView::FULL),
+            Err(error) => {
+                warn!("No se pudo leer la suscripción de la red {network_id}: {error}");
+                return self.observed();
+            }
+        };
+        let view = SubscriptionView {
+            stage: overview.stage,
+            capabilities: overview.subscription.plan.capabilities(),
+        };
+        if self.enforce {
+            return Some(view);
+        }
+        if view.stage != SubscriptionStage::Current {
+            info!(
+                "Modo observación: la red {network_id} está en {:?}",
+                view.stage
+            );
+        }
+        self.observed()
+    }
+
+    fn observed(&self) -> Option<SubscriptionView> {
+        (!self.enforce).then_some(SubscriptionView::FULL)
     }
 
     /// Olvida las membresías en caché de un usuario (tras invitarlo, activarlo o suspenderlo).
@@ -142,20 +207,20 @@ impl AccessContextBuilder {
         }
     }
 
-    async fn memberships(&self, user_id: &Uuid) -> Result<Vec<MembershipView>, Status> {
+    async fn memberships(&self, user_id: &Uuid) -> Result<Memberships, Status> {
         if let Ok(cache) = self.cache.lock()
             && let Some((cached_at, memberships)) = cache.get(user_id)
             && cached_at.elapsed() < MEMBERSHIP_CACHE_TTL
         {
             return Ok(memberships.clone());
         }
-        let memberships: Vec<MembershipView> = self
+        let memberships: Memberships = self
             .membership_use_cases
             .list_for_user(user_id)
             .await
             .map_err(|error| Status::internal(error.to_string()))?
             .into_iter()
-            .map(|entry| entry.membership.view())
+            .map(|entry| (entry.membership.view(), entry.organization.network_id))
             .collect();
         if let Ok(mut cache) = self.cache.lock() {
             cache.insert(*user_id, (Instant::now(), memberships.clone()));
@@ -177,6 +242,16 @@ pub fn denied_to_status(denied: AccessDenied, organization_id: Option<Uuid>) -> 
         }
         AccessDenied::ClinicNotActive => {
             Status::failed_precondition("La clínica no está activa para esta acción")
+        }
+        // Sin mencionar pagos: también lo lee el paciente.
+        AccessDenied::SubscriptionRestricted { .. } => Status::failed_precondition(
+            "El servicio de esta clínica está restringido. Consulta con la clínica.",
+        ),
+        AccessDenied::CapabilityNotIncluded => {
+            Status::failed_precondition("El plan de la clínica no incluye esta función")
+        }
+        AccessDenied::SubscriptionUnavailable => {
+            Status::unavailable("No pudimos comprobar el servicio de la clínica. Intenta de nuevo.")
         }
         AccessDenied::MissingData { action, fields } => {
             let details = grpc::ActionRequirements {
@@ -241,7 +316,10 @@ pub fn action_to_proto(action: ProtectedAction) -> grpc::ProtectedAction {
         ProtectedAction::ManageSchedule => P::ActionManageSchedule,
         ProtectedAction::ViewClinicAgenda => P::ActionViewClinicAgenda,
         ProtectedAction::BookForPatient => P::ActionBookForPatient,
-        ProtectedAction::ManageAppointment => P::ActionManageAppointment,
+        ProtectedAction::CancelAppointment | ProtectedAction::RescheduleAppointment => {
+            P::ActionManageAppointment
+        }
+        ProtectedAction::ViewStaff => P::ActionConfigureClinic,
         ProtectedAction::CheckIn => P::ActionCheckIn,
         ProtectedAction::LinkPatientAccount => P::ActionLinkPatientAccount,
         ProtectedAction::UnlinkPatientAccount => P::ActionUnlinkPatientAccount,

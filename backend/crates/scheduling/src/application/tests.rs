@@ -164,6 +164,9 @@ fn full_data() -> Vec<ProfileField> {
 
 fn patient(network: Uuid, user_id: Uuid) -> RequestContext {
     RequestContext {
+        subscriptions: app_core::domain::subscription::Subscriptions::account_only(
+                app_core::domain::subscription::SubscriptionView::FULL,
+            ),
         user_id,
         network_id: network,
         present_fields: full_data().into_iter().collect(),
@@ -179,6 +182,9 @@ fn member(
     license_confirmed: bool,
 ) -> RequestContext {
     RequestContext {
+        subscriptions: app_core::domain::subscription::Subscriptions::account_only(
+                app_core::domain::subscription::SubscriptionView::FULL,
+            ),
         memberships: vec![MembershipView {
             id: Uuid::now_v7(),
             organization_id: clinic,
@@ -1179,7 +1185,8 @@ async fn sobrecupo_solo_con_el_medico_de_turno() {
     let reception = w.receptionist();
     // 08:00: el turno empieza a las 09:00.
     assert!(matches!(
-        w.walk_in(&reception, PatientChoice::New(new_patient("9"))).await,
+        w.walk_in(&reception, PatientChoice::New(new_patient("9")))
+            .await,
         Err(SchedulingError::PractitionerOffDuty)
     ));
     w.schedules()
@@ -1194,7 +1201,8 @@ async fn sobrecupo_solo_con_el_medico_de_turno() {
         .unwrap();
     w.d.clock.set(monday(11, 15));
     assert!(matches!(
-        w.walk_in(&reception, PatientChoice::New(new_patient("9"))).await,
+        w.walk_in(&reception, PatientChoice::New(new_patient("9")))
+            .await,
         Err(SchedulingError::PractitionerOffDuty)
     ));
     w.d.clock.set(monday(12, 15));
@@ -1222,7 +1230,8 @@ async fn limite_diario_de_sobrecupos() {
         ids.push(r.appointment.id);
     }
     assert!(matches!(
-        w.walk_in(&reception, PatientChoice::New(new_patient("9"))).await,
+        w.walk_in(&reception, PatientChoice::New(new_patient("9")))
+            .await,
         Err(SchedulingError::WalkInLimitReached(3))
     ));
 
@@ -1262,7 +1271,8 @@ async fn limite_diario_de_sobrecupos() {
             .expect("hasta 5");
     }
     assert!(matches!(
-        w.walk_in(&reception, PatientChoice::New(new_patient("9"))).await,
+        w.walk_in(&reception, PatientChoice::New(new_patient("9")))
+            .await,
         Err(SchedulingError::WalkInLimitReached(5))
     ));
 }
@@ -1387,9 +1397,8 @@ async fn rechazo_de_sobrecupos() {
         .await
         .unwrap();
     assert!(
-        seen.iter()
-            .any(|v| v.appointment.id == walk_in.id
-                && v.appointment.status == AppointmentStatus::Rejected),
+        seen.iter().any(|v| v.appointment.id == walk_in.id
+            && v.appointment.status == AppointmentStatus::Rejected),
         "recepción lo ve como rechazado"
     );
 }
@@ -1411,14 +1420,25 @@ async fn confirmacion_de_asistencia() {
         .book(&ctx, w.clinic.id, w.doctor, days_later(monday(11, 0), 7))
         .await
         .unwrap();
-    assert!(later.confirmed_at.is_none(), "con una semana: por confirmar");
+    assert!(
+        later.confirmed_at.is_none(),
+        "con una semana: por confirmar"
+    );
     let early = w.booking().confirm_attendance(&ctx, later.id).await;
     assert!(matches!(early, Err(SchedulingError::TooEarlyToConfirm)));
 
     *w.d.clock.0.lock().unwrap() = days_later(monday(12, 0), 6);
-    let confirmed = w.booking().confirm_attendance(&ctx, later.id).await.unwrap();
+    let confirmed = w
+        .booking()
+        .confirm_attendance(&ctx, later.id)
+        .await
+        .unwrap();
     assert_eq!(confirmed.confirmed_by, Some(user));
-    let again = w.booking().confirm_attendance(&ctx, later.id).await.unwrap();
+    let again = w
+        .booking()
+        .confirm_attendance(&ctx, later.id)
+        .await
+        .unwrap();
     assert_eq!(again.confirmed_at, confirmed.confirmed_at);
 
     let far = w

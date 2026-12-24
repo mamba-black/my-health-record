@@ -1,6 +1,7 @@
 pub mod calendar;
 pub mod error;
 pub mod network_subscription;
+pub mod notice;
 pub mod payment;
 pub mod plan;
 pub mod proof;

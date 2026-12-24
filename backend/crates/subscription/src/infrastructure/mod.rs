@@ -1,4 +1,5 @@
 pub mod config;
+pub(crate) mod notice_repository_impl;
 pub(crate) mod payment_repository_impl;
 pub(crate) mod proof_repository_impl;
 pub(crate) mod subscription_repository_impl;

@@ -11,6 +11,7 @@
 //! Vive en el núcleo compartido porque la decisión cruza identidad (`user`) y
 //! administración (`administration`), y ninguno de esos contextos debe depender del otro.
 
+use crate::domain::subscription::{Capability, SubscriptionStage, SubscriptionView, Subscriptions};
 use std::collections::HashSet;
 use uuid::Uuid;
 
@@ -108,8 +109,12 @@ pub enum ProtectedAction {
     ViewClinicAgenda,
     /// Reservar en nombre de un paciente (recepción, o el médico en su agenda).
     BookForPatient,
-    /// Cancelar o reprogramar como clínica.
-    ManageAppointment,
+    /// Cancelar una cita como clínica.
+    CancelAppointment,
+    /// Reprogramar una cita como clínica.
+    RescheduleAppointment,
+    /// Ver el personal de la clínica.
+    ViewStaff,
     /// Registrar llegada, verificación del documento e inasistencia.
     CheckIn,
     /// Sugerir y confirmar el vínculo de un paciente sin cuenta con su cuenta.
@@ -434,6 +439,8 @@ pub struct RequestContext {
     pub preferred_role: Role,
     pub present_fields: HashSet<ProfileField>,
     pub memberships: Vec<MembershipView>,
+    /// Si no se puede saber la de la red donde actúa, la acción se rechaza.
+    pub subscriptions: Subscriptions,
 }
 
 impl RequestContext {
@@ -495,6 +502,12 @@ pub enum AccessDenied {
     Forbidden,
     /// La clínica no está en un estado que permita la acción.
     ClinicNotActive,
+    /// La etapa de pago de la red no permite la acción.
+    SubscriptionRestricted { stage: SubscriptionStage },
+    /// El plan de la red no incluye la función.
+    CapabilityNotIncluded,
+    /// No se pudo determinar la suscripción.
+    SubscriptionUnavailable,
     /// Tiene el permiso pero le faltan datos.
     MissingData {
         action: ProtectedAction,
@@ -525,7 +538,17 @@ pub fn authorize(
         }
     }
 
-    // 3. Datos.
+    // 3. Suscripción.
+    // Crear una clínica no tiene objetivo: cuenta la red de la que ya es dueño.
+    let organization_id = target.organization_id.or_else(|| {
+        ctx.memberships
+            .iter()
+            .find(|m| action == A::CreateClinic && m.role == MembershipRole::Owner)
+            .map(|m| m.organization_id)
+    });
+    subscription_allows(action, ctx.subscriptions.of(organization_id), membership)?;
+
+    // 4. Datos.
     let missing: Vec<ProfileField> = required_fields(action)
         .into_iter()
         .filter(|field| {
@@ -590,15 +613,83 @@ fn required_membership<'a>(
         A::ManageSchedule | A::OpenFirstEncounter | A::RecordEncounter | A::IssuePrescription => {
             active(&[Practitioner])
         }
-        A::ViewClinicAgenda | A::BookForPatient | A::ManageAppointment => {
-            active(&[Practitioner, Owner, Admin, Receptionist])
-        }
+        A::ViewClinicAgenda
+        | A::BookForPatient
+        | A::CancelAppointment
+        | A::RescheduleAppointment => active(&[Practitioner, Owner, Admin, Receptionist]),
         A::ConfigureClinic
         | A::InviteStaff
         | A::SuspendMember
         | A::ConfirmLicense
-        | A::ApproveMember => active(&[Owner, Admin]),
+        | A::ApproveMember
+        | A::ViewStaff => active(&[Owner, Admin]),
         A::ActivateClinic | A::UnlinkPatientAccount => active(&[Owner]),
+    }
+}
+
+/// Qué permite la etapa y el plan de la red. El `match` no usa `_`: una acción nueva
+/// obliga a decidir.
+fn subscription_allows(
+    action: ProtectedAction,
+    view: Option<SubscriptionView>,
+    membership: Option<&MembershipView>,
+) -> Result<(), AccessDenied> {
+    use ProtectedAction as A;
+    use SubscriptionStage::{Current, Grace, ReadOnly, Terminated};
+    let view = view.ok_or(AccessDenied::SubscriptionUnavailable)?;
+    let is_owner = membership.is_some_and(|m| m.role == MembershipRole::Owner);
+    let (in_read_only, in_terminated) = match action {
+        A::SearchPatients
+        | A::ViewPatient
+        | A::ViewClinicAgenda
+        | A::ViewStaff
+        | A::CheckIn
+        | A::RejectWalkIn
+        | A::CancelAppointment
+        | A::UnlinkPatientAccount => (true, action == A::ViewStaff && is_owner),
+        A::SuspendMember => (true, is_owner),
+        A::ConfirmAppointment
+        | A::JoinClinic
+        | A::CreateClinic
+        | A::ActivatePractitioner
+        | A::OpenFirstEncounter
+        | A::RecordEncounter
+        | A::IssuePrescription
+        | A::ConfigureClinic
+        | A::InviteStaff
+        | A::ActivateClinic
+        | A::ConfirmLicense
+        | A::RegisterPatient
+        | A::RequestMembership
+        | A::ApproveMember
+        | A::ManageSchedule
+        | A::BookForPatient
+        | A::RescheduleAppointment
+        | A::LinkPatientAccount
+        | A::RegisterWalkIn => (false, false),
+    };
+    let allowed = match view.stage {
+        Current | Grace => true,
+        ReadOnly => in_read_only,
+        Terminated => in_terminated,
+    };
+    if !allowed {
+        return Err(AccessDenied::SubscriptionRestricted { stage: view.stage });
+    }
+    let needs = match action {
+        A::OpenFirstEncounter | A::RecordEncounter | A::IssuePrescription => {
+            Some(Capability::ClinicalRecords)
+        }
+        A::ViewClinicAgenda | A::BookForPatient | A::ManageSchedule | A::RegisterWalkIn => {
+            Some(Capability::Scheduling)
+        }
+        _ => None,
+    };
+    match needs {
+        Some(capability) if !view.capabilities.contains(&capability) => {
+            Err(AccessDenied::CapabilityNotIncluded)
+        }
+        _ => Ok(()),
     }
 }
 
@@ -612,7 +703,8 @@ fn allowed_clinic_statuses(action: ProtectedAction) -> &'static [ClinicStatus] {
         | A::InviteStaff
         | A::SuspendMember
         | A::ConfirmLicense
-        | A::ApproveMember => &[ClinicStatus::PendingSetup, ClinicStatus::Active],
+        | A::ApproveMember
+        | A::ViewStaff => &[ClinicStatus::PendingSetup, ClinicStatus::Active],
         A::ActivateClinic => &[ClinicStatus::PendingSetup],
         _ => &[ClinicStatus::Active],
     }
@@ -696,6 +788,7 @@ mod tests {
 
     fn ctx(present: HashSet<F>, memberships: Vec<MembershipView>) -> RequestContext {
         RequestContext {
+            subscriptions: Subscriptions::account_only(SubscriptionView::FULL),
             user_id: Uuid::now_v7(),
             network_id: Uuid::now_v7(),
             preferred_role: Role::Patient,
@@ -820,7 +913,7 @@ mod tests {
         vec![membership(Practitioner, Invited, false)], Some(ClinicActive), Err(AccessDenied::Forbidden))]
     #[case::reserva_clinica_pendiente(A::BookForPatient, fields(&[]),
         vec![membership(Admin, Active, false)], Some(PendingSetup), Err(AccessDenied::ClinicNotActive))]
-    #[case::gestiona_cita_recepcion(A::ManageAppointment, fields(&[]),
+    #[case::gestiona_cita_recepcion(A::CancelAppointment, fields(&[]),
         vec![membership(Receptionist, Active, false)], Some(ClinicActive), Ok(()))]
     #[case::llegada_admin(A::CheckIn, fields(&[]),
         vec![membership(Admin, Active, false)], Some(ClinicActive), Ok(()))]
@@ -965,5 +1058,144 @@ mod tests {
     #[case::letras("2010007097A", false)]
     fn ruc_modulo_11(#[case] ruc: &str, #[case] expected: bool) {
         assert_eq!(is_valid_ruc(ruc), expected);
+    }
+
+    #[rstest::rstest]
+    #[case::cobro_al_dia(
+        SubscriptionStage::Current,
+        A::RegisterPatient,
+        MembershipRole::Owner,
+        true
+    )]
+    #[case::gracia(
+        SubscriptionStage::Grace,
+        A::BookForPatient,
+        MembershipRole::Receptionist,
+        true
+    )]
+    #[case::solo_lectura_atiende(
+        SubscriptionStage::ReadOnly,
+        A::CheckIn,
+        MembershipRole::Receptionist,
+        true
+    )]
+    #[case::solo_lectura_cancela(
+        SubscriptionStage::ReadOnly,
+        A::CancelAppointment,
+        MembershipRole::Owner,
+        true
+    )]
+    #[case::solo_lectura_no_reserva(
+        SubscriptionStage::ReadOnly,
+        A::BookForPatient,
+        MembershipRole::Owner,
+        false
+    )]
+    #[case::solo_lectura_no_reprograma(
+        SubscriptionStage::ReadOnly,
+        A::RescheduleAppointment,
+        MembershipRole::Owner,
+        false
+    )]
+    #[case::solo_lectura_no_invita(
+        SubscriptionStage::ReadOnly,
+        A::InviteStaff,
+        MembershipRole::Owner,
+        false
+    )]
+    #[case::baja_sin_agenda(
+        SubscriptionStage::Terminated,
+        A::ViewClinicAgenda,
+        MembershipRole::Owner,
+        false
+    )]
+    #[case::baja_dueno_suspende(
+        SubscriptionStage::Terminated,
+        A::SuspendMember,
+        MembershipRole::Owner,
+        true
+    )]
+    #[case::baja_admin_no_suspende(
+        SubscriptionStage::Terminated,
+        A::SuspendMember,
+        MembershipRole::Admin,
+        false
+    )]
+    #[case::baja_dueno_ve_personal(
+        SubscriptionStage::Terminated,
+        A::ViewStaff,
+        MembershipRole::Owner,
+        true
+    )]
+    fn la_etapa_restringe_las_acciones(
+        #[case] stage: SubscriptionStage,
+        #[case] action: A,
+        #[case] role: MembershipRole,
+        #[case] allowed: bool,
+    ) {
+        let organization_id = Uuid::now_v7();
+        let mut context = ctx(
+            HashSet::new(),
+            vec![MembershipView {
+                id: Uuid::now_v7(),
+                organization_id,
+                role,
+                status: MembershipStatus::Active,
+                license_confirmed: false,
+            }],
+        );
+        context.subscriptions = Subscriptions::account_only(SubscriptionView {
+            stage,
+            ..SubscriptionView::FULL
+        });
+        let target = AccessTarget {
+            organization_id: Some(organization_id),
+            clinic_status: Some(ClinicStatus::Active),
+            ..AccessTarget::default()
+        };
+
+        assert_eq!(authorize(action, &context, &target).is_ok(), allowed);
+    }
+
+    #[test]
+    fn sin_saber_la_suscripcion_no_se_autoriza() {
+        let mut context = ctx(HashSet::new(), Vec::new());
+        context.preferred_role = Role::Patient;
+        context.subscriptions = Subscriptions::default();
+
+        assert_eq!(
+            authorize(A::CreateClinic, &context, &AccessTarget::default()),
+            Err(AccessDenied::SubscriptionUnavailable)
+        );
+    }
+
+    #[test]
+    fn cuenta_la_red_de_la_clinica_y_no_la_de_la_cuenta() {
+        let organization_id = Uuid::now_v7();
+        let mut context = ctx(
+            HashSet::new(),
+            vec![MembershipView {
+                id: Uuid::now_v7(),
+                organization_id,
+                role: MembershipRole::Owner,
+                status: MembershipStatus::Active,
+                license_confirmed: false,
+            }],
+        );
+        let terminated = SubscriptionView {
+            stage: SubscriptionStage::Terminated,
+            ..SubscriptionView::FULL
+        };
+        context
+            .subscriptions
+            .clinics
+            .insert(organization_id, Some(terminated));
+        let target = AccessTarget {
+            organization_id: Some(organization_id),
+            clinic_status: Some(ClinicStatus::Active),
+            ..AccessTarget::default()
+        };
+
+        assert!(authorize(A::BookForPatient, &context, &target).is_err());
     }
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+import { onMount } from "svelte";
 import {
   formatDay,
   formatSoles,
@@ -13,6 +14,7 @@ import {
   type PaymentProofInfo,
   ProofStatus,
   SubscriptionPlan,
+  SubscriptionStage,
 } from "$shared/api";
 import { printHtml } from "$shared/lib";
 
@@ -42,6 +44,30 @@ async function run(action: () => Promise<{ proofs: PaymentProofInfo[] }>) {
     busy = false;
   }
 }
+
+// El aviso de vencimiento se ve sin abrir «Mi pago».
+onMount(async () => {
+  try {
+    subscription = await clinicApi.getMySubscription(organizationId);
+  } catch {
+    // Sin aviso: el error se muestra al abrir el panel.
+  }
+});
+
+const warning = $derived.by(() => {
+  if (!subscription?.coveredThrough) return null;
+  const date = formatDay(subscription.coveredThrough);
+  switch (subscription.stage) {
+    case SubscriptionStage.GRACE:
+      return `Tu pago venció el ${date}. Si no regularizas, la clínica quedará en solo lectura.`;
+    case SubscriptionStage.READ_ONLY:
+      return `Solo lectura por falta de pago (venció el ${date}): no se pueden crear ni reprogramar citas.`;
+    case SubscriptionStage.TERMINATED:
+      return `Servicio de baja por falta de pago (venció el ${date}). No se borró ningún dato.`;
+    default:
+      return null;
+  }
+});
 
 function toggle() {
   open = !open;
@@ -82,6 +108,12 @@ async function upload(event: Event) {
 >
   Mi pago
 </button>
+
+{#if warning}
+  <p class="order-last w-full rounded-md bg-amber-50 p-3 text-sm text-amber-900" role="status">
+    {warning}
+  </p>
+{/if}
 
 {#if open}
   <div class="order-last w-full rounded-md border border-gray-200 p-4 text-sm">

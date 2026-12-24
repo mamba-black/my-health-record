@@ -3,9 +3,10 @@
 use crate::application::subscription_usecase::SubscriptionUseCases;
 use crate::domain::error::SubscriptionError;
 use crate::domain::repository::{
-    PaymentProofRepository, PaymentRepository, SubscriptionRepository,
+    NoticeRepository, PaymentProofRepository, PaymentRepository, SubscriptionRepository,
 };
 use crate::infrastructure::db_error;
+use crate::infrastructure::notice_repository_impl::NoticeRepositoryImpl;
 use crate::infrastructure::payment_repository_impl::PaymentRepositoryImpl;
 use crate::infrastructure::proof_repository_impl::PaymentProofRepositoryImpl;
 use crate::infrastructure::subscription_repository_impl::SubscriptionRepositoryImpl;
@@ -45,4 +46,16 @@ pub async fn use_cases(database_url: &str) -> Result<SubscriptionUseCases, Subsc
         payments,
         proofs,
     })
+}
+
+/// Repositorio de avisos, con su propia conexión.
+pub async fn notice_repository(
+    database_url: &str,
+) -> Result<Arc<dyn NoticeRepository>, SubscriptionError> {
+    let db = toasty::Db::builder()
+        .models(toasty::models!())
+        .connect(database_url)
+        .await
+        .map_err(db_error("Error en la conexión de los avisos a la base"))?;
+    Ok(Arc::new(NoticeRepositoryImpl { db }))
 }

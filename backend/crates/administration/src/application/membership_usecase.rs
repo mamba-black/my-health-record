@@ -381,7 +381,7 @@ impl MembershipUseCases {
     ) -> Result<Vec<Membership>, MembershipError> {
         let organization = self.clinic(&organization_id).await?;
         authorize(
-            ProtectedAction::ApproveMember,
+            ProtectedAction::ViewStaff,
             ctx,
             &clinic_target(&organization),
         )?;
@@ -583,6 +583,9 @@ mod tests {
         /// Contexto de un usuario con sus membresías actuales y los datos indicados.
         fn ctx(&self, user_id: Uuid, present: &[ProfileField]) -> RequestContext {
             RequestContext {
+                subscriptions: app_core::domain::subscription::Subscriptions::account_only(
+                app_core::domain::subscription::SubscriptionView::FULL,
+            ),
                 user_id,
                 network_id: self.organization.network_id,
                 preferred_role: Role::Patient,

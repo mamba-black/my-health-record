@@ -8,6 +8,7 @@ use crate::domain::error::SchedulingError;
 use crate::domain::reminder::{Reminder, ReminderStatus, due_at};
 use crate::domain::schedule::Availability;
 use app_core::domain::access::{AccessDenied, ClinicStatus, ProtectedAction, RequestContext};
+use app_core::domain::subscription::SubscriptionStage;
 use tracing::{info, warn};
 use uuid::Uuid;
 
@@ -267,11 +268,12 @@ impl BookingUseCases {
     // ─── Cambios ───────────────────────────────────────────────────────────
 
     /// Cita sobre la que actúa quien llama: suya como paciente, o de su clínica con
-    /// `ManageAppointment` (el médico, solo de su agenda). Lo ajeno no existe.
+    /// `action` (el médico, solo de su agenda). Lo ajeno no existe.
     pub(crate) async fn actionable(
         &self,
         ctx: &RequestContext,
         appointment_id: Uuid,
+        action: ProtectedAction,
     ) -> Result<(Appointment, ClinicInfo), SchedulingError> {
         let not_found = || SchedulingError::NotFound("La cita no existe".to_string());
         let appointment = self
@@ -296,7 +298,7 @@ impl BookingUseCases {
         if !is_member(ctx, &clinic.id) {
             return Err(not_found());
         }
-        allow(ProtectedAction::ManageAppointment, ctx, &clinic)?;
+        allow(action, ctx, &clinic)?;
         own_agenda_only(ctx, &clinic.id, &appointment.practitioner_user_id)?;
         Ok((appointment, clinic))
     }
@@ -307,7 +309,9 @@ impl BookingUseCases {
         ctx: &RequestContext,
         appointment_id: Uuid,
     ) -> Result<Appointment, SchedulingError> {
-        let (mut appointment, _) = self.actionable(ctx, appointment_id).await?;
+        let (mut appointment, _) = self
+            .actionable(ctx, appointment_id, ProtectedAction::CancelAppointment)
+            .await?;
         let now = self.state.clock.now();
         appointment.cancel(ctx.user_id, now)?;
         self.state.appointments.update(&appointment).await?;
@@ -326,7 +330,10 @@ impl BookingUseCases {
         ctx: &RequestContext,
         appointment_id: Uuid,
     ) -> Result<Appointment, SchedulingError> {
-        let (mut appointment, clinic) = self.actionable(ctx, appointment_id).await?;
+        // Confirmar no crea nada: se permite cuando se permite cancelar.
+        let (mut appointment, clinic) = self
+            .actionable(ctx, appointment_id, ProtectedAction::CancelAppointment)
+            .await?;
         let now = self.state.clock.now();
         let staff =
             is_reception(ctx, &clinic.id) || ctx.user_id == appointment.practitioner_user_id;
@@ -349,11 +356,19 @@ impl BookingUseCases {
         practitioner_user_id: Uuid,
         start: Instant,
     ) -> Result<Appointment, SchedulingError> {
-        let (mut appointment, clinic) = self.actionable(ctx, appointment_id).await?;
+        let (mut appointment, clinic) = self
+            .actionable(ctx, appointment_id, ProtectedAction::RescheduleAppointment)
+            .await?;
         // El paciente actúa sobre su cita sin pasar por `authorize`: puede cancelarla en
         // una clínica suspendida, pero no tomar otro cupo.
         if clinic.status != ClinicStatus::Active {
             return Err(AccessDenied::ClinicNotActive.into());
+        }
+        // Tampoco si la clínica está restringida por falta de pago.
+        match ctx.subscriptions.of(Some(clinic.id)).map(|view| view.stage) {
+            Some(SubscriptionStage::Current | SubscriptionStage::Grace) => {}
+            Some(stage) => return Err(AccessDenied::SubscriptionRestricted { stage }.into()),
+            None => return Err(AccessDenied::SubscriptionUnavailable.into()),
         }
         if appointment.is_walk_in() {
             return Err(SchedulingError::WalkInNotAllowed);

@@ -7,6 +7,7 @@ use crate::infrastructure::grpc::public_scheduling_api_server::PublicSchedulingA
 use crate::infrastructure::grpc::scheduling_api_server::SchedulingApi;
 use crate::infrastructure::grpc::user_api_impl::clinic_status_to_proto;
 use app_core::domain::access::RequestContext;
+use app_core::domain::subscription::SubscriptionStage;
 use scheduling::application::booking_usecase::{AppointmentView, BookingUseCases, PatientChoice};
 use scheduling::application::integration::{LinkSuggestion, NewPatientData};
 use scheduling::application::reception_usecase::ReceptionUseCases;
@@ -204,11 +205,12 @@ fn suggestion_info(s: LinkSuggestion) -> grpc::LinkSuggestionInfo {
 
 pub struct PublicSchedulingApiImpl {
     schedules: Arc<ScheduleUseCases>,
+    access: Arc<AccessContextBuilder>,
 }
 
 impl PublicSchedulingApiImpl {
-    pub fn new(schedules: Arc<ScheduleUseCases>) -> Self {
-        Self { schedules }
+    pub fn new(schedules: Arc<ScheduleUseCases>, access: Arc<AccessContextBuilder>) -> Self {
+        Self { schedules, access }
     }
 }
 
@@ -238,11 +240,23 @@ impl PublicSchedulingApi for PublicSchedulingApiImpl {
             .public_clinic(&request.into_inner().subdomain)
             .await
             .map_err(|e| to_status(e, None))?;
-        let booking_paused = self
-            .schedules
-            .booking_paused(&clinic)
+        // Sin cupos en línea: por el tope de citas o por la etapa de pago de la red.
+        let restricted = self
+            .access
+            .subscription(&clinic.network_id)
             .await
-            .map_err(|e| to_status(e, None))?;
+            .is_none_or(|view| {
+                !matches!(
+                    view.stage,
+                    SubscriptionStage::Current | SubscriptionStage::Grace
+                )
+            });
+        let booking_paused = restricted
+            || self
+                .schedules
+                .booking_paused(&clinic)
+                .await
+                .map_err(|e| to_status(e, None))?;
         Ok(Response::new(grpc::PublicClinic {
             booking_paused,
             organization_id: clinic.id.to_string(),

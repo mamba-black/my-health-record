@@ -1,6 +1,8 @@
+use crate::domain::calendar::Date;
 use crate::domain::calendar::Instant;
 use crate::domain::error::SubscriptionError;
 use crate::domain::network_subscription::NetworkSubscription;
+use crate::domain::notice::NoticeKind;
 use crate::domain::payment::Payment;
 use crate::domain::plan::PlanSettings;
 use crate::domain::proof::PaymentProof;
@@ -97,5 +99,27 @@ pub trait PaymentProofRepository: Send + Sync {
         reason: &str,
         now: Instant,
         event: &AuditEvent,
+    ) -> Result<(), SubscriptionError>;
+}
+
+/// Tabla `subscription.notice`: qué avisos ya salieron.
+#[async_trait]
+pub trait NoticeRepository: Send + Sync {
+    /// Redes en plan pagado con su dueño activo.
+    async fn paid_network_owners(&self) -> Result<Vec<(Uuid, Uuid)>, SubscriptionError>;
+
+    /// Anota el aviso y dice si falta enviarlo.
+    async fn pending(
+        &self,
+        network_id: &Uuid,
+        covered_through: Date,
+        kind: NoticeKind,
+    ) -> Result<bool, SubscriptionError>;
+
+    async fn mark_sent(
+        &self,
+        network_id: &Uuid,
+        covered_through: Date,
+        kind: NoticeKind,
     ) -> Result<(), SubscriptionError>;
 }
