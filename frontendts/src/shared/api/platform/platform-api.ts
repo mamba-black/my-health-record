@@ -68,6 +68,13 @@ export const platformApi = {
     reason: string,
   ): Promise<AdminClinicDetail> =>
     call((options) => adminClient.setClinicDomain({ organizationId, domain, reason }, options)),
+  renameClinic: (
+    organizationId: string,
+    name: string,
+    subdomain: string,
+    reason: string,
+  ): Promise<AdminClinicDetail> =>
+    call((options) => adminClient.renameClinic({ organizationId, name, subdomain, reason }, options)),
   blockMember: (organizationId: string, membershipId: string, reason: string): Promise<AdminClinicDetail> =>
     call((options) => adminClient.blockMember({ organizationId, membershipId, reason }, options)),
   unblockMember: (organizationId: string, membershipId: string, reason: string): Promise<AdminClinicDetail> =>

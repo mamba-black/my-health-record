@@ -31,3 +31,7 @@ El operador envía una invitación por correo; la persona entra con su Google. N
 - El operador nunca ve datos de pacientes.
 - Toda acción pide un motivo y queda en el registro de auditoría.
 - Se parte de `openspec/changes/platform-admin-and-subscriptions`, que hoy deja esto fuera de alcance.
+
+## Avance
+
+Implementado: invitar como personal una cuenta ya registrada en la red. Falta: pruebas e invitar a quien no tiene cuenta.

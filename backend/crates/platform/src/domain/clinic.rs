@@ -92,6 +92,27 @@ impl ClinicSearch {
     }
 }
 
+/// Enlaces de la plataforma que ninguna clínica puede usar.
+const RESERVED_SUBDOMAINS: [&str; 5] = ["app", "api", "admin", "www", "static"];
+
+/// Enlace en minúsculas: letras, números y guiones, sin reservados.
+pub fn normalize_subdomain(raw: &str) -> Result<String, PlatformError> {
+    let subdomain = raw.trim().to_lowercase();
+    let valid = !subdomain.is_empty()
+        && subdomain.len() <= 63
+        && !subdomain.starts_with('-')
+        && !subdomain.ends_with('-')
+        && subdomain
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        && !RESERVED_SUBDOMAINS.contains(&subdomain.as_str());
+    if valid {
+        Ok(subdomain)
+    } else {
+        Err(PlatformError::InvalidSubdomain)
+    }
+}
+
 /// Dominio en minúsculas, sin protocolo, puerto ni ruta (`miclinica.com`).
 pub fn normalize_domain(raw: &str) -> Result<String, PlatformError> {
     let domain = raw.trim().to_lowercase();

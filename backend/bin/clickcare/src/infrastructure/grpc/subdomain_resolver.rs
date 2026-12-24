@@ -53,6 +53,11 @@ impl SubdomainResolver {
         );
     }
 
+    /// Olvida los enlaces guardados, tras cambiar el de alguna clínica.
+    pub async fn forget_all(&self) {
+        self.cache.write().await.clear();
+    }
+
     /// Extrae el subdominio desde los metadatos gRPC:
     /// 1. Prioridad: metadata `x-subdomain` (usado en entornos de desarrollo y pruebas locales).
     /// 2. Alternativa: encabezado `:authority`, `host` o `origin` HTTP/2.

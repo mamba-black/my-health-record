@@ -2,7 +2,7 @@
 
 use crate::application::integration::ClinicAdministration;
 use crate::domain::audit::operation;
-use crate::domain::clinic::{Clinic, ClinicDetail, ClinicSearch, StaffMember, normalize_domain};
+use crate::domain::clinic::{Clinic, ClinicDetail, ClinicSearch, StaffMember, normalize_domain, normalize_subdomain};
 use crate::domain::error::PlatformError;
 use crate::domain::operator::Operator;
 use crate::domain::repository::AuditLog;
@@ -108,6 +108,38 @@ impl ClinicUseCases {
         event.reason = Some(reason);
         self.clinics
             .set_domain(&clinic, domain.as_deref(), &event)
+            .await
+    }
+
+    /// Corrige nombre y enlace. El enlace anterior deja de funcionar.
+    pub async fn rename(
+        &self,
+        operator: &Operator,
+        id: &Uuid,
+        name: &str,
+        subdomain: &str,
+        reason: &str,
+    ) -> Result<(), PlatformError> {
+        let reason = required_reason(reason)?;
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(PlatformError::EmptyName);
+        }
+        let clinic = self.clinic(id).await?;
+        // Un enlace que no cambia se conserva aunque no cumpla las reglas actuales.
+        let subdomain = if subdomain.trim() == clinic.subdomain {
+            clinic.subdomain.clone()
+        } else {
+            normalize_subdomain(subdomain)?
+        };
+        let mut event = event(operator, operation::CLINIC_RENAMED, &clinic)
+            .with_before("name", clinic.name.clone())
+            .with_after("name", name)
+            .with_before("subdomain", clinic.subdomain.clone())
+            .with_after("subdomain", subdomain.clone());
+        event.reason = Some(reason);
+        self.clinics
+            .rename(&clinic, name, &subdomain, &event)
             .await
     }
 

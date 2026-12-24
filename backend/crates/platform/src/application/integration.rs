@@ -134,4 +134,12 @@ pub trait ClinicAdministration: Send + Sync {
         new_owner: &Uuid,
         event: &AuditEvent,
     ) -> Result<(), PlatformError>;
+
+    async fn rename(
+        &self,
+        clinic: &Clinic,
+        name: &str,
+        subdomain: &str,
+        event: &AuditEvent,
+    ) -> Result<(), PlatformError>;
 }

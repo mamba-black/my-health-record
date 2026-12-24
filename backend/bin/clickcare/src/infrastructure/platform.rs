@@ -38,6 +38,7 @@ fn operation_error(error: ClinicOperationError) -> PlatformError {
     match error {
         ClinicOperationError::Conflict => PlatformError::Conflict,
         ClinicOperationError::DomainTaken => PlatformError::DomainTaken,
+        ClinicOperationError::SubdomainTaken => PlatformError::SubdomainTaken,
         ClinicOperationError::Unknown(error) => PlatformError::Unknown(error),
     }
 }
@@ -270,6 +271,19 @@ impl ClinicAdministration for ClinicAdministrationAdapter {
     ) -> Result<(), PlatformError> {
         self.clinics
             .transfer_ownership(&clinic.id, &clinic.owner_user_id, new_owner, event)
+            .await
+            .map_err(operation_error)
+    }
+
+    async fn rename(
+        &self,
+        clinic: &Clinic,
+        name: &str,
+        subdomain: &str,
+        event: &AuditEvent,
+    ) -> Result<(), PlatformError> {
+        self.clinics
+            .rename(&clinic.id, &clinic.subdomain, name, subdomain, event)
             .await
             .map_err(operation_error)
     }

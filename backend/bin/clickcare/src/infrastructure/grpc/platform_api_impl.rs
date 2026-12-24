@@ -7,6 +7,7 @@ use crate::infrastructure::grpc;
 use crate::infrastructure::grpc::access::{bearer_token, field_to_proto};
 use crate::infrastructure::grpc::platform_admin_api_server::PlatformAdminApi;
 use crate::infrastructure::grpc::platform_auth_api_server::PlatformAuthApi;
+use crate::infrastructure::grpc::subdomain_resolver::SubdomainResolver;
 use crate::infrastructure::grpc::user_api_impl::clinic_status_to_proto;
 use app_core::domain::access::{MembershipRole, MembershipStatus};
 use app_core::domain::subscription::SubscriptionStage;
@@ -67,6 +68,7 @@ pub struct PlatformAdminApiImpl {
     pub audit: Arc<AuditUseCases>,
     pub clinics: Arc<ClinicUseCases>,
     pub subscriptions: Arc<SubscriptionUseCases>,
+    pub subdomains: Arc<SubdomainResolver>,
 }
 
 impl PlatformAdminApiImpl {
@@ -259,6 +261,27 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
             .set_domain(&operator, &id, &request.domain, &request.reason)
             .await
             .map_err(to_status)?;
+        self.clinic_detail(&operator, &id).await
+    }
+
+    async fn rename_clinic(
+        &self,
+        request: Request<grpc::RenameClinicRequest>,
+    ) -> Result<Response<grpc::AdminClinicDetail>, Status> {
+        let operator = self.operator(&request).await?;
+        let request = request.into_inner();
+        let id = required_id(&request.organization_id, "organization_id")?;
+        self.clinics
+            .rename(
+                &operator,
+                &id,
+                &request.name,
+                &request.subdomain,
+                &request.reason,
+            )
+            .await
+            .map_err(to_status)?;
+        self.subdomains.forget_all().await;
         self.clinic_detail(&operator, &id).await
     }
 
@@ -614,8 +637,12 @@ fn to_status(error: PlatformError) -> Status {
         PlatformError::InvalidEmail(_)
         | PlatformError::InvalidDomain
         | PlatformError::EmptyReason
-        | PlatformError::InvalidRole => Status::invalid_argument(error.to_string()),
-        PlatformError::OperatorAlreadyExists | PlatformError::DomainTaken => {
+        | PlatformError::InvalidRole
+        | PlatformError::InvalidSubdomain
+        | PlatformError::EmptyName => Status::invalid_argument(error.to_string()),
+        PlatformError::OperatorAlreadyExists
+        | PlatformError::DomainTaken
+        | PlatformError::SubdomainTaken => {
             Status::already_exists(error.to_string())
         }
         PlatformError::OperatorNotFound

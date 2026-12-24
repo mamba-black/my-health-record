@@ -2144,6 +2144,27 @@ export interface SetClinicDomainRequest {
     reason: string;
 }
 /**
+ * @generated from protobuf message grpc.RenameClinicRequest
+ */
+export interface RenameClinicRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+    /**
+     * @generated from protobuf field: string name = 2
+     */
+    name: string;
+    /**
+     * @generated from protobuf field: string subdomain = 3
+     */
+    subdomain: string;
+    /**
+     * @generated from protobuf field: string reason = 4
+     */
+    reason: string;
+}
+/**
  * @generated from protobuf message grpc.AdminStaffMember
  */
 export interface AdminStaffMember {
@@ -8800,6 +8821,77 @@ class SetClinicDomainRequest$Type extends MessageType<SetClinicDomainRequest> {
  */
 export const SetClinicDomainRequest = new SetClinicDomainRequest$Type();
 // @generated message type with reflection information, may provide speed optimized methods
+class RenameClinicRequest$Type extends MessageType<RenameClinicRequest> {
+    constructor() {
+        super("grpc.RenameClinicRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "subdomain", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "reason", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<RenameClinicRequest>): RenameClinicRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        message.name = "";
+        message.subdomain = "";
+        message.reason = "";
+        if (value !== undefined)
+            reflectionMergePartial<RenameClinicRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: RenameClinicRequest): RenameClinicRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                case /* string name */ 2:
+                    message.name = reader.string();
+                    break;
+                case /* string subdomain */ 3:
+                    message.subdomain = reader.string();
+                    break;
+                case /* string reason */ 4:
+                    message.reason = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: RenameClinicRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        /* string name = 2; */
+        if (message.name !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.name);
+        /* string subdomain = 3; */
+        if (message.subdomain !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.subdomain);
+        /* string reason = 4; */
+        if (message.reason !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.reason);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.RenameClinicRequest
+ */
+export const RenameClinicRequest = new RenameClinicRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
 class AdminStaffMember$Type extends MessageType<AdminStaffMember> {
     constructor() {
         super("grpc.AdminStaffMember", [
@@ -9526,6 +9618,7 @@ export const PlatformAdminApi = new ServiceType("grpc.PlatformAdminApi", [
     { name: "SuspendClinic", options: {}, I: ClinicChangeRequest, O: AdminClinicDetail },
     { name: "ReactivateClinic", options: {}, I: ClinicChangeRequest, O: AdminClinicDetail },
     { name: "SetClinicDomain", options: {}, I: SetClinicDomainRequest, O: AdminClinicDetail },
+    { name: "RenameClinic", options: {}, I: RenameClinicRequest, O: AdminClinicDetail },
     { name: "BlockMember", options: {}, I: MemberChangeRequest, O: AdminClinicDetail },
     { name: "UnblockMember", options: {}, I: MemberChangeRequest, O: AdminClinicDetail },
     { name: "InviteMember", options: {}, I: InviteStaffByEmailRequest, O: AdminClinicDetail },

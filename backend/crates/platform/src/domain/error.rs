@@ -27,6 +27,12 @@ pub enum PlatformError {
     InvalidDomain,
     #[error("Otra clínica ya usa ese dominio")]
     DomainTaken,
+    #[error("Otra clínica ya usa ese enlace")]
+    SubdomainTaken,
+    #[error("El enlace solo admite letras minúsculas, números y guiones, y no puede ser una palabra reservada")]
+    InvalidSubdomain,
+    #[error("Escribe el nombre de la clínica")]
+    EmptyName,
     #[error("La clínica ya está suspendida")]
     AlreadySuspended,
     #[error("La clínica no está suspendida")]

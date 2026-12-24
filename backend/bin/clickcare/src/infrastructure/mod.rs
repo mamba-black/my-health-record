@@ -174,6 +174,7 @@ pub async fn run_operator_command(command: cli::OperatorCommand) -> Result<(), P
 
 /// Lo que `platform` necesita de los demás contextos.
 pub struct PlatformPorts {
+    pub subdomains: Arc<SubdomainResolver>,
     /// Verificador de Google, compartido con el ingreso de las cuentas.
     pub token_service: Arc<dyn TokenService>,
     pub clinics: Arc<dyn ClinicAdministration>,
@@ -213,6 +214,7 @@ pub async fn build_platform(
             audit: di.audit,
             clinics: di.clinics,
             subscriptions: Arc::new(subscriptions),
+            subdomains: ports.subdomains,
         },
     })
 }
@@ -333,12 +335,13 @@ pub async fn build_services(
         ),
         Arc::clone(&administration.membership_use_cases),
         Arc::clone(&access),
-        subdomain_resolver,
+        Arc::clone(&subdomain_resolver),
     );
 
     let (scheduling, usage) =
         build_scheduling(&resolved_url, &administration, &user_di, &access).await?;
     let platform_ports = PlatformPorts {
+        subdomains: Arc::clone(&subdomain_resolver),
         token_service: Arc::clone(&user_di.token_service),
         clinics: Arc::new(platform::ClinicAdministrationAdapter {
             clinics: Arc::clone(&administration.clinic_operations),

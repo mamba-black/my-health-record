@@ -32,3 +32,7 @@ El operador invita al nuevo dueño o transfiere la propiedad, previa verificaci�
 - El operador nunca ve datos de pacientes.
 - Toda acción pide un motivo y queda en el registro de auditoría.
 - Se parte de `openspec/changes/platform-admin-and-subscriptions`, que hoy deja esto fuera de alcance.
+
+## Avance
+
+Implementado: el operador cambia el dueño desde el panel por una cuenta de la red. Falta: pruebas y definir qué prueba de representación se exige.

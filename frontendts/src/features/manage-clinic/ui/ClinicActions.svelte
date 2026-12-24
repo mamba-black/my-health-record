@@ -5,8 +5,10 @@ import { ReasonDialog } from "$shared/ui";
 let { clinic, onchange }: { clinic: AdminClinic; onchange: (detail: AdminClinicDetail) => void } =
   $props();
 
-let open = $state<"suspend" | "reactivate" | "domain" | null>(null);
+let open = $state<"suspend" | "reactivate" | "domain" | "rename" | null>(null);
 let domain = $state("");
+let name = $state("");
+let subdomain = $state("");
 
 const suspended = $derived(clinic.status === ClinicStatus.SUSPENDED);
 const removesDomain = $derived(!domain.trim() && clinic.customDomain !== undefined);
@@ -17,6 +19,17 @@ const BUTTON =
 </script>
 
 <div class="flex flex-wrap gap-2">
+  <button
+    class="{BUTTON} border-slate-300 text-slate-700 hover:bg-slate-50"
+    onclick={() => {
+      name = clinic.name;
+      subdomain = clinic.subdomain;
+      open = "rename";
+    }}
+    type="button"
+  >
+    Corregir datos
+  </button>
   <button
     class="{BUTTON} border-slate-300 text-slate-700 hover:bg-slate-50"
     onclick={() => {
@@ -86,6 +99,36 @@ const BUTTON =
       <span class="mt-1 block text-xs font-normal text-slate-500">
         Sin https:// ni rutas. Déjalo vacío para quitarlo.
       </span>
+    </label>
+  </ReasonDialog>
+{:else if open === "rename"}
+  <ReasonDialog
+    confirmLabel="Guardar datos"
+    description="Si cambias el enlace, el anterior deja de funcionar: avisa a la clínica."
+    onclose={close}
+    onconfirm={async (reason) =>
+      onchange(await platformApi.renameClinic(clinic.organizationId, name, subdomain, reason))}
+    title={`Corregir datos de ${clinic.name}`}
+  >
+    <label class="block text-sm font-medium text-slate-700">
+      Nombre
+      <input
+        bind:value={name}
+        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900"
+        required
+        type="text"
+      />
+    </label>
+    <label class="block text-sm font-medium text-slate-700">
+      Enlace
+      <input
+        autocapitalize="none"
+        bind:value={subdomain}
+        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900"
+        required
+        spellcheck="false"
+        type="text"
+      />
     </label>
   </ReasonDialog>
 {/if}

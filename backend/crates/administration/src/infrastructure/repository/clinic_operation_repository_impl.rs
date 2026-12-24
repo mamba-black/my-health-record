@@ -17,6 +17,8 @@ use uuid::Uuid;
 
 /// Índice único de dominios propios (V13).
 const UNIQUE_DOMAIN: &str = "organization_custom_domain_key";
+/// Restricción de enlaces únicos (V1).
+const UNIQUE_SUBDOMAIN: &str = "organization_subdomain_key";
 
 impl TryFrom<OrganizationRecord> for OperatedClinic {
     type Error = ClickCareError;
@@ -63,6 +65,8 @@ impl ClinicOperationRepositoryImpl {
         let updated = change.exec(&mut transaction).await.map_err(|error| {
             if error.to_string().contains(UNIQUE_DOMAIN) {
                 ClinicOperationError::DomainTaken
+            } else if error.to_string().contains(UNIQUE_SUBDOMAIN) {
+                ClinicOperationError::SubdomainTaken
             } else {
                 db_error("Error al cambiar la clínica".into())(error).into()
             }
@@ -342,5 +346,26 @@ impl ClinicOperationRepository for ClinicOperationRepositoryImpl {
         record_audit(&mut transaction, event).await?;
         transaction.commit().await.map_err(failed())?;
         Ok(())
+    }
+
+    async fn rename(
+        &self,
+        id: &Uuid,
+        current_subdomain: &str,
+        name: &str,
+        subdomain: &str,
+        event: &AuditEvent,
+    ) -> Result<(), ClinicOperationError> {
+        let change = toasty::sql::statement(
+            "update administration.organization \
+             set name = $3, trade_name = case when trade_name is null then null else $3 end, \
+                 subdomain = $4, updated_at = now() \
+             where id = $1 and subdomain = $2",
+        )
+        .bind(*id)
+        .bind(current_subdomain.to_string())
+        .bind(name.to_string())
+        .bind(subdomain.to_string());
+        self.apply(change, event).await
     }
 }

@@ -32,3 +32,7 @@ El operador suspende la membresía en una clínica (o la cuenta entera) y puede 
 - El operador nunca ve datos de pacientes.
 - Toda acción pide un motivo y queda en el registro de auditoría.
 - Se parte de `openspec/changes/platform-admin-and-subscriptions`, que hoy deja esto fuera de alcance.
+
+## Avance
+
+Implementado: bloqueo y desbloqueo del acceso a una clínica. Falta: pruebas, avisos y bloquear la cuenta completa.

@@ -35,6 +35,8 @@ pub enum ClinicOperationError {
     Conflict,
     #[error("Otra clínica ya usa ese dominio")]
     DomainTaken,
+    #[error("Otra clínica ya usa ese enlace")]
+    SubdomainTaken,
     #[error(transparent)]
     Unknown(#[from] ClickCareError),
 }
@@ -114,6 +116,16 @@ pub trait ClinicOperationRepository: Send + Sync {
         id: &Uuid,
         current_owner: &Uuid,
         new_owner: &Uuid,
+        event: &AuditEvent,
+    ) -> Result<(), ClinicOperationError>;
+
+    /// Corrige el nombre y el enlace de la clínica, que tenía `current_subdomain`.
+    async fn rename(
+        &self,
+        id: &Uuid,
+        current_subdomain: &str,
+        name: &str,
+        subdomain: &str,
         event: &AuditEvent,
     ) -> Result<(), ClinicOperationError>;
 }
