@@ -40,6 +40,37 @@ fn payment(row: Value) -> Result<Payment, SubscriptionError> {
     })
 }
 
+/// Inserta el pago dentro de la transacción de quien llama.
+pub(crate) async fn insert_payment(
+    transaction: &mut toasty::Transaction<'_>,
+    payment: &Payment,
+) -> Result<(), SubscriptionError> {
+    toasty::sql::statement(
+        "insert into subscription.payment (id, network_id, amount_cents, method, reference, \
+           paid_on, period_start, period_end, registered_by) \
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+    )
+    .bind(payment.id)
+    .bind(payment.network_id)
+    .bind(payment.amount_cents)
+    .bind(payment.method.code().to_string())
+    .bind(payment.reference.clone())
+    .bind(payment.paid_on)
+    .bind(payment.period_start)
+    .bind(payment.period_end)
+    .bind(payment.registered_by)
+    .exec(transaction)
+    .await
+    .map_err(|error| {
+        if error.to_string().contains(UNIQUE_REFERENCE) {
+            SubscriptionError::DuplicateReference
+        } else {
+            db_error("Error al registrar el pago")(error)
+        }
+    })?;
+    Ok(())
+}
+
 /// Tabla `subscription.payment`.
 pub(crate) struct PaymentRepositoryImpl {
     pub(crate) db: Db,
@@ -99,29 +130,7 @@ impl PaymentRepository for PaymentRepositoryImpl {
             .transaction()
             .await
             .map_err(db_error("Error al abrir el cambio del pago"))?;
-        toasty::sql::statement(
-            "insert into subscription.payment (id, network_id, amount_cents, method, reference, \
-               paid_on, period_start, period_end, registered_by) \
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-        )
-        .bind(payment.id)
-        .bind(payment.network_id)
-        .bind(payment.amount_cents)
-        .bind(payment.method.code().to_string())
-        .bind(payment.reference.clone())
-        .bind(payment.paid_on)
-        .bind(payment.period_start)
-        .bind(payment.period_end)
-        .bind(payment.registered_by)
-        .exec(&mut transaction)
-        .await
-        .map_err(|error| {
-            if error.to_string().contains(UNIQUE_REFERENCE) {
-                SubscriptionError::DuplicateReference
-            } else {
-                db_error("Error al registrar el pago")(error)
-            }
-        })?;
+        insert_payment(&mut transaction, payment).await?;
         record_audit(&mut transaction, event).await?;
         transaction
             .commit()

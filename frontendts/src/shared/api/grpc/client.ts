@@ -4,6 +4,7 @@ import { sessionTokens } from "../session/session";
 import { grpcBaseUrl } from "./base-url";
 import {
   ClinicApiClient,
+  ClinicSubscriptionApiClient,
   PatientApiClient,
   PublicSchedulingApiClient,
   SchedulingApiClient,
@@ -49,3 +50,4 @@ export const clinicApiClient = new ClinicApiClient(grpcTransport);
 export const schedulingApiClient = new SchedulingApiClient(grpcTransport);
 export const publicSchedulingApiClient = new PublicSchedulingApiClient(grpcTransport);
 export const supportAccessApiClient = new SupportAccessApiClient(grpcTransport);
+export const clinicSubscriptionApiClient = new ClinicSubscriptionApiClient(grpcTransport);

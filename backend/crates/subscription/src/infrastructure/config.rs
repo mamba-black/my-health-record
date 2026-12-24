@@ -2,9 +2,12 @@
 
 use crate::application::subscription_usecase::SubscriptionUseCases;
 use crate::domain::error::SubscriptionError;
-use crate::domain::repository::{PaymentRepository, SubscriptionRepository};
+use crate::domain::repository::{
+    PaymentProofRepository, PaymentRepository, SubscriptionRepository,
+};
 use crate::infrastructure::db_error;
 use crate::infrastructure::payment_repository_impl::PaymentRepositoryImpl;
+use crate::infrastructure::proof_repository_impl::PaymentProofRepositoryImpl;
 use crate::infrastructure::subscription_repository_impl::SubscriptionRepositoryImpl;
 use std::sync::Arc;
 
@@ -13,6 +16,7 @@ use std::sync::Arc;
 pub struct Repositories {
     pub subscriptions: Arc<dyn SubscriptionRepository>,
     pub payments: Arc<dyn PaymentRepository>,
+    pub proofs: Arc<dyn PaymentProofRepository>,
 }
 
 /// Abre su propia conexión: la suscripción no comparte pool con otros contextos.
@@ -24,7 +28,8 @@ pub async fn repositories(database_url: &str) -> Result<Repositories, Subscripti
         .map_err(db_error("Error en la conexión de la suscripción a la base"))?;
     Ok(Repositories {
         subscriptions: Arc::new(SubscriptionRepositoryImpl { db: db.clone() }),
-        payments: Arc::new(PaymentRepositoryImpl { db }),
+        payments: Arc::new(PaymentRepositoryImpl { db: db.clone() }),
+        proofs: Arc::new(PaymentProofRepositoryImpl { db }),
     })
 }
 
@@ -33,9 +38,11 @@ pub async fn use_cases(database_url: &str) -> Result<SubscriptionUseCases, Subsc
     let Repositories {
         subscriptions,
         payments,
+        proofs,
     } = repositories(database_url).await?;
     Ok(SubscriptionUseCases {
         subscriptions,
         payments,
+        proofs,
     })
 }

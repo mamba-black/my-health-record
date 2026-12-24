@@ -10,6 +10,7 @@ import { loadProfileContext, profileContext } from "$entities/session";
 import { RequestMembershipForm, StaffPanel } from "$features/clinic-staff";
 import { runWithRequirements } from "$features/profile";
 import { SupportAccess } from "$features/support-access";
+import { MyPayment } from "$features/payment-proof";
 import {
   ClinicStatus,
   clinicApi,
@@ -139,6 +140,7 @@ async function start(membership: Membership, action: MembershipAction) {
             {/if}
             {#if membership.role === MembershipRole.OWNER && membership.status === MembershipStatus.ACTIVE}
               <SupportAccess organizationId={membership.organizationId} />
+              <MyPayment organizationId={membership.organizationId} />
             {/if}
             {#each actionsFor(membership) as action (action.label)}
               <button

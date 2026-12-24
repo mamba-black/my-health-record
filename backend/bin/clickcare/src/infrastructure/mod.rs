@@ -2,11 +2,13 @@ use crate::infrastructure::grpc::FILE_DESCRIPTOR_SET;
 use crate::infrastructure::grpc::access::{AccessContextBuilder, Authenticator};
 use crate::infrastructure::grpc::clinic_api_impl::ClinicApiImpl;
 use crate::infrastructure::grpc::clinic_api_server::ClinicApiServer;
+use crate::infrastructure::grpc::clinic_subscription_api_server::ClinicSubscriptionApiServer;
 use crate::infrastructure::grpc::patient_api_impl::PatientApiImpl;
 use crate::infrastructure::grpc::patient_api_server::PatientApiServer;
 use crate::infrastructure::grpc::platform_admin_api_server::PlatformAdminApiServer;
 use crate::infrastructure::grpc::platform_api_impl::{
-    GoogleAccountVerifierAdapter, PlatformAdminApiImpl, PlatformAuthApiImpl, SupportAccessApiImpl,
+    ClinicSubscriptionApiImpl, GoogleAccountVerifierAdapter, PlatformAdminApiImpl,
+    PlatformAuthApiImpl, SupportAccessApiImpl,
 };
 use crate::infrastructure::grpc::platform_auth_api_server::PlatformAuthApiServer;
 use crate::infrastructure::grpc::public_scheduling_api_server::PublicSchedulingApiServer;
@@ -114,6 +116,10 @@ pub async fn start_server(
                 .add_service(SupportAccessApiServer::with_interceptor(
                     platform.support_api,
                     authenticator.interceptor(),
+                ))
+                .add_service(ClinicSubscriptionApiServer::with_interceptor(
+                    platform.subscription_api,
+                    authenticator.interceptor(),
                 ));
         }
         None => info!(
@@ -192,6 +198,7 @@ pub struct PlatformServices {
     pub auth_api: PlatformAuthApiImpl,
     pub admin_api: PlatformAdminApiImpl,
     pub support_api: SupportAccessApiImpl,
+    pub subscription_api: ClinicSubscriptionApiImpl,
 }
 
 /// Arma las APIs de plataforma sobre los puertos de los demás contextos.
@@ -206,7 +213,7 @@ pub async fn build_platform(
         Arc::new(GoogleAccountVerifierAdapter {
             token_service: ports.token_service,
         }),
-        ports.clinics,
+        Arc::clone(&ports.clinics),
         ports.support,
     )
     .await
@@ -214,7 +221,13 @@ pub async fn build_platform(
     let subscriptions = subscription::infrastructure::config::use_cases(database_url)
         .await
         .map_err(|error| ClickCareError::generic(error.to_string()))?;
+    let subscriptions = Arc::new(subscriptions);
     Ok(PlatformServices {
+        subscription_api: ClinicSubscriptionApiImpl {
+            subscriptions: Arc::clone(&subscriptions),
+            clinics: ports.clinics,
+            access: Arc::clone(&ports.access),
+        },
         support_api: SupportAccessApiImpl {
             support: Arc::clone(&di.support),
             access: ports.access,
@@ -226,7 +239,7 @@ pub async fn build_platform(
             sign_in: di.sign_in,
             audit: di.audit,
             clinics: di.clinics,
-            subscriptions: Arc::new(subscriptions),
+            subscriptions,
             subdomains: ports.subdomains,
             support: di.support,
         },

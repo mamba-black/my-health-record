@@ -5,7 +5,9 @@ use crate::domain::error::SubscriptionError;
 use crate::domain::network_subscription::NetworkSubscription;
 use crate::domain::payment::{NewPayment, Payment, PaymentMethod, next_month};
 use crate::domain::plan::Plan;
-use crate::domain::repository::{PaymentRepository, SubscriptionRepository};
+use crate::domain::repository::{
+    PaymentProofRepository, PaymentRepository, SubscriptionRepository,
+};
 use app_core::domain::audit::{AuditActor, AuditEvent};
 use app_core::domain::subscription::SubscriptionStage;
 use std::collections::HashMap;
@@ -17,6 +19,8 @@ pub mod operation {
     pub const PLAN_CHANGED: &str = "PLAN_CHANGED";
     pub const PAYMENT_REGISTERED: &str = "PAYMENT_REGISTERED";
     pub const PAYMENT_VOIDED: &str = "PAYMENT_VOIDED";
+    pub const PROOF_UPLOADED: &str = "PAYMENT_PROOF_UPLOADED";
+    pub const PROOF_REJECTED: &str = "PAYMENT_PROOF_REJECTED";
 }
 
 /// Suscripción con su etapa de hoy y todos sus pagos, también los anulados.
@@ -51,6 +55,7 @@ pub struct PlanChange {
 pub struct SubscriptionUseCases {
     pub(crate) subscriptions: Arc<dyn SubscriptionRepository>,
     pub(crate) payments: Arc<dyn PaymentRepository>,
+    pub(crate) proofs: Arc<dyn PaymentProofRepository>,
 }
 
 impl SubscriptionUseCases {
@@ -131,20 +136,57 @@ impl SubscriptionUseCases {
         now: Instant,
     ) -> Result<(), SubscriptionError> {
         let payment = Payment::register(new)?;
+        let event = self.registration_event(&payment, now).await?;
+        self.payments.insert(&payment, &event).await
+    }
+
+    /// Evento del registro, con la cobertura antes y después.
+    pub(crate) async fn registration_event(
+        &self,
+        payment: &Payment,
+        now: Instant,
+    ) -> Result<AuditEvent, SubscriptionError> {
         let current = self.overview(&payment.network_id, now).await?;
         let mut payments = current.payments;
         payments.push(payment.clone());
         let covered = current
             .subscription
             .covered_through(&payments, lima_date(now));
-        let event = payment_event(
+        Ok(payment_event(
             operation::PAYMENT_REGISTERED,
             payment.registered_by,
-            &payment,
+            payment,
         )
         .with_before("covered_through", text(current.covered_through))
-        .with_after("covered_through", text(covered));
-        self.payments.insert(&payment, &event).await
+        .with_after("covered_through", text(covered)))
+    }
+
+    /// Pago del mes siguiente a lo cubierto, pagado hoy.
+    pub(crate) async fn next_month_payment(
+        &self,
+        operator_id: Uuid,
+        network_id: Uuid,
+        amount_cents: i64,
+        method: PaymentMethod,
+        reference: String,
+        now: Instant,
+    ) -> Result<NewPayment, SubscriptionError> {
+        let current = self.overview(&network_id, now).await?;
+        if current.subscription.plan == Plan::Free {
+            return Err(SubscriptionError::FreePlan);
+        }
+        let today = lima_date(now);
+        let (period_start, period_end) = next_month(current.covered_through, current.stage, today)?;
+        Ok(NewPayment {
+            network_id,
+            amount_cents,
+            method,
+            reference,
+            paid_on: today,
+            period_start,
+            period_end,
+            registered_by: operator_id,
+        })
     }
 
     /// Marca pagado el mes siguiente. Sin número de operación, la referencia se genera.
@@ -156,22 +198,17 @@ impl SubscriptionUseCases {
         method: PaymentMethod,
         now: Instant,
     ) -> Result<(), SubscriptionError> {
-        let current = self.overview(&network_id, now).await?;
-        if current.subscription.plan == Plan::Free {
-            return Err(SubscriptionError::FreePlan);
-        }
-        let today = lima_date(now);
-        let (period_start, period_end) = next_month(current.covered_through, current.stage, today)?;
-        let payment = NewPayment {
-            network_id,
-            amount_cents,
-            method,
-            reference: format!("MANUAL-{}", Uuid::now_v7().simple()),
-            paid_on: today,
-            period_start,
-            period_end,
-            registered_by: operator_id,
-        };
+        let reference = format!("MANUAL-{}", Uuid::now_v7().simple());
+        let payment = self
+            .next_month_payment(
+                operator_id,
+                network_id,
+                amount_cents,
+                method,
+                reference,
+                now,
+            )
+            .await?;
         self.register_payment(payment, now).await
     }
 

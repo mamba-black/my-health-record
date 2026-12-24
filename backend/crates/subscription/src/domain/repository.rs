@@ -1,6 +1,8 @@
+use crate::domain::calendar::Instant;
 use crate::domain::error::SubscriptionError;
 use crate::domain::network_subscription::NetworkSubscription;
 use crate::domain::payment::Payment;
+use crate::domain::proof::PaymentProof;
 use app_core::domain::audit::AuditEvent;
 use async_trait::async_trait;
 use uuid::Uuid;
@@ -45,6 +47,42 @@ pub trait PaymentRepository: Send + Sync {
     async fn save_void(
         &self,
         payment: &Payment,
+        event: &AuditEvent,
+    ) -> Result<(), SubscriptionError>;
+}
+
+/// Comprobantes que suben las clínicas. Cada cambio se guarda con su evento.
+#[async_trait]
+pub trait PaymentProofRepository: Send + Sync {
+    /// Los 24 más recientes de la red, sin contenido.
+    async fn list(&self, network_id: &Uuid) -> Result<Vec<PaymentProof>, SubscriptionError>;
+
+    async fn pending_networks(&self, network_ids: &[Uuid]) -> Result<Vec<Uuid>, SubscriptionError>;
+
+    async fn content(&self, id: &Uuid) -> Result<Vec<u8>, SubscriptionError>;
+
+    async fn insert(
+        &self,
+        proof: &PaymentProof,
+        content: &[u8],
+        uploaded_by: &Uuid,
+        event: &AuditEvent,
+    ) -> Result<(), SubscriptionError>;
+
+    /// Registra el pago y aprueba el comprobante, si seguía pendiente.
+    async fn approve(
+        &self,
+        id: &Uuid,
+        payment: &Payment,
+        event: &AuditEvent,
+    ) -> Result<(), SubscriptionError>;
+
+    async fn reject(
+        &self,
+        id: &Uuid,
+        operator_id: &Uuid,
+        reason: &str,
+        now: Instant,
         event: &AuditEvent,
     ) -> Result<(), SubscriptionError>;
 }

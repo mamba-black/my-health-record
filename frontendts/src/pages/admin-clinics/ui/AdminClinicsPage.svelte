@@ -119,6 +119,11 @@ onMount(() => {
                 <span class="mr-2 font-medium text-red-700">No pagado</span>
                 <MarkPaidButton {clinic} onpaid={() => load(searched)} />
               {/if}
+              {#if clinic.proofPending}
+                <a class="block font-medium text-amber-700 underline" href={adminClinicPath(clinic.organizationId)}>
+                  Comprobante por revisar
+                </a>
+              {/if}
             </td>
           </tr>
         {/each}

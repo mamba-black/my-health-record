@@ -4,11 +4,14 @@ import { grpcBaseUrl } from "../grpc/base-url";
 import type {
   AdminClinic,
   AdminClinicDetail,
+  ApproveProofRequest,
   AuditEventInfo,
   ChangePlanRequest,
   MarkMonthPaidRequest,
   MembershipRole,
   NetworkSubscriptionInfo,
+  PaymentProofFile,
+  PaymentProofs,
   PaymentReceipt,
   RegisterPaymentRequest,
   SupportAgendaInfo,
@@ -105,6 +108,14 @@ export const platformApi = {
     call((options) => adminClient.markMonthPaid(request, options)),
   getPaymentReceipt: (organizationId: string, paymentId: string): Promise<PaymentReceipt> =>
     call((options) => adminClient.getPaymentReceipt({ organizationId, paymentId }, options)),
+  listPaymentProofs: (organizationId: string): Promise<PaymentProofs> =>
+    call((options) => adminClient.listPaymentProofs({ organizationId }, options)),
+  getPaymentProofFile: (organizationId: string, proofId: string): Promise<PaymentProofFile> =>
+    call((options) => adminClient.getPaymentProofFile({ organizationId, proofId }, options)),
+  approvePaymentProof: (request: ApproveProofRequest): Promise<PaymentProofs> =>
+    call((options) => adminClient.approvePaymentProof(request, options)),
+  rejectPaymentProof: (organizationId: string, proofId: string, reason: string): Promise<PaymentProofs> =>
+    call((options) => adminClient.rejectPaymentProof({ organizationId, proofId, reason }, options)),
   voidPayment: (paymentId: string, reason: string): Promise<NetworkSubscriptionInfo> =>
     call((options) => adminClient.voidPayment({ paymentId, reason }, options)),
   /** Historial de una red, del más reciente al más antiguo. */

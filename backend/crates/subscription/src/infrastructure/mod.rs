@@ -1,5 +1,6 @@
 pub mod config;
 pub(crate) mod payment_repository_impl;
+pub(crate) mod proof_repository_impl;
 pub(crate) mod subscription_repository_impl;
 
 use crate::domain::error::SubscriptionError;

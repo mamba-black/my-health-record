@@ -1,9 +1,10 @@
-import { clinicApiClient, supportAccessApiClient } from "../grpc";
+import { clinicApiClient, clinicSubscriptionApiClient, supportAccessApiClient } from "../grpc";
 import type {
   ClinicMember,
   ClinicSummary,
   Membership,
   MembershipRole,
+  PaymentProofs,
   SupportAccess,
   UpdateClinicSetupRequest,
 } from "../grpc/generated/api";
@@ -28,6 +29,11 @@ export const clinicApi = {
     call(() => supportAccessApiClient.grantSupportAccess({ organizationId, hours, reason })),
   revokeSupportAccess: (organizationId: string): Promise<SupportAccess> =>
     call(() => supportAccessApiClient.revokeSupportAccess({ organizationId })),
+  /** Comprobantes de pago de la clínica; solo para su dueño. */
+  listPaymentProofs: (organizationId: string): Promise<PaymentProofs> =>
+    call(() => clinicSubscriptionApiClient.listMyPaymentProofs({ organizationId })),
+  uploadPaymentProof: (organizationId: string, fileName: string, content: Uint8Array): Promise<PaymentProofs> =>
+    call(() => clinicSubscriptionApiClient.uploadPaymentProof({ organizationId, fileName, content })),
   joinClinic: (membershipId: string): Promise<Membership> =>
     call(() => clinicApiClient.joinClinic({ membershipId })),
   activatePractitioner: (membershipId: string): Promise<Membership> =>

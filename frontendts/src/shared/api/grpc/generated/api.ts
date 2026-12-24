@@ -2024,6 +2024,10 @@ export interface AdminClinic {
      * @generated from protobuf field: bool paid = 11
      */
     paid: boolean;
+    /**
+     * @generated from protobuf field: bool proof_pending = 12
+     */
+    proofPending: boolean;
 }
 /**
  * @generated from protobuf message grpc.AdminClinicRequest
@@ -2497,6 +2501,134 @@ export interface RegisterPaymentRequest {
      * @generated from protobuf field: string period_end = 7
      */
     periodEnd: string; // YYYY-MM-DD, inclusive
+}
+/**
+ * @generated from protobuf message grpc.ClinicProofsRequest
+ */
+export interface ClinicProofsRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+}
+/**
+ * @generated from protobuf message grpc.UploadProofRequest
+ */
+export interface UploadProofRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+    /**
+     * @generated from protobuf field: string file_name = 2
+     */
+    fileName: string;
+    /**
+     * / PDF, PNG o JPG de hasta 3 MB.
+     *
+     * @generated from protobuf field: bytes content = 3
+     */
+    content: Uint8Array;
+}
+/**
+ * @generated from protobuf message grpc.PaymentProofInfo
+ */
+export interface PaymentProofInfo {
+    /**
+     * @generated from protobuf field: string id = 1
+     */
+    id: string;
+    /**
+     * @generated from protobuf field: string file_name = 2
+     */
+    fileName: string;
+    /**
+     * @generated from protobuf field: grpc.ProofStatus status = 3
+     */
+    status: ProofStatus;
+    /**
+     * @generated from protobuf field: optional string reject_reason = 4
+     */
+    rejectReason?: string;
+    /**
+     * / Segundos Unix.
+     *
+     * @generated from protobuf field: int64 created_at = 5
+     */
+    createdAt: string;
+}
+/**
+ * @generated from protobuf message grpc.PaymentProofs
+ */
+export interface PaymentProofs {
+    /**
+     * @generated from protobuf field: repeated grpc.PaymentProofInfo proofs = 1
+     */
+    proofs: PaymentProofInfo[];
+}
+/**
+ * @generated from protobuf message grpc.ProofFileRequest
+ */
+export interface ProofFileRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+    /**
+     * @generated from protobuf field: string proof_id = 2
+     */
+    proofId: string;
+}
+/**
+ * @generated from protobuf message grpc.PaymentProofFile
+ */
+export interface PaymentProofFile {
+    /**
+     * @generated from protobuf field: string content_type = 1
+     */
+    contentType: string;
+    /**
+     * @generated from protobuf field: bytes content = 2
+     */
+    content: Uint8Array;
+}
+/**
+ * @generated from protobuf message grpc.ApproveProofRequest
+ */
+export interface ApproveProofRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+    /**
+     * @generated from protobuf field: string proof_id = 2
+     */
+    proofId: string;
+    /**
+     * @generated from protobuf field: int64 amount_cents = 3
+     */
+    amountCents: string; // Céntimos de sol
+    /**
+     * @generated from protobuf field: grpc.PaymentMethod method = 4
+     */
+    method: PaymentMethod;
+}
+/**
+ * @generated from protobuf message grpc.RejectProofRequest
+ */
+export interface RejectProofRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+    /**
+     * @generated from protobuf field: string proof_id = 2
+     */
+    proofId: string;
+    /**
+     * @generated from protobuf field: string reason = 3
+     */
+    reason: string;
 }
 /**
  * @generated from protobuf message grpc.MarkMonthPaidRequest
@@ -3082,6 +3214,27 @@ export enum PaymentMethod {
      * @generated from protobuf enum value: PAYMENT_METHOD_OTHER = 5;
      */
     OTHER = 5
+}
+/**
+ * @generated from protobuf enum grpc.ProofStatus
+ */
+export enum ProofStatus {
+    /**
+     * @generated from protobuf enum value: PROOF_STATUS_UNSPECIFIED = 0;
+     */
+    UNSPECIFIED = 0,
+    /**
+     * @generated from protobuf enum value: PROOF_STATUS_PENDING = 1;
+     */
+    PENDING = 1,
+    /**
+     * @generated from protobuf enum value: PROOF_STATUS_APPROVED = 2;
+     */
+    APPROVED = 2,
+    /**
+     * @generated from protobuf enum value: PROOF_STATUS_REJECTED = 3;
+     */
+    REJECTED = 3
 }
 // @generated message type with reflection information, may provide speed optimized methods
 class RegisterPatientRequest$Type extends MessageType<RegisterPatientRequest> {
@@ -8494,7 +8647,8 @@ class AdminClinic$Type extends MessageType<AdminClinic> {
             { no: 8, name: "status", kind: "enum", T: () => ["grpc.ClinicStatus", ClinicStatus, "CLINIC_STATUS_"] },
             { no: 9, name: "plan", kind: "enum", T: () => ["grpc.SubscriptionPlan", SubscriptionPlan, "SUBSCRIPTION_PLAN_"] },
             { no: 10, name: "stage", kind: "enum", T: () => ["grpc.SubscriptionStage", SubscriptionStage, "SUBSCRIPTION_STAGE_"] },
-            { no: 11, name: "paid", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+            { no: 11, name: "paid", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 12, name: "proof_pending", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     create(value?: PartialMessage<AdminClinic>): AdminClinic {
@@ -8507,6 +8661,7 @@ class AdminClinic$Type extends MessageType<AdminClinic> {
         message.plan = 0;
         message.stage = 0;
         message.paid = false;
+        message.proofPending = false;
         if (value !== undefined)
             reflectionMergePartial<AdminClinic>(this, message, value);
         return message;
@@ -8548,6 +8703,9 @@ class AdminClinic$Type extends MessageType<AdminClinic> {
                     break;
                 case /* bool paid */ 11:
                     message.paid = reader.bool();
+                    break;
+                case /* bool proof_pending */ 12:
+                    message.proofPending = reader.bool();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -8594,6 +8752,9 @@ class AdminClinic$Type extends MessageType<AdminClinic> {
         /* bool paid = 11; */
         if (message.paid !== false)
             writer.tag(11, WireType.Varint).bool(message.paid);
+        /* bool proof_pending = 12; */
+        if (message.proofPending !== false)
+            writer.tag(12, WireType.Varint).bool(message.proofPending);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -10159,6 +10320,485 @@ class RegisterPaymentRequest$Type extends MessageType<RegisterPaymentRequest> {
  */
 export const RegisterPaymentRequest = new RegisterPaymentRequest$Type();
 // @generated message type with reflection information, may provide speed optimized methods
+class ClinicProofsRequest$Type extends MessageType<ClinicProofsRequest> {
+    constructor() {
+        super("grpc.ClinicProofsRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<ClinicProofsRequest>): ClinicProofsRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        if (value !== undefined)
+            reflectionMergePartial<ClinicProofsRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ClinicProofsRequest): ClinicProofsRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: ClinicProofsRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.ClinicProofsRequest
+ */
+export const ClinicProofsRequest = new ClinicProofsRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class UploadProofRequest$Type extends MessageType<UploadProofRequest> {
+    constructor() {
+        super("grpc.UploadProofRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "file_name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "content", kind: "scalar", T: 12 /*ScalarType.BYTES*/ }
+        ]);
+    }
+    create(value?: PartialMessage<UploadProofRequest>): UploadProofRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        message.fileName = "";
+        message.content = new Uint8Array(0);
+        if (value !== undefined)
+            reflectionMergePartial<UploadProofRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: UploadProofRequest): UploadProofRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                case /* string file_name */ 2:
+                    message.fileName = reader.string();
+                    break;
+                case /* bytes content */ 3:
+                    message.content = reader.bytes();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: UploadProofRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        /* string file_name = 2; */
+        if (message.fileName !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.fileName);
+        /* bytes content = 3; */
+        if (message.content.length)
+            writer.tag(3, WireType.LengthDelimited).bytes(message.content);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.UploadProofRequest
+ */
+export const UploadProofRequest = new UploadProofRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class PaymentProofInfo$Type extends MessageType<PaymentProofInfo> {
+    constructor() {
+        super("grpc.PaymentProofInfo", [
+            { no: 1, name: "id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "file_name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "status", kind: "enum", T: () => ["grpc.ProofStatus", ProofStatus, "PROOF_STATUS_"] },
+            { no: 4, name: "reject_reason", kind: "scalar", opt: true, T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "created_at", kind: "scalar", T: 3 /*ScalarType.INT64*/ }
+        ]);
+    }
+    create(value?: PartialMessage<PaymentProofInfo>): PaymentProofInfo {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.id = "";
+        message.fileName = "";
+        message.status = 0;
+        message.createdAt = "0";
+        if (value !== undefined)
+            reflectionMergePartial<PaymentProofInfo>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: PaymentProofInfo): PaymentProofInfo {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string id */ 1:
+                    message.id = reader.string();
+                    break;
+                case /* string file_name */ 2:
+                    message.fileName = reader.string();
+                    break;
+                case /* grpc.ProofStatus status */ 3:
+                    message.status = reader.int32();
+                    break;
+                case /* optional string reject_reason */ 4:
+                    message.rejectReason = reader.string();
+                    break;
+                case /* int64 created_at */ 5:
+                    message.createdAt = reader.int64().toString();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: PaymentProofInfo, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string id = 1; */
+        if (message.id !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.id);
+        /* string file_name = 2; */
+        if (message.fileName !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.fileName);
+        /* grpc.ProofStatus status = 3; */
+        if (message.status !== 0)
+            writer.tag(3, WireType.Varint).int32(message.status);
+        /* optional string reject_reason = 4; */
+        if (message.rejectReason !== undefined)
+            writer.tag(4, WireType.LengthDelimited).string(message.rejectReason);
+        /* int64 created_at = 5; */
+        if (message.createdAt !== "0")
+            writer.tag(5, WireType.Varint).int64(message.createdAt);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.PaymentProofInfo
+ */
+export const PaymentProofInfo = new PaymentProofInfo$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class PaymentProofs$Type extends MessageType<PaymentProofs> {
+    constructor() {
+        super("grpc.PaymentProofs", [
+            { no: 1, name: "proofs", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => PaymentProofInfo }
+        ]);
+    }
+    create(value?: PartialMessage<PaymentProofs>): PaymentProofs {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.proofs = [];
+        if (value !== undefined)
+            reflectionMergePartial<PaymentProofs>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: PaymentProofs): PaymentProofs {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated grpc.PaymentProofInfo proofs */ 1:
+                    message.proofs.push(PaymentProofInfo.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: PaymentProofs, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated grpc.PaymentProofInfo proofs = 1; */
+        for (let i = 0; i < message.proofs.length; i++)
+            PaymentProofInfo.internalBinaryWrite(message.proofs[i], writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.PaymentProofs
+ */
+export const PaymentProofs = new PaymentProofs$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ProofFileRequest$Type extends MessageType<ProofFileRequest> {
+    constructor() {
+        super("grpc.ProofFileRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "proof_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<ProofFileRequest>): ProofFileRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        message.proofId = "";
+        if (value !== undefined)
+            reflectionMergePartial<ProofFileRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ProofFileRequest): ProofFileRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                case /* string proof_id */ 2:
+                    message.proofId = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: ProofFileRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        /* string proof_id = 2; */
+        if (message.proofId !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.proofId);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.ProofFileRequest
+ */
+export const ProofFileRequest = new ProofFileRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class PaymentProofFile$Type extends MessageType<PaymentProofFile> {
+    constructor() {
+        super("grpc.PaymentProofFile", [
+            { no: 1, name: "content_type", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "content", kind: "scalar", T: 12 /*ScalarType.BYTES*/ }
+        ]);
+    }
+    create(value?: PartialMessage<PaymentProofFile>): PaymentProofFile {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.contentType = "";
+        message.content = new Uint8Array(0);
+        if (value !== undefined)
+            reflectionMergePartial<PaymentProofFile>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: PaymentProofFile): PaymentProofFile {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string content_type */ 1:
+                    message.contentType = reader.string();
+                    break;
+                case /* bytes content */ 2:
+                    message.content = reader.bytes();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: PaymentProofFile, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string content_type = 1; */
+        if (message.contentType !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.contentType);
+        /* bytes content = 2; */
+        if (message.content.length)
+            writer.tag(2, WireType.LengthDelimited).bytes(message.content);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.PaymentProofFile
+ */
+export const PaymentProofFile = new PaymentProofFile$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ApproveProofRequest$Type extends MessageType<ApproveProofRequest> {
+    constructor() {
+        super("grpc.ApproveProofRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "proof_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "amount_cents", kind: "scalar", T: 3 /*ScalarType.INT64*/ },
+            { no: 4, name: "method", kind: "enum", T: () => ["grpc.PaymentMethod", PaymentMethod, "PAYMENT_METHOD_"] }
+        ]);
+    }
+    create(value?: PartialMessage<ApproveProofRequest>): ApproveProofRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        message.proofId = "";
+        message.amountCents = "0";
+        message.method = 0;
+        if (value !== undefined)
+            reflectionMergePartial<ApproveProofRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ApproveProofRequest): ApproveProofRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                case /* string proof_id */ 2:
+                    message.proofId = reader.string();
+                    break;
+                case /* int64 amount_cents */ 3:
+                    message.amountCents = reader.int64().toString();
+                    break;
+                case /* grpc.PaymentMethod method */ 4:
+                    message.method = reader.int32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: ApproveProofRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        /* string proof_id = 2; */
+        if (message.proofId !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.proofId);
+        /* int64 amount_cents = 3; */
+        if (message.amountCents !== "0")
+            writer.tag(3, WireType.Varint).int64(message.amountCents);
+        /* grpc.PaymentMethod method = 4; */
+        if (message.method !== 0)
+            writer.tag(4, WireType.Varint).int32(message.method);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.ApproveProofRequest
+ */
+export const ApproveProofRequest = new ApproveProofRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class RejectProofRequest$Type extends MessageType<RejectProofRequest> {
+    constructor() {
+        super("grpc.RejectProofRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "proof_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "reason", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<RejectProofRequest>): RejectProofRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        message.proofId = "";
+        message.reason = "";
+        if (value !== undefined)
+            reflectionMergePartial<RejectProofRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: RejectProofRequest): RejectProofRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                case /* string proof_id */ 2:
+                    message.proofId = reader.string();
+                    break;
+                case /* string reason */ 3:
+                    message.reason = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: RejectProofRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        /* string proof_id = 2; */
+        if (message.proofId !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.proofId);
+        /* string reason = 3; */
+        if (message.reason !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.reason);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.RejectProofRequest
+ */
+export const RejectProofRequest = new RejectProofRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
 class MarkMonthPaidRequest$Type extends MessageType<MarkMonthPaidRequest> {
     constructor() {
         super("grpc.MarkMonthPaidRequest", [
@@ -10425,6 +11065,10 @@ export const PlatformAdminApi = new ServiceType("grpc.PlatformAdminApi", [
     { name: "RegisterPayment", options: {}, I: RegisterPaymentRequest, O: NetworkSubscriptionInfo },
     { name: "MarkMonthPaid", options: {}, I: MarkMonthPaidRequest, O: NetworkSubscriptionInfo },
     { name: "GetPaymentReceipt", options: {}, I: PaymentReceiptRequest, O: PaymentReceipt },
+    { name: "ListPaymentProofs", options: {}, I: ClinicProofsRequest, O: PaymentProofs },
+    { name: "GetPaymentProofFile", options: {}, I: ProofFileRequest, O: PaymentProofFile },
+    { name: "ApprovePaymentProof", options: {}, I: ApproveProofRequest, O: PaymentProofs },
+    { name: "RejectPaymentProof", options: {}, I: RejectProofRequest, O: PaymentProofs },
     { name: "VoidPayment", options: {}, I: VoidPaymentRequest, O: NetworkSubscriptionInfo }
 ]);
 /**
@@ -10483,4 +11127,11 @@ export const SupportAccessApi = new ServiceType("grpc.SupportAccessApi", [
     { name: "GetSupportAccess", options: {}, I: SupportClinicRequest, O: SupportAccess },
     { name: "GrantSupportAccess", options: {}, I: GrantSupportRequest, O: SupportAccess },
     { name: "RevokeSupportAccess", options: {}, I: SupportClinicRequest, O: SupportAccess }
+]);
+/**
+ * @generated ServiceType for protobuf service grpc.ClinicSubscriptionApi
+ */
+export const ClinicSubscriptionApi = new ServiceType("grpc.ClinicSubscriptionApi", [
+    { name: "UploadPaymentProof", options: {}, I: UploadProofRequest, O: PaymentProofs },
+    { name: "ListMyPaymentProofs", options: {}, I: ClinicProofsRequest, O: PaymentProofs }
 ]);

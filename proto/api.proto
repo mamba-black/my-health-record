@@ -83,6 +83,11 @@ service PlatformAdminApi {
     rpc MarkMonthPaid (MarkMonthPaidRequest) returns (NetworkSubscriptionInfo) {}
     /// Constancia interna de un pago vigente; no es un comprobante ante SUNAT.
     rpc GetPaymentReceipt (PaymentReceiptRequest) returns (PaymentReceipt) {}
+    rpc ListPaymentProofs (ClinicProofsRequest) returns (PaymentProofs) {}
+    rpc GetPaymentProofFile (ProofFileRequest) returns (PaymentProofFile) {}
+    /// Aprueba el comprobante y marca pagado el mes siguiente.
+    rpc ApprovePaymentProof (ApproveProofRequest) returns (PaymentProofs) {}
+    rpc RejectPaymentProof (RejectProofRequest) returns (PaymentProofs) {}
     /// Anula un pago. Un pago nunca se edita ni se borra.
     rpc VoidPayment (VoidPaymentRequest) returns (NetworkSubscriptionInfo) {}
 }
@@ -1052,6 +1057,7 @@ message AdminClinic {
     SubscriptionStage stage = 10;
     /// Plan de pago con el periodo al día. En el plan Gratis es falso.
     bool paid = 11;
+    bool proof_pending = 12;
 }
 
 message AdminClinicRequest {
@@ -1223,6 +1229,66 @@ message RegisterPaymentRequest {
     string paid_on = 5;      // YYYY-MM-DD
     string period_start = 6; // YYYY-MM-DD, inclusive
     string period_end = 7;   // YYYY-MM-DD, inclusive
+}
+
+/// Comprobantes de pago, vistos por el dueño de la clínica.
+service ClinicSubscriptionApi {
+    rpc UploadPaymentProof (UploadProofRequest) returns (PaymentProofs) {}
+    rpc ListMyPaymentProofs (ClinicProofsRequest) returns (PaymentProofs) {}
+}
+
+message ClinicProofsRequest {
+    string organization_id = 1;
+}
+
+message UploadProofRequest {
+    string organization_id = 1;
+    string file_name = 2;
+    /// PDF, PNG o JPG de hasta 3 MB.
+    bytes content = 3;
+}
+
+enum ProofStatus {
+    PROOF_STATUS_UNSPECIFIED = 0;
+    PROOF_STATUS_PENDING = 1;
+    PROOF_STATUS_APPROVED = 2;
+    PROOF_STATUS_REJECTED = 3;
+}
+
+message PaymentProofInfo {
+    string id = 1;
+    string file_name = 2;
+    ProofStatus status = 3;
+    optional string reject_reason = 4;
+    /// Segundos Unix.
+    int64 created_at = 5;
+}
+
+message PaymentProofs {
+    repeated PaymentProofInfo proofs = 1;
+}
+
+message ProofFileRequest {
+    string organization_id = 1;
+    string proof_id = 2;
+}
+
+message PaymentProofFile {
+    string content_type = 1;
+    bytes content = 2;
+}
+
+message ApproveProofRequest {
+    string organization_id = 1;
+    string proof_id = 2;
+    int64 amount_cents = 3; // Céntimos de sol
+    PaymentMethod method = 4;
+}
+
+message RejectProofRequest {
+    string organization_id = 1;
+    string proof_id = 2;
+    string reason = 3;
 }
 
 message MarkMonthPaidRequest {

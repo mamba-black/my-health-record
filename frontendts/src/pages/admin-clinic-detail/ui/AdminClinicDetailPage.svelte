@@ -4,7 +4,7 @@ import { CLINIC_STATUS_LABELS, fieldList } from "$entities/profile";
 import { formatMoment } from "$entities/subscription";
 import { ClinicActions } from "$features/manage-clinic";
 import { StaffPanel } from "$features/manage-staff";
-import { SubscriptionPanel } from "$features/manage-subscription";
+import { ProofReview, SubscriptionPanel } from "$features/manage-subscription";
 import { SupportPanel } from "$features/support-session";
 import { type AdminClinicDetail, type ActivityTotals, platformApi } from "$shared/api";
 import { ADMIN } from "$shared/config";
@@ -128,6 +128,10 @@ onMount(() => {
     />
 
     {#if detail.subscription && detail.canAdminister}
+      {#if detail.canAdminister}
+        <ProofReview {organizationId} onapproved={load} />
+      {/if}
+
       <SubscriptionPanel
         {clinic}
         onchange={(subscription) => {

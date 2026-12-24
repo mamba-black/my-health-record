@@ -28,6 +28,14 @@ pub enum SubscriptionError {
     Conflict,
     #[error("El plan Gratis no lleva pagos. Cambia primero el plan")]
     FreePlan,
+    #[error("Sube un PDF, PNG o JPG de hasta 3 MB")]
+    InvalidProof,
+    #[error("Ya tienes comprobantes esperando revisión")]
+    TooManyProofs,
+    #[error("El comprobante no existe")]
+    ProofNotFound,
+    #[error("Ese comprobante ya fue revisado")]
+    ProofAlreadyReviewed,
     #[error(transparent)]
     Unknown(#[from] ClickCareError),
 }

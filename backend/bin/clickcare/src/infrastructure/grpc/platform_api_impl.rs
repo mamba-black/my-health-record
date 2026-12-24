@@ -7,6 +7,7 @@ use crate::infrastructure::grpc;
 use crate::infrastructure::grpc::access::{
     AccessContextBuilder, bearer_token, claims_of, field_to_proto,
 };
+use crate::infrastructure::grpc::clinic_subscription_api_server::ClinicSubscriptionApi;
 use crate::infrastructure::grpc::platform_admin_api_server::PlatformAdminApi;
 use crate::infrastructure::grpc::platform_auth_api_server::PlatformAuthApi;
 use crate::infrastructure::grpc::subdomain_resolver::SubdomainResolver;
@@ -17,6 +18,7 @@ use app_core::domain::subscription::SubscriptionStage;
 use async_trait::async_trait;
 use platform::application::audit_usecase::AuditUseCases;
 use platform::application::clinic_usecase::ClinicUseCases;
+use platform::application::integration::ClinicAdministration;
 use platform::application::integration::{GoogleAccount, GoogleAccountVerifier};
 use platform::application::sign_in_usecase::SignInUseCases;
 use platform::application::support_usecase::SupportUseCases;
@@ -32,11 +34,113 @@ use subscription::application::subscription_usecase::{
 use subscription::domain::error::SubscriptionError;
 use subscription::domain::payment::{NewPayment, Payment, PaymentMethod};
 use subscription::domain::plan::Plan;
+use subscription::domain::proof::ProofStatus;
 use tonic::{Request, Response, Status};
 use tracing::error;
 use user::application::dto::sign_in::SignInError;
 use user::application::integration::service::token_service::TokenService;
 use uuid::Uuid;
+
+/// Cuenta de la sesión y clínica pedida, solo si es su dueño activo.
+async fn owner_of<T>(
+    access: &AccessContextBuilder,
+    request: &Request<T>,
+    id: &str,
+) -> Result<(Uuid, Uuid), Status> {
+    let (_user, ctx) = access.build(&claims_of(request)?).await?;
+    let id = required_id(id, "organization_id")?;
+    let is_owner = ctx.memberships.iter().any(|membership| {
+        membership.organization_id == id
+            && membership.role == MembershipRole::Owner
+            && membership.status == MembershipStatus::Active
+    });
+    if is_owner {
+        Ok((ctx.user_id, id))
+    } else {
+        Err(Status::permission_denied(
+            "Solo el dueño de la clínica puede hacer esto",
+        ))
+    }
+}
+
+async fn proofs_response(
+    subscriptions: &SubscriptionUseCases,
+    network_id: &Uuid,
+) -> Result<Response<grpc::PaymentProofs>, Status> {
+    let proofs = subscriptions
+        .proofs(network_id)
+        .await
+        .map_err(subscription_to_status)?
+        .into_iter()
+        .map(|proof| grpc::PaymentProofInfo {
+            id: proof.id.to_string(),
+            file_name: proof.file_name,
+            status: match proof.status {
+                ProofStatus::Pending => grpc::ProofStatus::Pending,
+                ProofStatus::Approved => grpc::ProofStatus::Approved,
+                ProofStatus::Rejected => grpc::ProofStatus::Rejected,
+            } as i32,
+            reject_reason: proof.reject_reason,
+            created_at: proof.created_at.as_second(),
+        })
+        .collect();
+    Ok(Response::new(grpc::PaymentProofs { proofs }))
+}
+
+/// `ClinicSubscriptionApi`: el dueño sube sus comprobantes de pago.
+pub struct ClinicSubscriptionApiImpl {
+    pub subscriptions: Arc<SubscriptionUseCases>,
+    pub clinics: Arc<dyn ClinicAdministration>,
+    pub access: Arc<AccessContextBuilder>,
+}
+
+impl ClinicSubscriptionApiImpl {
+    /// Cuenta y red de la clínica, solo para su dueño.
+    async fn network<T>(&self, request: &Request<T>, id: &str) -> Result<(Uuid, Uuid), Status> {
+        let (owner, id) = owner_of(&self.access, request, id).await?;
+        let clinic = self
+            .clinics
+            .find(&id)
+            .await
+            .map_err(to_status)?
+            .ok_or_else(|| Status::not_found("La clínica no existe"))?;
+        Ok((owner, clinic.network_id))
+    }
+}
+
+#[async_trait]
+impl ClinicSubscriptionApi for ClinicSubscriptionApiImpl {
+    async fn upload_payment_proof(
+        &self,
+        request: Request<grpc::UploadProofRequest>,
+    ) -> Result<Response<grpc::PaymentProofs>, Status> {
+        let (owner, network_id) = self
+            .network(&request, &request.get_ref().organization_id)
+            .await?;
+        let request = request.into_inner();
+        self.subscriptions
+            .upload_proof(
+                owner,
+                network_id,
+                &request.file_name,
+                &request.content,
+                jiff::Timestamp::now(),
+            )
+            .await
+            .map_err(subscription_to_status)?;
+        proofs_response(&self.subscriptions, &network_id).await
+    }
+
+    async fn list_my_payment_proofs(
+        &self,
+        request: Request<grpc::ClinicProofsRequest>,
+    ) -> Result<Response<grpc::PaymentProofs>, Status> {
+        let (_owner, network_id) = self
+            .network(&request, &request.get_ref().organization_id)
+            .await?;
+        proofs_response(&self.subscriptions, &network_id).await
+    }
+}
 
 /// `SupportAccessApi`: el dueño abre y cierra el soporte temporal de su clínica.
 pub struct SupportAccessApiImpl {
@@ -47,20 +151,7 @@ pub struct SupportAccessApiImpl {
 impl SupportAccessApiImpl {
     /// Cuenta de la sesión y clínica pedida, solo si es su dueño activo.
     async fn owner<T>(&self, request: &Request<T>, id: &str) -> Result<(Uuid, Uuid), Status> {
-        let (_user, ctx) = self.access.build(&claims_of(request)?).await?;
-        let id = required_id(id, "organization_id")?;
-        let is_owner = ctx.memberships.iter().any(|membership| {
-            membership.organization_id == id
-                && membership.role == MembershipRole::Owner
-                && membership.status == MembershipStatus::Active
-        });
-        if is_owner {
-            Ok((ctx.user_id, id))
-        } else {
-            Err(Status::permission_denied(
-                "Solo el dueño de la clínica puede dar acceso a soporte",
-            ))
-        }
+        owner_of(&self.access, request, id).await
     }
 }
 
@@ -208,6 +299,17 @@ impl PlatformAdminApiImpl {
         }))
     }
 
+    async fn network_of(&self, operator: &Operator, organization_id: &str) -> Result<Uuid, Status> {
+        let id = required_id(organization_id, "organization_id")?;
+        Ok(self
+            .clinics
+            .detail(operator, &id, jiff::Timestamp::now())
+            .await
+            .map_err(to_status)?
+            .clinic
+            .network_id)
+    }
+
     /// Detalle de una clínica con la suscripción de su red. Queda auditado.
     async fn clinic_detail(
         &self,
@@ -340,11 +442,20 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
             .overviews(&network_ids, jiff::Timestamp::now())
             .await
             .map_err(subscription_to_status)?;
+        let pending = self
+            .subscriptions
+            .networks_with_pending_proofs(&network_ids)
+            .await
+            .map_err(subscription_to_status)?;
         let clinics = clinics
             .into_iter()
             .map(|clinic| {
                 let subscription = subscriptions.get(&clinic.network_id);
-                clinic_to_proto(clinic, subscription)
+                let proof_pending = pending.contains(&clinic.network_id);
+                grpc::AdminClinic {
+                    proof_pending,
+                    ..clinic_to_proto(clinic, subscription)
+                }
             })
             .collect();
         Ok(Response::new(grpc::AdminClinics { clinics }))
@@ -593,6 +704,80 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
         Ok(Response::new(grpc::PaymentReceipt { html }))
     }
 
+    async fn list_payment_proofs(
+        &self,
+        request: Request<grpc::ClinicProofsRequest>,
+    ) -> Result<Response<grpc::PaymentProofs>, Status> {
+        let operator = self.admin(&request).await?;
+        let network_id = self
+            .network_of(&operator, &request.get_ref().organization_id)
+            .await?;
+        proofs_response(&self.subscriptions, &network_id).await
+    }
+
+    async fn get_payment_proof_file(
+        &self,
+        request: Request<grpc::ProofFileRequest>,
+    ) -> Result<Response<grpc::PaymentProofFile>, Status> {
+        let operator = self.admin(&request).await?;
+        let request = request.into_inner();
+        let network_id = self.network_of(&operator, &request.organization_id).await?;
+        let proof_id = required_id(&request.proof_id, "proof_id")?;
+        let (proof, content) = self
+            .subscriptions
+            .proof_file(&network_id, &proof_id)
+            .await
+            .map_err(subscription_to_status)?;
+        Ok(Response::new(grpc::PaymentProofFile {
+            content_type: proof.content_type,
+            content,
+        }))
+    }
+
+    async fn approve_payment_proof(
+        &self,
+        request: Request<grpc::ApproveProofRequest>,
+    ) -> Result<Response<grpc::PaymentProofs>, Status> {
+        let operator = self.admin(&request).await?;
+        let request = request.into_inner();
+        let method = method_from_proto(request.method())?;
+        let network_id = self.network_of(&operator, &request.organization_id).await?;
+        let proof_id = required_id(&request.proof_id, "proof_id")?;
+        self.subscriptions
+            .approve_proof(
+                operator.id,
+                network_id,
+                &proof_id,
+                request.amount_cents,
+                method,
+                jiff::Timestamp::now(),
+            )
+            .await
+            .map_err(subscription_to_status)?;
+        proofs_response(&self.subscriptions, &network_id).await
+    }
+
+    async fn reject_payment_proof(
+        &self,
+        request: Request<grpc::RejectProofRequest>,
+    ) -> Result<Response<grpc::PaymentProofs>, Status> {
+        let operator = self.admin(&request).await?;
+        let request = request.into_inner();
+        let network_id = self.network_of(&operator, &request.organization_id).await?;
+        let proof_id = required_id(&request.proof_id, "proof_id")?;
+        self.subscriptions
+            .reject_proof(
+                operator.id,
+                network_id,
+                &proof_id,
+                &request.reason,
+                jiff::Timestamp::now(),
+            )
+            .await
+            .map_err(subscription_to_status)?;
+        proofs_response(&self.subscriptions, &network_id).await
+    }
+
     async fn void_payment(
         &self,
         request: Request<grpc::VoidPaymentRequest>,
@@ -785,6 +970,8 @@ fn clinic_to_proto(
         paid: subscription.is_some_and(|overview| {
             overview.subscription.plan != Plan::Free && overview.stage == SubscriptionStage::Current
         }),
+        // Solo la lista lo completa.
+        proof_pending: false,
     }
 }
 
@@ -877,12 +1064,17 @@ fn subscription_to_status(error: SubscriptionError) -> Status {
         | E::EmptyReference
         | E::InvalidPeriod
         | E::EmptyReason
-        | E::InvalidPractitioners(_) => Status::invalid_argument(error.to_string()),
+        | E::InvalidPractitioners(_)
+        | E::InvalidProof => Status::invalid_argument(error.to_string()),
         E::DuplicateReference => Status::already_exists(error.to_string()),
-        E::NetworkNotFound | E::PaymentNotFound => Status::not_found(error.to_string()),
-        E::AlreadyVoided | E::PlanNotAvailable | E::FreePlan => {
-            Status::failed_precondition(error.to_string())
+        E::NetworkNotFound | E::PaymentNotFound | E::ProofNotFound => {
+            Status::not_found(error.to_string())
         }
+        E::AlreadyVoided
+        | E::PlanNotAvailable
+        | E::FreePlan
+        | E::TooManyProofs
+        | E::ProofAlreadyReviewed => Status::failed_precondition(error.to_string()),
         E::Conflict => Status::aborted(error.to_string()),
         E::Unknown(cause) => {
             error!("Error en la suscripción: {cause}");
