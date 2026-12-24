@@ -18,7 +18,7 @@ my-health-record/
 │   ├── bin/clickcare/      # Servidor ejecutable (gRPC + gRPC-Web con tonic/axum)
 │   ├── proto/api.proto     # Contrato Protobuf público (Única fuente de verdad de la API)
 │   ├── migrations/         # Migraciones versionadas del esquema PostgreSQL (refinery)
-│   ├── ddl/                # Modelo DBML del esquema (referencia)
+│   ├── ddl/                # Modelo DBML del esquema (clickcare.dbml, se actualiza con cada migración)
 │   ├── docs/use_cases.md   # Casos de uso del ciclo de vida de identidad
 │   └── crates/             # Crates del Cargo Workspace por Contexto Acotado
 │
@@ -107,7 +107,9 @@ bun run check           # Verificación de tipos con svelte-check
    * Formato Conventional Commits (`feat:`, `fix:`, `refactor:`, `chore:`, etc.).
 3. **Seguimiento de Tareas**:
    * Usar **`brd` (braid)** para gestión de tareas e issues (ver la sección *braid workflow*). No usar TODOs informales en markdown.
-4. **Herramientas de los agentes: MCP de RustRover primero**:
+4. **Base de datos y diagrama DBML**:
+   * Todo cambio de base de datos actualiza `backend/ddl/clickcare.dbml` en el mismo commit que la migración (ver [backend/AGENTS.md](backend/AGENTS.md)).
+5. **Herramientas de los agentes: MCP de RustRover primero**:
    * Usar siempre el MCP de **RustRover** (`mcp__rustrover__*`) para todo lo que cubra: leer
      (`read_file`), buscar (`search_text`, `search_regex`, `search_file`, `search_symbol`),
      editar (`apply_patch`, `rename_refactoring`), formatear (`reformat_file`), revisar

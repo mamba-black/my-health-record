@@ -281,7 +281,7 @@ backend/
 ├── Cargo.toml                      # Workspace: members declarados uno a uno
 ├── proto/api.proto                 # Contrato público de la API (única fuente de verdad)
 ├── migrations/                     # Migraciones SQL versionadas (refinery), V{n}__desc.sql
-├── ddl/schema.dbml                 # Modelo DBML del esquema (referencia, no se ejecuta)
+├── ddl/clickcare.dbml              # Modelo DBML del esquema (referencia, no se ejecuta)
 ├── docs/
 │   ├── arquitectura_cebolla.md     # Reglas innegociables de la arquitectura cebolla
 │   └── use_cases.md                # Casos de uso del ciclo de vida de identidad
@@ -499,7 +499,8 @@ cargo clippy --workspace -- -D warnings
   * El historial está en `public.refinery_schema_history`, separado de `_sqlx_migrations` de apalis.
   * **Nunca edites una migración ya aplicada**: refinery valida su checksum y el arranque falla. Todo cambio va en una migración nueva.
   * Única excepción hasta hoy (2026-11-11): en `V1` se comentaron las tablas legadas `public.clinic`, `public.patient` y `public.patient_search`, y la base de Neon se recreó desde cero. Una base creada antes de esa fecha falla al arrancar por el checksum de `V1`: hay que recrearla (borrar los esquemas `identity`, `administration`, `scheduling`, `apalis`, `clickcare` y las tablas de `public`).
-  * Las columnas de clave primaria usan `uuidv7()` como valor por defecto. `backend/ddl/schema.dbml` es solo un modelo de referencia.
+  * Las columnas de clave primaria usan `uuidv7()` como valor por defecto. `backend/ddl/clickcare.dbml` es el modelo de referencia (`schema.dbml` está obsoleto).
+  * **Diagrama al día (obligatorio)**: todo cambio de base de datos (tablas, columnas, índices, restricciones o relaciones) actualiza `backend/ddl/clickcare.dbml` en el mismo commit que la migración, incluida la versión que indica su nota («migraciones V1 a V{n}»).
 * **Cola de eventos**: el esquema `apalis` lo crean las migraciones embebidas de `apalis-postgres` al construir el DI (`PostgresStorage::setup`). No se versiona en `backend/migrations/`.
 * **Servidor** (`bin/clickcare/src/infrastructure/http.rs`): gRPC y gRPC-Web con reflexión, más `GET /health` sin credenciales.
   * `CLICKCARE_HOST` (`127.0.0.1` por defecto) y `CLICKCARE_PORT` (`50051`): dirección de escucha. En un contenedor o detrás de un proxy, `CLICKCARE_HOST=0.0.0.0`.
