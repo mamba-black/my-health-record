@@ -15,8 +15,8 @@ import {
   sessionTokens,
   userApi,
 } from "$shared/api";
-import { isAdminPath, LOGIN, type Page } from "$shared/config";
-import { log } from "$shared/lib";
+import { isAdminPath, LOGIN, type Page, PORTAL } from "$shared/config";
+import { log, rememberSessionClinic, takeReturnToClinic } from "$shared/lib";
 
 export interface PendingRegistration {
   idToken: string;
@@ -129,12 +129,16 @@ export const setAuthSession = (
       : `${base}${targetPath}`
     : `${base}/`;
 
-  log.debug(`AuthService: redirecting to ${redirectTo ?? url}`);
-  goto(redirectTo ?? url);
+  // Una reserva a medias manda sobre el destino habitual (portal o inicio).
+  const booking = !redirectTo || redirectTo === PORTAL ? takeReturnToClinic() : "";
+  const destination = booking ? `${base}/c/${booking}` : (redirectTo ?? url);
+  log.debug(`AuthService: redirecting to ${destination}`);
+  goto(destination);
 };
 
 export const clearAuth = () => {
   sessionTokens.clear();
+  rememberSessionClinic("");
   profileContext.set(null);
   if (browser) {
     localStorage.removeItem("auth_user");
@@ -174,11 +178,17 @@ export const setSessionUser = (user: string) => {
 export const profileContext = writable<ProfileRequirements | null>(null);
 
 /** Verifica si la sesión tiene al menos una membresía de clínica sin abrir la sesión ni redirigir. */
-export async function verifyClinicMembership(session: SessionInput): Promise<boolean> {
+export async function verifyClinicMembership(
+  session: SessionInput,
+  clinic = "",
+): Promise<boolean> {
   sessionTokens.save(session);
   try {
     const context = await userApi.getProfileRequirements();
-    if (context.memberships.length === 0) {
+    const inClinic = context.memberships.some(
+      (membership) => !clinic || membership.organizationSubdomain === clinic,
+    );
+    if (!inClinic) {
       sessionTokens.clear();
       return false;
     }

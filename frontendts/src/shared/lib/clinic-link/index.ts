@@ -15,3 +15,29 @@ export function rememberedClinicLink(): string {
 }
 
 export { clinicSubdomainFromHost, parseClinicInput } from "./host";
+
+const SESSION_CLINIC_KEY = "session_clinic";
+const RETURN_KEY = "return_to_clinic";
+
+/** Clínica con la que se abrió la sesión; la llevan las llamadas que dependen de ella. */
+export function rememberSessionClinic(subdomain: string) {
+  if (!browser) return;
+  if (subdomain) localStorage.setItem(SESSION_CLINIC_KEY, subdomain);
+  else localStorage.removeItem(SESSION_CLINIC_KEY);
+}
+
+export function sessionClinic(): string {
+  return browser ? (localStorage.getItem(SESSION_CLINIC_KEY) ?? "") : "";
+}
+
+/** La reserva quedó a medias: tras ingresar o registrarse se vuelve a la clínica. */
+export function rememberReturnToClinic(subdomain: string) {
+  if (browser) sessionStorage.setItem(RETURN_KEY, subdomain);
+}
+
+export function takeReturnToClinic(): string {
+  if (!browser) return "";
+  const subdomain = sessionStorage.getItem(RETURN_KEY) ?? "";
+  sessionStorage.removeItem(RETURN_KEY);
+  return subdomain;
+}

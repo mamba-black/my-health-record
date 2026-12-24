@@ -20,6 +20,8 @@ test.describe("rutas según el rol", () => {
   });
 
   test("Médico activo", async ({ signedInPage: page }) => {
+    // El ingreso como paciente abre el portal, que no lleva la barra con «Busqueda».
+    await page.goto("/search");
     await expect(page.getByRole("link", { name: "Busqueda" })).toBeVisible();
     await page.getByRole("link", { name: "Busqueda" }).click();
     await search(page, "picard");

@@ -1,4 +1,5 @@
 <script lang="ts">
+import { base } from "$app/paths";
 import { type AdminClinic, platformApi } from "$shared/api";
 import { ReasonDialog } from "$shared/ui";
 
@@ -13,7 +14,7 @@ let familyName = $state("");
 let created = $state<AdminClinic | null>(null);
 let copied = $state(false);
 
-const link = $derived(created ? `${location.origin}/c/${created.subdomain}` : "");
+const link = $derived(created ? `${location.origin}${base}/c/${created.subdomain}` : "");
 
 function start() {
   name = subdomain = ownerEmail = givenName = familyName = "";

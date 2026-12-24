@@ -53,6 +53,22 @@ test("Paciente sin documento reserva y completa sus datos sin volver a elegir el
   expect(readAccount(email).document_value).toBeTruthy();
 });
 
+test("Sin sesión, la reserva se completa al volver del ingreso a la clínica", async ({
+  page,
+}, testInfo) => {
+  const doctor = scheduledDoctor("sin-sesion", testInfo.parallelIndex);
+  const email = workerEmail("agenda-sin-sesion", testInfo.parallelIndex);
+  seed("patient-complete", email);
+  await page.goto(CLINIC);
+  await pickFirstSlot(page, doctor);
+  await expect(page).toHaveURL("/login");
+
+  await signInExisting(page, email);
+
+  await expect(page.getByText("Tu cita quedó confirmada.")).toBeVisible();
+  await expect(page).toHaveURL(CLINIC);
+});
+
 test("Cancelar libera el cupo y reprogramar mueve la cita", async ({ page }, testInfo) => {
   const doctor = scheduledDoctor("cambios", testInfo.parallelIndex);
   await signInAs(page, "patient-complete", workerEmail("agenda-cambios", testInfo.parallelIndex));

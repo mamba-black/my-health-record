@@ -20,7 +20,7 @@ import {
   schedulingApi,
 } from "$shared/api";
 import { LOGIN, MY_APPOINTMENTS, Page } from "$shared/config";
-import { log, rememberClinicLink } from "$shared/lib";
+import { log, rememberClinicLink, rememberReturnToClinic } from "$shared/lib";
 
 let { subdomain }: { subdomain: string } = $props();
 
@@ -40,6 +40,7 @@ async function book(practitionerUserId: string, start: string) {
   if (!$authStore.isAuthenticated) {
     // Sin sesión: se guarda el cupo y se vuelve aquí tras iniciar sesión.
     savePendingBooking({ subdomain, organizationId: clinic.organizationId, practitionerUserId, start });
+    rememberReturnToClinic(subdomain);
     await goto(LOGIN, { state: new Page(page.url.pathname) });
     return;
   }
@@ -54,6 +55,10 @@ async function book(practitionerUserId: string, start: string) {
   } catch (error) {
     log.error("No se pudo reservar", error);
     errorMessage = error instanceof Error ? error.message : "No se pudo reservar la cita.";
+    // Las cuentas son de cada clínica: una sesión de otra no puede reservar aquí.
+    if (errorMessage.includes("La clínica no existe")) {
+      errorMessage = "Tu sesión es de otra clínica. Cierra sesión e ingresa para reservar aquí.";
+    }
     await picker?.reload();
   } finally {
     busy = false;

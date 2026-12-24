@@ -58,40 +58,34 @@ impl SubdomainResolver {
         self.cache.write().await.clear();
     }
 
-    /// Extrae el subdominio desde los metadatos gRPC:
-    /// 1. Prioridad: metadata `x-subdomain` (usado en entornos de desarrollo y pruebas locales).
-    /// 2. Alternativa: encabezado `:authority`, `host` o `origin` HTTP/2.
-    pub fn extract_subdomain<T>(&self, request: &Request<T>) -> Option<String> {
-        // 1. Metadata 'x-subdomain'
-        if let Some(val) = request
-            .metadata()
-            .get("x-subdomain")
-            .and_then(|v| v.to_str().ok())
-            .map(|s| s.trim().to_lowercase())
-            .filter(|s| !s.is_empty())
-        {
-            return Some(val);
+    /// Red y clínica que pide la petición, si alguna:
+    /// 1. Metadata `x-subdomain`: la clínica que indica el cliente; si no existe, es un error.
+    /// 2. Encabezado `:authority`, `host` u `origin`. Puede ser el host de la propia API
+    ///    (`api.…`, `algo.run.app`): si no es de ninguna clínica, no se pide ninguna.
+    pub async fn requested<T>(
+        &self,
+        request: &Request<T>,
+    ) -> Result<Option<(Uuid, Uuid)>, Status> {
+        if let Some(subdomain) = header_subdomain(request) {
+            return self.resolve_subdomain(&subdomain).await.map(Some);
         }
-
-        // 2. Encabezado host / :authority / origin
-        request
-            .metadata()
-            .get(":authority")
-            .or_else(|| request.metadata().get("host"))
-            .or_else(|| request.metadata().get("origin"))
-            .and_then(|v| v.to_str().ok())
-            .and_then(parse_subdomain_from_host)
+        let Some(subdomain) = host_subdomain(request) else {
+            return Ok(None);
+        };
+        match self.resolve_subdomain(&subdomain).await {
+            Ok(clinic) => Ok(Some(clinic)),
+            Err(status) if status.code() == tonic::Code::NotFound => Ok(None),
+            Err(status) => Err(status),
+        }
     }
 
-    /// Resuelve `(network_id, organization_id)` para la solicitud gRPC entrante.
+    /// Como [`Self::requested`]; sin clínica en la petición, la red por defecto (tests
+    /// locales, cliente directo por IP o dominio principal).
     pub async fn resolve<T>(&self, request: &Request<T>) -> Result<(Uuid, Uuid), Status> {
-        if let Some(subdomain) = self.extract_subdomain(request) {
-            self.resolve_subdomain(&subdomain).await
-        } else {
-            // Si la solicitud no especifica subdominio en Host ni en metadatos x-subdomain
-            // (por ejemplo en tests locales o cliente directo por IP), asignamos la red por defecto.
-            Ok((DEFAULT_DEV_NETWORK_ID, DEFAULT_DEV_NETWORK_ID))
-        }
+        Ok(self
+            .requested(request)
+            .await?
+            .unwrap_or((DEFAULT_DEV_NETWORK_ID, DEFAULT_DEV_NETWORK_ID)))
     }
 
     /// Resuelve `(network_id, organization_id)` por nombre de subdominio.
@@ -143,6 +137,27 @@ impl SubdomainResolver {
             ))),
         }
     }
+}
+
+fn header_subdomain<T>(request: &Request<T>) -> Option<String> {
+    request
+        .metadata()
+        .get("x-subdomain")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.trim().to_lowercase())
+        .filter(|s| !s.is_empty())
+}
+
+/// Subdominio del host; los reservados de la plataforma no son clínicas.
+fn host_subdomain<T>(request: &Request<T>) -> Option<String> {
+    request
+        .metadata()
+        .get(":authority")
+        .or_else(|| request.metadata().get("host"))
+        .or_else(|| request.metadata().get("origin"))
+        .and_then(|v| v.to_str().ok())
+        .and_then(parse_subdomain_from_host)
+        .filter(|label| !RESERVED_SUBDOMAINS.contains(&label.as_str()))
 }
 
 /// Extrae el subdominio a partir del hostname u origen HTTP/2.
@@ -285,5 +300,21 @@ mod tests {
 
         assert_eq!(resolved_network_id, network_id);
         assert_eq!(resolved_organization_id, organization_id);
+    }
+
+    #[rstest::rstest]
+    #[case::reservado("api.clickcare.com")]
+    #[case::hosting("clickcare-abc.run.app")]
+    #[tokio::test]
+    async fn the_api_host_is_not_a_clinic(#[case] host: &str) {
+        let resolver = SubdomainResolver::new_mock();
+        let mut request = Request::new(());
+        request
+            .metadata_mut()
+            .insert("host", host.parse().expect("host válido"));
+
+        let requested = resolver.requested(&request).await.expect("sin error");
+
+        assert_eq!(requested, None);
     }
 }

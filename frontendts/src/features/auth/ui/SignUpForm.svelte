@@ -5,10 +5,17 @@ import {
   clearPendingRegistration,
   setAuthSession,
 } from "$entities/session";
-import { SignUpIntent, UserApiError } from "$shared/api";
+import { publicSchedulingApi, SignUpIntent, UserApiError } from "$shared/api";
 import { signUpAccount } from "../api/auth.api";
 import { LOGIN, MY_CLINICS } from "$shared/config";
-import { generateUuidV7, log, rememberedClinicLink } from "$shared/lib";
+import { env } from "$env/dynamic/public";
+import {
+  generateUuidV7,
+  log,
+  parseClinicInput,
+  rememberedClinicLink,
+  rememberSessionClinic,
+} from "$shared/lib";
 
 const pending = $derived($authStore.pendingRegistration);
 
@@ -39,15 +46,19 @@ const asksForClinic = $derived(
   isReceptionist || (isPractitioner && practitionerPath === "join"),
 );
 
-/** Acepta «san-borja», «san-borja.midominio.com» o la URL completa de la clínica. */
-function subdomainOf(link: string): string {
-  const host = link
-    .trim()
-    .toLowerCase()
-    .replace(/^https?:\/\//, "")
-    .split("/")[0];
-  return host.split(".")[0] ?? "";
+/** Acepta el nombre, el enlace `/c/<nombre>`, el subdominio o el dominio propio. */
+async function subdomainOf(link: string): Promise<string> {
+  const parsed = parseClinicInput(link, baseDomain);
+  if (!parsed) return "";
+  if ("subdomain" in parsed) return parsed.subdomain;
+  try {
+    return (await publicSchedulingApi.findClinicByDomain(parsed.domain)).subdomain;
+  } catch (error) {
+    log.info("Sin clínica para el dominio", parsed.domain, error);
+    return "";
+  }
 }
+const baseDomain = env.PUBLIC_APP_DOMAIN || "clickcare.com";
 let isSubmitting = $state(false);
 let errorMessage = $state<string | null>(null);
 
@@ -79,7 +90,11 @@ const handleSignUpSubmit = async (event: Event) => {
       "Por favor completa los campos obligatorios (nombres, correo, teléfono y fecha de nacimiento).";
     return;
   }
-  const clinicSubdomain = subdomainOf(clinicLink);
+  const clinicSubdomain = await subdomainOf(clinicLink);
+  if (asksForClinic && clinicLink.trim() && !clinicSubdomain) {
+    errorMessage = "No existe una clínica con ese enlace. Revísalo con la clínica.";
+    return;
+  }
   // La cuenta queda en la organización de la clínica por cuyo enlace entró (el personal
   // la escribe; el paciente llega desde `/c/<subdominio>`). Quien crea su clínica nace
   // con su propia organización.
@@ -141,6 +156,7 @@ const handleSignUpSubmit = async (event: Event) => {
         : isPractitioner && createsClinic
           ? MY_CLINICS
           : undefined;
+    rememberSessionClinic(organizationLink);
     setAuthSession(response.session, trimmedGivenName, redirectTo);
   } catch (error) {
     log.error("Error al registrar usuario:", error);
@@ -266,7 +282,7 @@ const handleSignUpSubmit = async (event: Event) => {
           {#if isReceptionist}
             La recepción no crea clínicas: entras a una que ya existe.
           {/if}
-          {#if arrivedFromClinic && subdomainOf(clinicLink) === arrivedFromClinic}
+          {#if arrivedFromClinic && clinicLink.trim() === arrivedFromClinic}
             Es la clínica por la que llegaste.
           {/if}
           Pides entrar y el dueño o un administrador aprueba tu ingreso. Si te invitaron por

@@ -183,20 +183,16 @@ impl UserApi for UserApiImpl {
         sign_in_request: Request<SignInRequest>,
     ) -> Result<Response<SignInResponse>, Status> {
         // Con el enlace de una clínica se busca en su red; sin él, la cuenta del correo.
-        let network_id = match self.subdomain_resolver.extract_subdomain(&sign_in_request) {
-            Some(subdomain) => Some(
-                self.subdomain_resolver
-                    .resolve_subdomain(&subdomain)
-                    .await
-                    // NOT_FOUND significa «cuenta sin registrar»: no usarlo aquí.
-                    .map_err(|status| match status.code() {
-                        Code::NotFound => Status::invalid_argument(status.message()),
-                        _ => status,
-                    })?
-                    .0,
-            ),
-            None => None,
-        };
+        let network_id = self
+            .subdomain_resolver
+            .requested(&sign_in_request)
+            .await
+            // NOT_FOUND significa «cuenta sin registrar»: no usarlo aquí.
+            .map_err(|status| match status.code() {
+                Code::NotFound => Status::invalid_argument(status.message()),
+                _ => status,
+            })?
+            .map(|(network_id, _)| network_id);
 
         let sign_in_request = sign_in_request.into_inner();
         let mut sign_in_command: SignInCommand = sign_in_request.into();

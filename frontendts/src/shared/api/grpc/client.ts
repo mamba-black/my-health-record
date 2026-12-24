@@ -1,5 +1,8 @@
 import { GrpcWebFetchTransport } from "@protobuf-ts/grpcweb-transport";
 import type { RpcInterceptor } from "@protobuf-ts/runtime-rpc";
+import { browser } from "$app/environment";
+import { env } from "$env/dynamic/public";
+import { clinicSubdomainFromHost, sessionClinic } from "../../lib/clinic-link";
 import { sessionTokens } from "../session/session";
 import { grpcBaseUrl } from "./base-url";
 import {
@@ -24,6 +27,21 @@ const PUBLIC_METHODS = new Set([
   "GetAvailability",
 ]);
 
+/** Las llamadas de pacientes actúan en la clínica por la que se entró. */
+const clinicInterceptor: RpcInterceptor = {
+  interceptUnary(next, method, input, options) {
+    if (method.service.typeName.endsWith("PatientApi") && !options.meta?.["x-subdomain"]) {
+      const host = browser ? window.location.hostname : "";
+      const clinic =
+        clinicSubdomainFromHost(host, env.PUBLIC_APP_DOMAIN || "clickcare.com") || sessionClinic();
+      if (clinic) {
+        return next(method, input, { ...options, meta: { ...options.meta, "x-subdomain": clinic } });
+      }
+    }
+    return next(method, input, options);
+  },
+};
+
 /** Agrega `authorization: Bearer <token>` a toda llamada protegida. */
 const sessionInterceptor: RpcInterceptor = {
   interceptUnary(next, method, input, options) {
@@ -41,7 +59,7 @@ const sessionInterceptor: RpcInterceptor = {
 export const grpcTransport = new GrpcWebFetchTransport({
   baseUrl: grpcBaseUrl,
   format: "binary",
-  interceptors: [sessionInterceptor],
+  interceptors: [sessionInterceptor, clinicInterceptor],
 });
 
 export const patientApiClient = new PatientApiClient(grpcTransport);

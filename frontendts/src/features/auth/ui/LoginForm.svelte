@@ -24,6 +24,7 @@ import {
   parseClinicInput,
   promptGoogle,
   rememberClinicLink,
+  rememberSessionClinic,
   rememberedClinicLink,
 } from "$shared/lib";
 import { env } from "$env/dynamic/public";
@@ -112,11 +113,13 @@ const handleGoogleCredentialResponse = async (
       throw new Error("El servidor no abrió la sesión.");
     }
 
+    rememberSessionClinic(clinic);
+
     if (role === "clinic") {
-      const hasMembership = await verifyClinicMembership(result.session);
+      const hasMembership = await verifyClinicMembership(result.session, clinic);
       if (!hasMembership) {
         errorMessage =
-          "Tu cuenta no tiene el rol ni membresías en ninguna clínica. Inicia sesión como paciente.";
+          "Tu cuenta no tiene membresía en esa clínica. Inicia sesión como paciente.";
         return;
       }
     }
