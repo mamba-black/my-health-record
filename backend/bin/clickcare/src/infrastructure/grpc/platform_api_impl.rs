@@ -8,6 +8,7 @@ use crate::infrastructure::grpc::access::{bearer_token, field_to_proto};
 use crate::infrastructure::grpc::platform_admin_api_server::PlatformAdminApi;
 use crate::infrastructure::grpc::platform_auth_api_server::PlatformAuthApi;
 use crate::infrastructure::grpc::user_api_impl::clinic_status_to_proto;
+use app_core::domain::access::{MembershipRole, MembershipStatus};
 use app_core::domain::subscription::SubscriptionStage;
 use async_trait::async_trait;
 use platform::application::audit_usecase::AuditUseCases;
@@ -94,6 +95,22 @@ impl PlatformAdminApiImpl {
             .await
             .map_err(subscription_to_status)?;
         Ok(Response::new(detail_to_proto(detail, subscription)))
+    }
+
+    async fn set_member_blocked(
+        &self,
+        request: Request<grpc::MemberChangeRequest>,
+        blocked: bool,
+    ) -> Result<Response<grpc::AdminClinicDetail>, Status> {
+        let operator = self.operator(&request).await?;
+        let request = request.into_inner();
+        let id = required_id(&request.organization_id, "organization_id")?;
+        let membership_id = required_id(&request.membership_id, "membership_id")?;
+        self.clinics
+            .set_member_blocked(&operator, &id, &membership_id, blocked, &request.reason)
+            .await
+            .map_err(to_status)?;
+        self.clinic_detail(&operator, &id).await
     }
 
     async fn network_subscription(
@@ -245,6 +262,49 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
         self.clinic_detail(&operator, &id).await
     }
 
+    async fn block_member(
+        &self,
+        request: Request<grpc::MemberChangeRequest>,
+    ) -> Result<Response<grpc::AdminClinicDetail>, Status> {
+        self.set_member_blocked(request, true).await
+    }
+
+    async fn unblock_member(
+        &self,
+        request: Request<grpc::MemberChangeRequest>,
+    ) -> Result<Response<grpc::AdminClinicDetail>, Status> {
+        self.set_member_blocked(request, false).await
+    }
+
+    async fn invite_member(
+        &self,
+        request: Request<grpc::InviteStaffByEmailRequest>,
+    ) -> Result<Response<grpc::AdminClinicDetail>, Status> {
+        let operator = self.operator(&request).await?;
+        let request = request.into_inner();
+        let id = required_id(&request.organization_id, "organization_id")?;
+        let role = role_from_proto(request.role())?;
+        self.clinics
+            .invite_member(&operator, &id, &request.email, role, &request.reason)
+            .await
+            .map_err(to_status)?;
+        self.clinic_detail(&operator, &id).await
+    }
+
+    async fn change_owner(
+        &self,
+        request: Request<grpc::ChangeOwnerRequest>,
+    ) -> Result<Response<grpc::AdminClinicDetail>, Status> {
+        let operator = self.operator(&request).await?;
+        let request = request.into_inner();
+        let id = required_id(&request.organization_id, "organization_id")?;
+        self.clinics
+            .transfer_ownership(&operator, &id, &request.email, &request.reason)
+            .await
+            .map_err(to_status)?;
+        self.clinic_detail(&operator, &id).await
+    }
+
     async fn change_plan(
         &self,
         request: Request<grpc::ChangePlanRequest>,
@@ -304,6 +364,35 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
             .await
             .map_err(subscription_to_status)?;
         self.network_subscription(&network_id, now).await
+    }
+}
+
+fn role_from_proto(role: grpc::MembershipRole) -> Result<MembershipRole, Status> {
+    match role {
+        grpc::MembershipRole::Owner => Ok(MembershipRole::Owner),
+        grpc::MembershipRole::Admin => Ok(MembershipRole::Admin),
+        grpc::MembershipRole::Practitioner => Ok(MembershipRole::Practitioner),
+        grpc::MembershipRole::Receptionist => Ok(MembershipRole::Receptionist),
+        grpc::MembershipRole::Unspecified => Err(Status::invalid_argument("Elige el rol")),
+    }
+}
+
+fn role_to_proto(role: MembershipRole) -> grpc::MembershipRole {
+    match role {
+        MembershipRole::Owner => grpc::MembershipRole::Owner,
+        MembershipRole::Admin => grpc::MembershipRole::Admin,
+        MembershipRole::Practitioner => grpc::MembershipRole::Practitioner,
+        MembershipRole::Receptionist => grpc::MembershipRole::Receptionist,
+    }
+}
+
+fn status_to_proto(status: MembershipStatus) -> grpc::MembershipStatus {
+    match status {
+        MembershipStatus::Invited => grpc::MembershipStatus::Invited,
+        MembershipStatus::Requested => grpc::MembershipStatus::Requested,
+        MembershipStatus::Pending => grpc::MembershipStatus::Pending,
+        MembershipStatus::Active => grpc::MembershipStatus::Active,
+        MembershipStatus::Suspended => grpc::MembershipStatus::Suspended,
     }
 }
 
@@ -418,6 +507,17 @@ fn detail_to_proto(
         clinic_activity: Some(totals(detail.activity.clinic)),
         network_activity: Some(totals(detail.activity.network)),
         subscription: Some(subscription_to_proto(subscription)),
+        staff: detail
+            .staff
+            .into_iter()
+            .map(|member| grpc::AdminStaffMember {
+                membership_id: member.membership_id.to_string(),
+                name: member.name,
+                email: member.email,
+                role: role_to_proto(member.role) as i32,
+                status: status_to_proto(member.status) as i32,
+            })
+            .collect(),
         suspension,
     }
 }
@@ -513,16 +613,21 @@ fn to_status(error: PlatformError) -> Status {
         }
         PlatformError::InvalidEmail(_)
         | PlatformError::InvalidDomain
-        | PlatformError::EmptyReason => Status::invalid_argument(error.to_string()),
+        | PlatformError::EmptyReason
+        | PlatformError::InvalidRole => Status::invalid_argument(error.to_string()),
         PlatformError::OperatorAlreadyExists | PlatformError::DomainTaken => {
             Status::already_exists(error.to_string())
         }
-        PlatformError::OperatorNotFound | PlatformError::ClinicNotFound => {
-            Status::not_found(error.to_string())
-        }
-        PlatformError::AlreadySuspended | PlatformError::NotSuspended => {
-            Status::failed_precondition(error.to_string())
-        }
+        PlatformError::OperatorNotFound
+        | PlatformError::ClinicNotFound
+        | PlatformError::MemberNotFound
+        | PlatformError::AccountNotFound => Status::not_found(error.to_string()),
+        PlatformError::AlreadySuspended
+        | PlatformError::NotSuspended
+        | PlatformError::MemberNotBlockable
+        | PlatformError::LastOwner
+        | PlatformError::AlreadyMember
+        | PlatformError::AlreadyOwner => Status::failed_precondition(error.to_string()),
         PlatformError::Conflict => Status::aborted(error.to_string()),
         PlatformError::Unknown(cause) => {
             error!("Error en la plataforma: {cause}");

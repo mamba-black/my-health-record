@@ -13,6 +13,10 @@ pub mod operation {
     pub const CLINIC_SUSPENDED: &str = "CLINIC_SUSPENDED";
     pub const CLINIC_REACTIVATED: &str = "CLINIC_REACTIVATED";
     pub const CLINIC_DOMAIN_CHANGED: &str = "CLINIC_DOMAIN_CHANGED";
+    pub const MEMBER_BLOCKED: &str = "MEMBER_BLOCKED";
+    pub const MEMBER_UNBLOCKED: &str = "MEMBER_UNBLOCKED";
+    pub const MEMBER_INVITED: &str = "MEMBER_INVITED";
+    pub const OWNER_CHANGED: &str = "OWNER_CHANGED";
 }
 
 /// Máximo de eventos por página.

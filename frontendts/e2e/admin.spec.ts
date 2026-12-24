@@ -198,3 +198,40 @@ test("el operador suspende con motivo, reactiva y cambia el dominio", async ({ p
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId("domain")).toHaveText("—");
 });
+
+test("el operador bloquea, invita y cambia el dueño de una clínica", async ({ page, operator }) => {
+  const clinic = seedAdminClinic();
+  await signInOperator(page, operator, `/admin/clinics/${clinic.organizationId}`);
+  const owner = page.locator(`li[data-staff="${clinic.ownerEmail}"]`);
+  const member = page.locator(`li[data-staff="${clinic.memberEmail}"]`);
+  const confirm = async (button: string) => {
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Motivo").fill("Pedido de la clínica");
+    await dialog.getByRole("button", { name: button, exact: true }).click();
+  };
+
+  await owner.getByRole("button", { name: "Bloquear" }).click();
+  await confirm("Bloquear");
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("único dueño");
+  await page.getByRole("button", { name: "Cancelar" }).click();
+
+  await page.getByRole("button", { name: "Invitar persona" }).click();
+  await page.getByLabel("Correo").fill(clinic.memberEmail);
+  await confirm("Enviar invitación");
+  await expect(member).toContainText("Recepción · Invitado");
+
+  await page.getByRole("button", { name: "Cambiar dueño" }).click();
+  await page.getByLabel("Correo").fill(clinic.memberEmail);
+  await confirm("Cambiar dueño");
+  await expect(member.filter({ hasText: "Dueño · Activo" })).toBeVisible();
+  await expect(owner).toContainText("Dueño · Bloqueado");
+
+  await owner.getByRole("button", { name: "Desbloquear" }).click();
+  await confirm("Desbloquear");
+  await expect(owner).toContainText("Dueño · Activo");
+
+  await page.getByRole("button", { name: "Invitar persona" }).click();
+  await page.getByLabel("Correo").fill("no.existe@clickcare.test");
+  await confirm("Enviar invitación");
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("No hay una cuenta");
+});

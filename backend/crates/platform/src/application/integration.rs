@@ -1,8 +1,8 @@
 //! Puertos hacia el exterior.
 
-use crate::domain::clinic::{Clinic, ClinicActivity, ClinicOwner, ClinicSearch};
+use crate::domain::clinic::{Clinic, ClinicActivity, ClinicOwner, ClinicSearch, StaffMember};
 use crate::domain::error::PlatformError;
-use app_core::domain::access::ClinicStatus;
+use app_core::domain::access::{ClinicStatus, MembershipRole, MembershipStatus};
 use app_core::domain::audit::AuditEvent;
 use async_trait::async_trait;
 use uuid::Uuid;
@@ -100,6 +100,38 @@ pub trait ClinicAdministration: Send + Sync {
         &self,
         clinic: &Clinic,
         domain: Option<&str>,
+        event: &AuditEvent,
+    ) -> Result<(), PlatformError>;
+
+    async fn staff(&self, clinic: &Clinic) -> Result<Vec<StaffMember>, PlatformError>;
+
+    /// Cuenta de la red de la clínica con ese correo.
+    async fn account_by_email(
+        &self,
+        clinic: &Clinic,
+        email: &str,
+    ) -> Result<Option<Uuid>, PlatformError>;
+
+    async fn set_membership_status(
+        &self,
+        clinic: &Clinic,
+        member: &StaffMember,
+        status: MembershipStatus,
+        event: &AuditEvent,
+    ) -> Result<(), PlatformError>;
+
+    async fn invite_member(
+        &self,
+        clinic: &Clinic,
+        user_id: &Uuid,
+        role: MembershipRole,
+        event: &AuditEvent,
+    ) -> Result<(), PlatformError>;
+
+    async fn transfer_ownership(
+        &self,
+        clinic: &Clinic,
+        new_owner: &Uuid,
         event: &AuditEvent,
     ) -> Result<(), PlatformError>;
 }

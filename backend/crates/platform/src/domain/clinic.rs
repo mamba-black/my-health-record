@@ -1,5 +1,5 @@
 use crate::domain::error::PlatformError;
-use app_core::domain::access::{ClinicStatus, ProfileField};
+use app_core::domain::access::{ClinicStatus, MembershipRole, MembershipStatus, ProfileField};
 use uuid::Uuid;
 
 /// Clínicas por página, como máximo.
@@ -37,6 +37,19 @@ pub struct ClinicOwner {
     pub email: String,
 }
 
+/// Persona del personal de una clínica. Nunca es un paciente.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StaffMember {
+    pub membership_id: Uuid,
+    pub user_id: Uuid,
+    pub name: String,
+    pub email: String,
+    pub role: MembershipRole,
+    pub status: MembershipStatus,
+    /// Colegiatura confirmada y activación pedida: solo importa en médicos.
+    pub ready_to_practice: bool,
+}
+
 /// Actividad, solo como totales.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Activity {
@@ -57,6 +70,7 @@ pub struct ClinicDetail {
     pub clinic: Clinic,
     pub owner: Option<ClinicOwner>,
     pub activity: ClinicActivity,
+    pub staff: Vec<StaffMember>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

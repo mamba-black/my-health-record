@@ -62,6 +62,13 @@ service PlatformAdminApi {
     rpc ReactivateClinic (ClinicChangeRequest) returns (AdminClinicDetail) {}
     /// Asigna, cambia o quita (vacío) el dominio propio de una clínica.
     rpc SetClinicDomain (SetClinicDomainRequest) returns (AdminClinicDetail) {}
+    /// Quita el acceso de una persona a la clínica; su cuenta no cambia.
+    rpc BlockMember (MemberChangeRequest) returns (AdminClinicDetail) {}
+    rpc UnblockMember (MemberChangeRequest) returns (AdminClinicDetail) {}
+    /// Invita a una cuenta de la red de la clínica como personal.
+    rpc InviteMember (InviteStaffByEmailRequest) returns (AdminClinicDetail) {}
+    /// Cambia el dueño de la clínica por otra cuenta de su red.
+    rpc ChangeOwner (ChangeOwnerRequest) returns (AdminClinicDetail) {}
     /// Cambia el plan y los médicos contratados de una red.
     rpc ChangePlan (ChangePlanRequest) returns (NetworkSubscriptionInfo) {}
     rpc RegisterPayment (RegisterPaymentRequest) returns (NetworkSubscriptionInfo) {}
@@ -1056,6 +1063,7 @@ message AdminClinicDetail {
     ActivityTotals network_activity = 6;
     NetworkSubscriptionInfo subscription = 7;
     ClinicSuspensionInfo suspension = 8;
+    repeated AdminStaffMember staff = 9;
 }
 
 message ClinicSuspensionInfo {
@@ -1075,6 +1083,33 @@ message SetClinicDomainRequest {
     string organization_id = 1;
     /// Sin protocolo ni ruta (`miclinica.com`). Vacío: lo quita.
     string domain = 2;
+    string reason = 3;
+}
+
+message AdminStaffMember {
+    string membership_id = 1;
+    string name = 2;
+    string email = 3;
+    MembershipRole role = 4;
+    MembershipStatus status = 5;
+}
+
+message MemberChangeRequest {
+    string organization_id = 1;
+    string membership_id = 2;
+    string reason = 3;
+}
+
+message InviteStaffByEmailRequest {
+    string organization_id = 1;
+    string email = 2;
+    MembershipRole role = 3;
+    string reason = 4;
+}
+
+message ChangeOwnerRequest {
+    string organization_id = 1;
+    string email = 2;
     string reason = 3;
 }
 

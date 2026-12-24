@@ -5,11 +5,11 @@ use crate::domain::organization::clinic_operation_repository::{
 };
 use crate::infrastructure::repository::organization_repository_impl::OrganizationRecord;
 use crate::infrastructure::repository::{db_error, uuid_column};
-use app_core::domain::access::ClinicStatus;
+use app_core::domain::access::{ClinicStatus, MembershipRole, MembershipStatus};
 use app_core::domain::audit::AuditEvent;
 use app_core::domain::error::ClickCareError;
-use audit_writer::{optional_text, record_audit};
 use async_trait::async_trait;
+use audit_writer::{optional_text, record_audit};
 use toasty::Db;
 use toasty::sql::Statement;
 use toasty::stmt::Type;
@@ -225,5 +225,122 @@ impl ClinicOperationRepository for ClinicOperationRepositoryImpl {
         .bind(optional_text(domain))
         .bind(optional_text(current));
         self.apply(change, event).await
+    }
+
+    async fn set_membership_status(
+        &self,
+        id: &Uuid,
+        membership_id: &Uuid,
+        current: MembershipStatus,
+        status: MembershipStatus,
+        event: &AuditEvent,
+    ) -> Result<(), ClinicOperationError> {
+        // Nunca deja a la clínica sin un dueño activo.
+        let change = toasty::sql::statement(
+            "update administration.membership m set status = $4, updated_at = now() \
+             where m.id = $1 and m.organization_id = $2 and m.status = $3 \
+               and ($4 = 'ACTIVE' or m.role <> 'OWNER' or exists (\
+                    select 1 from administration.membership o \
+                    where o.organization_id = $2 and o.role = 'OWNER' \
+                      and o.status = 'ACTIVE' and o.id <> $1))",
+        )
+        .bind(*membership_id)
+        .bind(*id)
+        .bind(current.code().to_string())
+        .bind(status.code().to_string());
+        self.apply(change, event).await
+    }
+
+    async fn invite_member(
+        &self,
+        id: &Uuid,
+        user_id: &Uuid,
+        role: MembershipRole,
+        event: &AuditEvent,
+    ) -> Result<(), ClinicOperationError> {
+        let change = toasty::sql::statement(
+            "insert into administration.membership (id, organization_id, user_id, role, status) \
+             values ($1, $2, $3, $4, 'INVITED') \
+             on conflict (organization_id, user_id, role) do nothing",
+        )
+        .bind(Uuid::now_v7())
+        .bind(*id)
+        .bind(*user_id)
+        .bind(role.code().to_string());
+        self.apply(change, event).await
+    }
+
+    async fn transfer_ownership(
+        &self,
+        id: &Uuid,
+        current_owner: &Uuid,
+        new_owner: &Uuid,
+        event: &AuditEvent,
+    ) -> Result<(), ClinicOperationError> {
+        let failed = || db_error("Error al cambiar el dueño de la clínica".to_string());
+        let mut db = self.db.clone();
+        let mut transaction = db.transaction().await.map_err(failed())?;
+        let updated = toasty::sql::statement(
+            "update administration.organization set owner_user_id = $3, updated_at = now() \
+             where id = $1 and owner_user_id = $2",
+        )
+        .bind(*id)
+        .bind(*current_owner)
+        .bind(*new_owner)
+        .exec(&mut transaction)
+        .await
+        .map_err(failed())?;
+        if updated != 1 {
+            return Err(ClinicOperationError::Conflict);
+        }
+        toasty::sql::statement(
+            "insert into administration.membership (id, organization_id, user_id, role, status) \
+             values ($1, $2, $3, 'OWNER', 'ACTIVE') \
+             on conflict (organization_id, user_id, role) \
+             do update set status = 'ACTIVE', updated_at = now()",
+        )
+        .bind(Uuid::now_v7())
+        .bind(*id)
+        .bind(*new_owner)
+        .exec(&mut transaction)
+        .await
+        .map_err(failed())?;
+        toasty::sql::statement(
+            "update administration.membership set status = 'SUSPENDED', updated_at = now() \
+             where organization_id = $1 and user_id = $2 and role = 'OWNER'",
+        )
+        .bind(*id)
+        .bind(*current_owner)
+        .exec(&mut transaction)
+        .await
+        .map_err(failed())?;
+        // La red sigue al dueño solo si no le queda otra clínica y el nuevo no tiene la suya.
+        toasty::sql::statement(
+            "update administration.clinical_network n set owner_user_id = $3 \
+             from administration.organization c \
+             where c.id = $1 and n.id = c.network_id and n.owner_user_id = $2 \
+               and not exists (select 1 from administration.organization o \
+                               where o.network_id = n.id and o.owner_user_id = $2) \
+               and not exists (select 1 from administration.clinical_network x \
+                               where x.owner_user_id = $3)",
+        )
+        .bind(*id)
+        .bind(*current_owner)
+        .bind(*new_owner)
+        .exec(&mut transaction)
+        .await
+        .map_err(failed())?;
+        toasty::sql::statement(
+            "insert into identity.person_link (user_id, target_type, target_id) \
+             values ($2, 'ORGANIZATION', $1) on conflict do nothing",
+        )
+        .bind(*id)
+        .bind(*new_owner)
+        .exec(&mut transaction)
+        .await
+        .map_err(failed())?;
+        record_audit(&mut transaction, event).await?;
+        transaction.commit().await.map_err(failed())?;
+        Ok(())
     }
 }

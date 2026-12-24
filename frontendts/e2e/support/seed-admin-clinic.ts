@@ -16,9 +16,16 @@ await sql`insert into administration.clinical_network (id, name) values (${netwo
 await sql`
   insert into identity.user_account (id, network_id, given_name, email, preferred_role)
   values (${ownerId}, ${networkId}, 'Dueña E2E', ${ownerEmail}, 'CLINIC_OWNER')`;
+const memberEmail = `e2e.personal.${suffix}@clickcare.test`;
+await sql`
+  insert into identity.user_account (id, network_id, given_name, email, preferred_role)
+  values (${Bun.randomUUIDv7()}, ${networkId}, 'Personal E2E', ${memberEmail}, 'PATIENT')`;
 await sql`
   insert into administration.organization
     (id, network_id, subdomain, name, tax_id, owner_user_id, status, active)
   values (${organizationId}, ${networkId}, ${`panel-${suffix}`}, ${name}, ${taxId}, ${ownerId}, 'ACTIVE', true)`;
+await sql`
+  insert into administration.membership (id, organization_id, user_id, role, status)
+  values (${Bun.randomUUIDv7()}, ${organizationId}, ${ownerId}, 'OWNER', 'ACTIVE')`;
 await sql.close();
-console.log(JSON.stringify({ organizationId, name, taxId, ownerEmail }));
+console.log(JSON.stringify({ organizationId, name, taxId, ownerEmail, memberEmail }));

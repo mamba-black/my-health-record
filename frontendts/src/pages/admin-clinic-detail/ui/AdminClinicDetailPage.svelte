@@ -3,6 +3,7 @@ import { onMount } from "svelte";
 import { CLINIC_STATUS_LABELS, fieldList } from "$entities/profile";
 import { formatMoment } from "$entities/subscription";
 import { ClinicActions } from "$features/manage-clinic";
+import { StaffPanel } from "$features/manage-staff";
 import { SubscriptionPanel } from "$features/manage-subscription";
 import { type AdminClinicDetail, type ActivityTotals, platformApi } from "$shared/api";
 import { ADMIN } from "$shared/config";
@@ -111,6 +112,12 @@ onMount(() => {
         {@render totals("Actividad de toda la red", detail.networkActivity)}
       </dl>
     </section>
+
+    <StaffPanel
+      onchange={(changed) => (detail = changed)}
+      {organizationId}
+      staff={detail.staff}
+    />
 
     {#if detail.subscription}
       <SubscriptionPanel

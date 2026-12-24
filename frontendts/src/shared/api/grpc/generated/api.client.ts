@@ -47,6 +47,9 @@ import type { VoidPaymentRequest } from "./api";
 import type { RegisterPaymentRequest } from "./api";
 import type { NetworkSubscriptionInfo } from "./api";
 import type { ChangePlanRequest } from "./api";
+import type { ChangeOwnerRequest } from "./api";
+import type { InviteStaffByEmailRequest } from "./api";
+import type { MemberChangeRequest } from "./api";
 import type { SetClinicDomainRequest } from "./api";
 import type { ClinicChangeRequest } from "./api";
 import type { AdminClinicDetail } from "./api";
@@ -344,6 +347,28 @@ export interface IPlatformAdminApiClient {
      */
     setClinicDomain(input: SetClinicDomainRequest, options?: RpcOptions): UnaryCall<SetClinicDomainRequest, AdminClinicDetail>;
     /**
+     * / Quita el acceso de una persona a la clínica; su cuenta no cambia.
+     *
+     * @generated from protobuf rpc: BlockMember
+     */
+    blockMember(input: MemberChangeRequest, options?: RpcOptions): UnaryCall<MemberChangeRequest, AdminClinicDetail>;
+    /**
+     * @generated from protobuf rpc: UnblockMember
+     */
+    unblockMember(input: MemberChangeRequest, options?: RpcOptions): UnaryCall<MemberChangeRequest, AdminClinicDetail>;
+    /**
+     * / Invita a una cuenta de la red de la clínica como personal.
+     *
+     * @generated from protobuf rpc: InviteMember
+     */
+    inviteMember(input: InviteStaffByEmailRequest, options?: RpcOptions): UnaryCall<InviteStaffByEmailRequest, AdminClinicDetail>;
+    /**
+     * / Cambia el dueño de la clínica por otra cuenta de su red.
+     *
+     * @generated from protobuf rpc: ChangeOwner
+     */
+    changeOwner(input: ChangeOwnerRequest, options?: RpcOptions): UnaryCall<ChangeOwnerRequest, AdminClinicDetail>;
+    /**
      * / Cambia el plan y los médicos contratados de una red.
      *
      * @generated from protobuf rpc: ChangePlan
@@ -425,19 +450,53 @@ export class PlatformAdminApiClient implements IPlatformAdminApiClient, ServiceI
         return stackIntercept<SetClinicDomainRequest, AdminClinicDetail>("unary", this._transport, method, opt, input);
     }
     /**
+     * / Quita el acceso de una persona a la clínica; su cuenta no cambia.
+     *
+     * @generated from protobuf rpc: BlockMember
+     */
+    blockMember(input: MemberChangeRequest, options?: RpcOptions): UnaryCall<MemberChangeRequest, AdminClinicDetail> {
+        const method = this.methods[6], opt = this._transport.mergeOptions(options);
+        return stackIntercept<MemberChangeRequest, AdminClinicDetail>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * @generated from protobuf rpc: UnblockMember
+     */
+    unblockMember(input: MemberChangeRequest, options?: RpcOptions): UnaryCall<MemberChangeRequest, AdminClinicDetail> {
+        const method = this.methods[7], opt = this._transport.mergeOptions(options);
+        return stackIntercept<MemberChangeRequest, AdminClinicDetail>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * / Invita a una cuenta de la red de la clínica como personal.
+     *
+     * @generated from protobuf rpc: InviteMember
+     */
+    inviteMember(input: InviteStaffByEmailRequest, options?: RpcOptions): UnaryCall<InviteStaffByEmailRequest, AdminClinicDetail> {
+        const method = this.methods[8], opt = this._transport.mergeOptions(options);
+        return stackIntercept<InviteStaffByEmailRequest, AdminClinicDetail>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * / Cambia el dueño de la clínica por otra cuenta de su red.
+     *
+     * @generated from protobuf rpc: ChangeOwner
+     */
+    changeOwner(input: ChangeOwnerRequest, options?: RpcOptions): UnaryCall<ChangeOwnerRequest, AdminClinicDetail> {
+        const method = this.methods[9], opt = this._transport.mergeOptions(options);
+        return stackIntercept<ChangeOwnerRequest, AdminClinicDetail>("unary", this._transport, method, opt, input);
+    }
+    /**
      * / Cambia el plan y los médicos contratados de una red.
      *
      * @generated from protobuf rpc: ChangePlan
      */
     changePlan(input: ChangePlanRequest, options?: RpcOptions): UnaryCall<ChangePlanRequest, NetworkSubscriptionInfo> {
-        const method = this.methods[6], opt = this._transport.mergeOptions(options);
+        const method = this.methods[10], opt = this._transport.mergeOptions(options);
         return stackIntercept<ChangePlanRequest, NetworkSubscriptionInfo>("unary", this._transport, method, opt, input);
     }
     /**
      * @generated from protobuf rpc: RegisterPayment
      */
     registerPayment(input: RegisterPaymentRequest, options?: RpcOptions): UnaryCall<RegisterPaymentRequest, NetworkSubscriptionInfo> {
-        const method = this.methods[7], opt = this._transport.mergeOptions(options);
+        const method = this.methods[11], opt = this._transport.mergeOptions(options);
         return stackIntercept<RegisterPaymentRequest, NetworkSubscriptionInfo>("unary", this._transport, method, opt, input);
     }
     /**
@@ -446,7 +505,7 @@ export class PlatformAdminApiClient implements IPlatformAdminApiClient, ServiceI
      * @generated from protobuf rpc: VoidPayment
      */
     voidPayment(input: VoidPaymentRequest, options?: RpcOptions): UnaryCall<VoidPaymentRequest, NetworkSubscriptionInfo> {
-        const method = this.methods[8], opt = this._transport.mergeOptions(options);
+        const method = this.methods[12], opt = this._transport.mergeOptions(options);
         return stackIntercept<VoidPaymentRequest, NetworkSubscriptionInfo>("unary", this._transport, method, opt, input);
     }
 }

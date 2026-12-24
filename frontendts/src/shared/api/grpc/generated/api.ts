@@ -2085,6 +2085,10 @@ export interface AdminClinicDetail {
      * @generated from protobuf field: grpc.ClinicSuspensionInfo suspension = 8
      */
     suspension?: ClinicSuspensionInfo;
+    /**
+     * @generated from protobuf field: repeated grpc.AdminStaffMember staff = 9
+     */
+    staff: AdminStaffMember[];
 }
 /**
  * @generated from protobuf message grpc.ClinicSuspensionInfo
@@ -2134,6 +2138,86 @@ export interface SetClinicDomainRequest {
      * @generated from protobuf field: string domain = 2
      */
     domain: string;
+    /**
+     * @generated from protobuf field: string reason = 3
+     */
+    reason: string;
+}
+/**
+ * @generated from protobuf message grpc.AdminStaffMember
+ */
+export interface AdminStaffMember {
+    /**
+     * @generated from protobuf field: string membership_id = 1
+     */
+    membershipId: string;
+    /**
+     * @generated from protobuf field: string name = 2
+     */
+    name: string;
+    /**
+     * @generated from protobuf field: string email = 3
+     */
+    email: string;
+    /**
+     * @generated from protobuf field: grpc.MembershipRole role = 4
+     */
+    role: MembershipRole;
+    /**
+     * @generated from protobuf field: grpc.MembershipStatus status = 5
+     */
+    status: MembershipStatus;
+}
+/**
+ * @generated from protobuf message grpc.MemberChangeRequest
+ */
+export interface MemberChangeRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+    /**
+     * @generated from protobuf field: string membership_id = 2
+     */
+    membershipId: string;
+    /**
+     * @generated from protobuf field: string reason = 3
+     */
+    reason: string;
+}
+/**
+ * @generated from protobuf message grpc.InviteStaffByEmailRequest
+ */
+export interface InviteStaffByEmailRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+    /**
+     * @generated from protobuf field: string email = 2
+     */
+    email: string;
+    /**
+     * @generated from protobuf field: grpc.MembershipRole role = 3
+     */
+    role: MembershipRole;
+    /**
+     * @generated from protobuf field: string reason = 4
+     */
+    reason: string;
+}
+/**
+ * @generated from protobuf message grpc.ChangeOwnerRequest
+ */
+export interface ChangeOwnerRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+    /**
+     * @generated from protobuf field: string email = 2
+     */
+    email: string;
     /**
      * @generated from protobuf field: string reason = 3
      */
@@ -8435,12 +8519,14 @@ class AdminClinicDetail$Type extends MessageType<AdminClinicDetail> {
             { no: 5, name: "clinic_activity", kind: "message", T: () => ActivityTotals },
             { no: 6, name: "network_activity", kind: "message", T: () => ActivityTotals },
             { no: 7, name: "subscription", kind: "message", T: () => NetworkSubscriptionInfo },
-            { no: 8, name: "suspension", kind: "message", T: () => ClinicSuspensionInfo }
+            { no: 8, name: "suspension", kind: "message", T: () => ClinicSuspensionInfo },
+            { no: 9, name: "staff", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => AdminStaffMember }
         ]);
     }
     create(value?: PartialMessage<AdminClinicDetail>): AdminClinicDetail {
         const message = globalThis.Object.create((this.messagePrototype!));
         message.missingFields = [];
+        message.staff = [];
         if (value !== undefined)
             reflectionMergePartial<AdminClinicDetail>(this, message, value);
         return message;
@@ -8477,6 +8563,9 @@ class AdminClinicDetail$Type extends MessageType<AdminClinicDetail> {
                     break;
                 case /* grpc.ClinicSuspensionInfo suspension */ 8:
                     message.suspension = ClinicSuspensionInfo.internalBinaryRead(reader, reader.uint32(), options, message.suspension);
+                    break;
+                case /* repeated grpc.AdminStaffMember staff */ 9:
+                    message.staff.push(AdminStaffMember.internalBinaryRead(reader, reader.uint32(), options));
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -8518,6 +8607,9 @@ class AdminClinicDetail$Type extends MessageType<AdminClinicDetail> {
         /* grpc.ClinicSuspensionInfo suspension = 8; */
         if (message.suspension)
             ClinicSuspensionInfo.internalBinaryWrite(message.suspension, writer.tag(8, WireType.LengthDelimited).fork(), options).join();
+        /* repeated grpc.AdminStaffMember staff = 9; */
+        for (let i = 0; i < message.staff.length; i++)
+            AdminStaffMember.internalBinaryWrite(message.staff[i], writer.tag(9, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -8707,6 +8799,282 @@ class SetClinicDomainRequest$Type extends MessageType<SetClinicDomainRequest> {
  * @generated MessageType for protobuf message grpc.SetClinicDomainRequest
  */
 export const SetClinicDomainRequest = new SetClinicDomainRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class AdminStaffMember$Type extends MessageType<AdminStaffMember> {
+    constructor() {
+        super("grpc.AdminStaffMember", [
+            { no: 1, name: "membership_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "email", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "role", kind: "enum", T: () => ["grpc.MembershipRole", MembershipRole, "MEMBERSHIP_ROLE_"] },
+            { no: 5, name: "status", kind: "enum", T: () => ["grpc.MembershipStatus", MembershipStatus, "MEMBERSHIP_STATUS_"] }
+        ]);
+    }
+    create(value?: PartialMessage<AdminStaffMember>): AdminStaffMember {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.membershipId = "";
+        message.name = "";
+        message.email = "";
+        message.role = 0;
+        message.status = 0;
+        if (value !== undefined)
+            reflectionMergePartial<AdminStaffMember>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: AdminStaffMember): AdminStaffMember {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string membership_id */ 1:
+                    message.membershipId = reader.string();
+                    break;
+                case /* string name */ 2:
+                    message.name = reader.string();
+                    break;
+                case /* string email */ 3:
+                    message.email = reader.string();
+                    break;
+                case /* grpc.MembershipRole role */ 4:
+                    message.role = reader.int32();
+                    break;
+                case /* grpc.MembershipStatus status */ 5:
+                    message.status = reader.int32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: AdminStaffMember, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string membership_id = 1; */
+        if (message.membershipId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.membershipId);
+        /* string name = 2; */
+        if (message.name !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.name);
+        /* string email = 3; */
+        if (message.email !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.email);
+        /* grpc.MembershipRole role = 4; */
+        if (message.role !== 0)
+            writer.tag(4, WireType.Varint).int32(message.role);
+        /* grpc.MembershipStatus status = 5; */
+        if (message.status !== 0)
+            writer.tag(5, WireType.Varint).int32(message.status);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.AdminStaffMember
+ */
+export const AdminStaffMember = new AdminStaffMember$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class MemberChangeRequest$Type extends MessageType<MemberChangeRequest> {
+    constructor() {
+        super("grpc.MemberChangeRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "membership_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "reason", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<MemberChangeRequest>): MemberChangeRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        message.membershipId = "";
+        message.reason = "";
+        if (value !== undefined)
+            reflectionMergePartial<MemberChangeRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: MemberChangeRequest): MemberChangeRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                case /* string membership_id */ 2:
+                    message.membershipId = reader.string();
+                    break;
+                case /* string reason */ 3:
+                    message.reason = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: MemberChangeRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        /* string membership_id = 2; */
+        if (message.membershipId !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.membershipId);
+        /* string reason = 3; */
+        if (message.reason !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.reason);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.MemberChangeRequest
+ */
+export const MemberChangeRequest = new MemberChangeRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class InviteStaffByEmailRequest$Type extends MessageType<InviteStaffByEmailRequest> {
+    constructor() {
+        super("grpc.InviteStaffByEmailRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "email", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "role", kind: "enum", T: () => ["grpc.MembershipRole", MembershipRole, "MEMBERSHIP_ROLE_"] },
+            { no: 4, name: "reason", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<InviteStaffByEmailRequest>): InviteStaffByEmailRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        message.email = "";
+        message.role = 0;
+        message.reason = "";
+        if (value !== undefined)
+            reflectionMergePartial<InviteStaffByEmailRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: InviteStaffByEmailRequest): InviteStaffByEmailRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                case /* string email */ 2:
+                    message.email = reader.string();
+                    break;
+                case /* grpc.MembershipRole role */ 3:
+                    message.role = reader.int32();
+                    break;
+                case /* string reason */ 4:
+                    message.reason = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: InviteStaffByEmailRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        /* string email = 2; */
+        if (message.email !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.email);
+        /* grpc.MembershipRole role = 3; */
+        if (message.role !== 0)
+            writer.tag(3, WireType.Varint).int32(message.role);
+        /* string reason = 4; */
+        if (message.reason !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.reason);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.InviteStaffByEmailRequest
+ */
+export const InviteStaffByEmailRequest = new InviteStaffByEmailRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ChangeOwnerRequest$Type extends MessageType<ChangeOwnerRequest> {
+    constructor() {
+        super("grpc.ChangeOwnerRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "email", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "reason", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<ChangeOwnerRequest>): ChangeOwnerRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        message.email = "";
+        message.reason = "";
+        if (value !== undefined)
+            reflectionMergePartial<ChangeOwnerRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ChangeOwnerRequest): ChangeOwnerRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                case /* string email */ 2:
+                    message.email = reader.string();
+                    break;
+                case /* string reason */ 3:
+                    message.reason = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: ChangeOwnerRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        /* string email = 2; */
+        if (message.email !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.email);
+        /* string reason = 3; */
+        if (message.reason !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.reason);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.ChangeOwnerRequest
+ */
+export const ChangeOwnerRequest = new ChangeOwnerRequest$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class NetworkSubscriptionInfo$Type extends MessageType<NetworkSubscriptionInfo> {
     constructor() {
@@ -9158,6 +9526,10 @@ export const PlatformAdminApi = new ServiceType("grpc.PlatformAdminApi", [
     { name: "SuspendClinic", options: {}, I: ClinicChangeRequest, O: AdminClinicDetail },
     { name: "ReactivateClinic", options: {}, I: ClinicChangeRequest, O: AdminClinicDetail },
     { name: "SetClinicDomain", options: {}, I: SetClinicDomainRequest, O: AdminClinicDetail },
+    { name: "BlockMember", options: {}, I: MemberChangeRequest, O: AdminClinicDetail },
+    { name: "UnblockMember", options: {}, I: MemberChangeRequest, O: AdminClinicDetail },
+    { name: "InviteMember", options: {}, I: InviteStaffByEmailRequest, O: AdminClinicDetail },
+    { name: "ChangeOwner", options: {}, I: ChangeOwnerRequest, O: AdminClinicDetail },
     { name: "ChangePlan", options: {}, I: ChangePlanRequest, O: NetworkSubscriptionInfo },
     { name: "RegisterPayment", options: {}, I: RegisterPaymentRequest, O: NetworkSubscriptionInfo },
     { name: "VoidPayment", options: {}, I: VoidPaymentRequest, O: NetworkSubscriptionInfo }

@@ -33,6 +33,24 @@ pub enum PlatformError {
     NotSuspended,
     #[error("Alguien cambió la clínica mientras tanto. Vuelve a cargarla")]
     Conflict,
+    #[error("Esa persona no es parte del personal de la clínica")]
+    MemberNotFound,
+    #[error(
+        "No hay una cuenta con ese correo en la red de la clínica. Debe registrarse primero con el enlace de la clínica"
+    )]
+    AccountNotFound,
+    #[error(
+        "Solo se puede bloquear a quien está activo o pendiente, y desbloquear a quien está bloqueado"
+    )]
+    MemberNotBlockable,
+    #[error("No se puede bloquear al único dueño activo: primero cambia el dueño")]
+    LastOwner,
+    #[error("Esa persona ya tiene ese rol en la clínica")]
+    AlreadyMember,
+    #[error("Esa persona ya es el dueño de la clínica")]
+    AlreadyOwner,
+    #[error("Solo se puede invitar como médico, administrador o recepcionista")]
+    InvalidRole,
     #[error(transparent)]
     Unknown(#[from] ClickCareError),
 }

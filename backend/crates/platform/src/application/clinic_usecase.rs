@@ -2,11 +2,11 @@
 
 use crate::application::integration::ClinicAdministration;
 use crate::domain::audit::operation;
-use crate::domain::clinic::{Clinic, ClinicDetail, ClinicSearch, normalize_domain};
+use crate::domain::clinic::{Clinic, ClinicDetail, ClinicSearch, StaffMember, normalize_domain};
 use crate::domain::error::PlatformError;
 use crate::domain::operator::Operator;
 use crate::domain::repository::AuditLog;
-use app_core::domain::access::ClinicStatus;
+use app_core::domain::access::{ClinicStatus, MembershipRole, MembershipStatus};
 use app_core::domain::audit::{AuditActor, AuditEvent};
 use std::sync::Arc;
 use uuid::Uuid;
@@ -37,6 +37,7 @@ impl ClinicUseCases {
         let clinic = self.clinic(id).await?;
         let owner = self.clinics.owner(&clinic).await?;
         let activity = self.clinics.activity(&clinic, now).await?;
+        let staff = self.clinics.staff(&clinic).await?;
         self.audit_log
             .record(&event(operator, operation::CLINIC_VIEWED, &clinic))
             .await?;
@@ -44,6 +45,7 @@ impl ClinicUseCases {
             clinic,
             owner,
             activity,
+            staff,
         })
     }
 
@@ -109,11 +111,140 @@ impl ClinicUseCases {
             .await
     }
 
+    /// Quita o devuelve el acceso de una persona a esta clínica; su cuenta no cambia.
+    pub async fn set_member_blocked(
+        &self,
+        operator: &Operator,
+        id: &Uuid,
+        membership_id: &Uuid,
+        blocked: bool,
+        reason: &str,
+    ) -> Result<(), PlatformError> {
+        let reason = required_reason(reason)?;
+        let clinic = self.clinic(id).await?;
+        let staff = self.clinics.staff(&clinic).await?;
+        let member = staff
+            .iter()
+            .find(|member| member.membership_id == *membership_id)
+            .ok_or(PlatformError::MemberNotFound)?;
+        let status = if blocked {
+            if !matches!(
+                member.status,
+                MembershipStatus::Active | MembershipStatus::Pending
+            ) {
+                return Err(PlatformError::MemberNotBlockable);
+            }
+            let other_owner = staff.iter().any(|other| {
+                other.membership_id != member.membership_id
+                    && other.role == MembershipRole::Owner
+                    && other.status == MembershipStatus::Active
+            });
+            if member.role == MembershipRole::Owner && !other_owner {
+                return Err(PlatformError::LastOwner);
+            }
+            MembershipStatus::Suspended
+        } else {
+            if member.status != MembershipStatus::Suspended {
+                return Err(PlatformError::MemberNotBlockable);
+            }
+            unblocked_status(member)
+        };
+        let operation = if blocked {
+            operation::MEMBER_BLOCKED
+        } else {
+            operation::MEMBER_UNBLOCKED
+        };
+        let mut event = event(operator, operation, &clinic)
+            .with_before("member_status", member.status.code())
+            .with_after("member_status", status.code())
+            .with_after("member", member.email.clone())
+            .with_after("role", member.role.code());
+        event.reason = Some(reason);
+        self.clinics
+            .set_membership_status(&clinic, member, status, &event)
+            .await
+    }
+
+    /// Invita a una cuenta de la red; la persona acepta desde «Mis clínicas».
+    pub async fn invite_member(
+        &self,
+        operator: &Operator,
+        id: &Uuid,
+        email: &str,
+        role: MembershipRole,
+        reason: &str,
+    ) -> Result<(), PlatformError> {
+        let reason = required_reason(reason)?;
+        if role == MembershipRole::Owner {
+            return Err(PlatformError::InvalidRole);
+        }
+        let clinic = self.clinic(id).await?;
+        let user_id = self.account(&clinic, email).await?;
+        if self
+            .clinics
+            .staff(&clinic)
+            .await?
+            .iter()
+            .any(|member| member.user_id == user_id && member.role == role)
+        {
+            return Err(PlatformError::AlreadyMember);
+        }
+        let mut event = event(operator, operation::MEMBER_INVITED, &clinic)
+            .with_after("member", email.trim())
+            .with_after("role", role.code());
+        event.reason = Some(reason);
+        self.clinics
+            .invite_member(&clinic, &user_id, role, &event)
+            .await
+    }
+
+    pub async fn transfer_ownership(
+        &self,
+        operator: &Operator,
+        id: &Uuid,
+        email: &str,
+        reason: &str,
+    ) -> Result<(), PlatformError> {
+        let reason = required_reason(reason)?;
+        let clinic = self.clinic(id).await?;
+        let new_owner = self.account(&clinic, email).await?;
+        if new_owner == clinic.owner_user_id {
+            return Err(PlatformError::AlreadyOwner);
+        }
+        let previous = self.clinics.owner(&clinic).await?;
+        let mut event = event(operator, operation::OWNER_CHANGED, &clinic)
+            .with_before(
+                "owner",
+                previous.map(|owner| owner.email).unwrap_or_default(),
+            )
+            .with_after("owner", email.trim());
+        event.reason = Some(reason);
+        self.clinics
+            .transfer_ownership(&clinic, &new_owner, &event)
+            .await
+    }
+
+    async fn account(&self, clinic: &Clinic, email: &str) -> Result<Uuid, PlatformError> {
+        self.clinics
+            .account_by_email(clinic, email.trim())
+            .await?
+            .ok_or(PlatformError::AccountNotFound)
+    }
+
     async fn clinic(&self, id: &Uuid) -> Result<Clinic, PlatformError> {
         self.clinics
             .find(id)
             .await?
             .ok_or(PlatformError::ClinicNotFound)
+    }
+}
+
+/// Un médico sin colegiatura confirmada o sin activación vuelve a pendiente; los demás,
+/// a activos.
+fn unblocked_status(member: &StaffMember) -> MembershipStatus {
+    match member.role {
+        MembershipRole::Practitioner if !member.ready_to_practice => MembershipStatus::Pending,
+        _ => MembershipStatus::Active,
     }
 }
 

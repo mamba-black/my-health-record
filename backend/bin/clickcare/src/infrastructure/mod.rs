@@ -18,12 +18,12 @@ use crate::infrastructure::grpc::subdomain_resolver::SubdomainResolver;
 use crate::infrastructure::grpc::user_api_impl::UserApiImpl;
 use crate::infrastructure::grpc::user_api_server::UserApiServer;
 use crate::infrastructure::scheduling as scheduling_adapters;
-use administration::infrastructure::config as administration_di;
-use apalis_board::axum::framework::{ApiBuilder, RegisterRoute};
-use app_core::domain::error::ClickCareError;
 use ::platform::application::integration::ClinicAdministration;
 use ::platform::domain::error::PlatformError;
 use ::platform::infrastructure::config::PlatformConfig;
+use administration::infrastructure::config as administration_di;
+use apalis_board::axum::framework::{ApiBuilder, RegisterRoute};
+use app_core::domain::error::ClickCareError;
 use std::sync::Arc;
 use tonic_web::GrpcWebLayer;
 use tracing::info;
@@ -76,7 +76,9 @@ pub async fn start_server(
     let services = build_services(
         database_url,
         user::infrastructure::config::DIOverrides::default(),
-    ).await?; let administration = services.administration;
+    )
+    .await?;
+    let administration = services.administration;
     let authenticator = services.authenticator;
     let patient_service_server =
         PatientApiServer::with_interceptor(services.patient_api, authenticator.interceptor());
@@ -104,8 +106,7 @@ pub async fn start_server(
         .add_service(reflection_server_v1);
     match platform_config {
         Some(config) => {
-            let platform =
-                build_platform(&platform_url, &config, services.platform_ports).await?;
+            let platform = build_platform(&platform_url, &config, services.platform_ports).await?;
             routes = routes
                 .add_service(PlatformAuthApiServer::new(platform.auth_api))
                 .add_service(PlatformAdminApiServer::new(platform.admin_api));
@@ -342,6 +343,7 @@ pub async fn build_services(
         clinics: Arc::new(platform::ClinicAdministrationAdapter {
             clinics: Arc::clone(&administration.clinic_operations),
             users: Arc::clone(&user_di.user_repository),
+            memberships: Arc::clone(&administration.state.membership_repository),
             usage,
         }),
     };

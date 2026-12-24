@@ -6,6 +6,7 @@ import type {
   AdminClinicDetail,
   AuditEventInfo,
   ChangePlanRequest,
+  MembershipRole,
   NetworkSubscriptionInfo,
   RegisterPaymentRequest,
 } from "../grpc/generated/api";
@@ -67,6 +68,19 @@ export const platformApi = {
     reason: string,
   ): Promise<AdminClinicDetail> =>
     call((options) => adminClient.setClinicDomain({ organizationId, domain, reason }, options)),
+  blockMember: (organizationId: string, membershipId: string, reason: string): Promise<AdminClinicDetail> =>
+    call((options) => adminClient.blockMember({ organizationId, membershipId, reason }, options)),
+  unblockMember: (organizationId: string, membershipId: string, reason: string): Promise<AdminClinicDetail> =>
+    call((options) => adminClient.unblockMember({ organizationId, membershipId, reason }, options)),
+  inviteMember: (
+    organizationId: string,
+    email: string,
+    role: MembershipRole,
+    reason: string,
+  ): Promise<AdminClinicDetail> =>
+    call((options) => adminClient.inviteMember({ organizationId, email, role, reason }, options)),
+  changeOwner: (organizationId: string, email: string, reason: string): Promise<AdminClinicDetail> =>
+    call((options) => adminClient.changeOwner({ organizationId, email, reason }, options)),
   changePlan: (request: ChangePlanRequest): Promise<NetworkSubscriptionInfo> =>
     call((options) => adminClient.changePlan(request, options)),
   registerPayment: (request: RegisterPaymentRequest): Promise<NetworkSubscriptionInfo> =>

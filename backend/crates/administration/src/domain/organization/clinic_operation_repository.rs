@@ -1,5 +1,5 @@
 use crate::domain::organization::Organization;
-use app_core::domain::access::ClinicStatus;
+use app_core::domain::access::{ClinicStatus, MembershipRole, MembershipStatus};
 use app_core::domain::audit::AuditEvent;
 use app_core::domain::error::ClickCareError;
 use async_trait::async_trait;
@@ -85,6 +85,35 @@ pub trait ClinicOperationRepository: Send + Sync {
         id: &Uuid,
         current: Option<&str>,
         domain: Option<&str>,
+        event: &AuditEvent,
+    ) -> Result<(), ClinicOperationError>;
+
+    /// Cambia el estado de una membresía de la clínica, que estaba en `current`.
+    async fn set_membership_status(
+        &self,
+        id: &Uuid,
+        membership_id: &Uuid,
+        current: MembershipStatus,
+        status: MembershipStatus,
+        event: &AuditEvent,
+    ) -> Result<(), ClinicOperationError>;
+
+    /// Invita a una cuenta de la red a la clínica.
+    async fn invite_member(
+        &self,
+        id: &Uuid,
+        user_id: &Uuid,
+        role: MembershipRole,
+        event: &AuditEvent,
+    ) -> Result<(), ClinicOperationError>;
+
+    /// Pasa la clínica de `current_owner` a `new_owner`. El anterior pierde su membresía
+    /// de dueño; la red cambia de dueño si no le queda otra clínica a su nombre.
+    async fn transfer_ownership(
+        &self,
+        id: &Uuid,
+        current_owner: &Uuid,
+        new_owner: &Uuid,
         event: &AuditEvent,
     ) -> Result<(), ClinicOperationError>;
 }

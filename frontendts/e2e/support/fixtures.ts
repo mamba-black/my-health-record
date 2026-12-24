@@ -36,6 +36,7 @@ export const seedAdminClinic = (): {
   name: string;
   taxId: string;
   ownerEmail: string;
+  memberEmail: string;
 } => JSON.parse(runDbScript("e2e/support/seed-admin-clinic.ts"));
 
 /** Cita de este momento del médico (ver `e2e/support/seed-appointment.ts`). */

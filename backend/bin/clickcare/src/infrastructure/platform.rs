@@ -1,18 +1,20 @@
 //! Adaptador del puerto de clínicas de `platform` sobre `administration`, `user` y
 //! `scheduling`. Solo entrega datos de la clínica, su dueño y totales.
 
+use administration::domain::membership::membership_repository::MembershipRepository;
 use administration::domain::organization::clinic_operation_repository::{
     ClinicOperationError, ClinicOperationRepository, OperatedClinic,
 };
 use app_core::domain::access::{
-    ClinicStatus, FieldSubject, ProtectedAction, required_fields, spec_of,
+    ClinicStatus, FieldSubject, MembershipRole, MembershipStatus, ProtectedAction, required_fields,
+    spec_of,
 };
 use app_core::domain::audit::AuditEvent;
 use app_core::domain::error::ClickCareError;
 use async_trait::async_trait;
 use platform::application::integration::ClinicAdministration;
 use platform::domain::clinic::{
-    Activity, Clinic, ClinicActivity, ClinicOwner, ClinicSearch, Suspension,
+    Activity, Clinic, ClinicActivity, ClinicOwner, ClinicSearch, StaffMember, Suspension,
 };
 use platform::domain::error::PlatformError;
 use scheduling::domain::repository::AppointmentUsage;
@@ -24,6 +26,7 @@ use uuid::Uuid;
 pub struct ClinicAdministrationAdapter {
     pub clinics: Arc<dyn ClinicOperationRepository>,
     pub users: Arc<dyn UserRepository>,
+    pub memberships: Arc<dyn MembershipRepository>,
     pub usage: Arc<dyn AppointmentUsage>,
 }
 
@@ -180,6 +183,93 @@ impl ClinicAdministration for ClinicAdministrationAdapter {
     ) -> Result<(), PlatformError> {
         self.clinics
             .set_custom_domain(&clinic.id, clinic.custom_domain.as_deref(), domain, event)
+            .await
+            .map_err(operation_error)
+    }
+
+    async fn staff(&self, clinic: &Clinic) -> Result<Vec<StaffMember>, PlatformError> {
+        let memberships = self
+            .memberships
+            .find_by_organization(&clinic.id)
+            .await
+            .map_err(unknown)?;
+        let mut staff = Vec::with_capacity(memberships.len());
+        for membership in memberships {
+            let Some(user) = self
+                .users
+                .find_user_by_id(&membership.user_id)
+                .await
+                .map_err(unknown)?
+            else {
+                continue;
+            };
+            staff.push(StaffMember {
+                membership_id: membership.id,
+                user_id: membership.user_id,
+                name: user.person.name().text().clone(),
+                email: user.email(),
+                role: membership.role,
+                status: membership.status,
+                ready_to_practice: membership.license_confirmed && membership.activation_requested,
+            });
+        }
+        staff.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(staff)
+    }
+
+    async fn account_by_email(
+        &self,
+        clinic: &Clinic,
+        email: &str,
+    ) -> Result<Option<Uuid>, PlatformError> {
+        Ok(self
+            .users
+            .find_user_by_email(&clinic.network_id, email)
+            .await
+            .map_err(unknown)?
+            .map(|user| user.id))
+    }
+
+    async fn set_membership_status(
+        &self,
+        clinic: &Clinic,
+        member: &StaffMember,
+        status: MembershipStatus,
+        event: &AuditEvent,
+    ) -> Result<(), PlatformError> {
+        self.clinics
+            .set_membership_status(
+                &clinic.id,
+                &member.membership_id,
+                member.status,
+                status,
+                event,
+            )
+            .await
+            .map_err(operation_error)
+    }
+
+    async fn invite_member(
+        &self,
+        clinic: &Clinic,
+        user_id: &Uuid,
+        role: MembershipRole,
+        event: &AuditEvent,
+    ) -> Result<(), PlatformError> {
+        self.clinics
+            .invite_member(&clinic.id, user_id, role, event)
+            .await
+            .map_err(operation_error)
+    }
+
+    async fn transfer_ownership(
+        &self,
+        clinic: &Clinic,
+        new_owner: &Uuid,
+        event: &AuditEvent,
+    ) -> Result<(), PlatformError> {
+        self.clinics
+            .transfer_ownership(&clinic.id, &clinic.owner_user_id, new_owner, event)
             .await
             .map_err(operation_error)
     }

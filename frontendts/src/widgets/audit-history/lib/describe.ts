@@ -7,6 +7,10 @@ const OPERATIONS: Record<string, string> = {
   CLINIC_SUSPENDED: "Suspendió la clínica",
   CLINIC_REACTIVATED: "Reactivó la clínica",
   CLINIC_DOMAIN_CHANGED: "Cambió el dominio",
+  MEMBER_BLOCKED: "Bloqueó a una persona",
+  MEMBER_UNBLOCKED: "Desbloqueó a una persona",
+  MEMBER_INVITED: "Invitó a una persona",
+  OWNER_CHANGED: "Cambió el dueño",
   PLAN_CHANGED: "Cambió el plan",
   PAYMENT_REGISTERED: "Registró un pago",
   PAYMENT_VOIDED: "Anuló un pago",
@@ -15,6 +19,10 @@ const OPERATIONS: Record<string, string> = {
 const FIELDS: Record<string, string> = {
   status: "Estado",
   domain: "Dominio",
+  owner: "Dueño",
+  member: "Persona",
+  role: "Rol",
+  member_status: "Acceso",
   plan: "Plan",
   contracted_practitioners: "Médicos contratados",
   courtesy_through: "Cortesía hasta",
@@ -38,8 +46,14 @@ const CODES: Record<string, string> = {
   PLIN: "Plin",
   CASH: "Efectivo",
   OTHER: "Otro",
+  OWNER: "Dueño",
+  ADMIN: "Administrador",
+  PRACTITIONER: "Médico",
+  RECEPTIONIST: "Recepción",
+  PENDING: "Pendiente",
+  INVITED: "Invitado",
 };
-const CODED_FIELDS = new Set(["status", "plan", "method"]);
+const CODED_FIELDS = new Set(["status", "plan", "method", "role", "member_status"]);
 
 function valueText(field: string, value: string | undefined): string {
   if (!value) return "ninguno";
