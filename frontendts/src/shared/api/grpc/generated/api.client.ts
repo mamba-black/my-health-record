@@ -42,6 +42,22 @@ import type { ClinicSummary } from "./api";
 import type { UpdateClinicSetupRequest } from "./api";
 import type { CreateClinicResponse } from "./api";
 import type { CreateClinicRequest } from "./api";
+import { PlatformAdminApi } from "./api";
+import type { VoidPaymentRequest } from "./api";
+import type { RegisterPaymentRequest } from "./api";
+import type { NetworkSubscriptionInfo } from "./api";
+import type { ChangePlanRequest } from "./api";
+import type { SetClinicDomainRequest } from "./api";
+import type { ClinicChangeRequest } from "./api";
+import type { AdminClinicDetail } from "./api";
+import type { AdminClinicRequest } from "./api";
+import type { AdminClinics } from "./api";
+import type { SearchClinicsRequest } from "./api";
+import type { AuditEvents } from "./api";
+import type { ListAuditEventsRequest } from "./api";
+import { PlatformAuthApi } from "./api";
+import type { OperatorSession } from "./api";
+import type { OperatorSignInRequest } from "./api";
 import { UserApi } from "./api";
 import type { ProfileRequirements } from "./api";
 import type { GetProfileRequirementsRequest } from "./api";
@@ -248,6 +264,190 @@ export class UserApiClient implements IUserApiClient, ServiceInfo {
     getProfileRequirements(input: GetProfileRequirementsRequest, options?: RpcOptions): UnaryCall<GetProfileRequirementsRequest, ProfileRequirements> {
         const method = this.methods[4], opt = this._transport.mergeOptions(options);
         return stackIntercept<GetProfileRequirementsRequest, ProfileRequirements>("unary", this._transport, method, opt, input);
+    }
+}
+/**
+ * / Ingreso de los operadores de la plataforma ClickCare. Sus sesiones no sirven en las
+ * / demás APIs, ni las de ellas aquí.
+ *
+ * @generated from protobuf service grpc.PlatformAuthApi
+ */
+export interface IPlatformAuthApiClient {
+    /**
+     * / Ingresa con Google y un código temporal. La sesión no se renueva.
+     *
+     * @generated from protobuf rpc: SignIn
+     */
+    signIn(input: OperatorSignInRequest, options?: RpcOptions): UnaryCall<OperatorSignInRequest, OperatorSession>;
+}
+/**
+ * / Ingreso de los operadores de la plataforma ClickCare. Sus sesiones no sirven en las
+ * / demás APIs, ni las de ellas aquí.
+ *
+ * @generated from protobuf service grpc.PlatformAuthApi
+ */
+export class PlatformAuthApiClient implements IPlatformAuthApiClient, ServiceInfo {
+    typeName = PlatformAuthApi.typeName;
+    methods = PlatformAuthApi.methods;
+    options = PlatformAuthApi.options;
+    constructor(private readonly _transport: RpcTransport) {
+    }
+    /**
+     * / Ingresa con Google y un código temporal. La sesión no se renueva.
+     *
+     * @generated from protobuf rpc: SignIn
+     */
+    signIn(input: OperatorSignInRequest, options?: RpcOptions): UnaryCall<OperatorSignInRequest, OperatorSession> {
+        const method = this.methods[0], opt = this._transport.mergeOptions(options);
+        return stackIntercept<OperatorSignInRequest, OperatorSession>("unary", this._transport, method, opt, input);
+    }
+}
+/**
+ * / Operación de la plataforma. Exige sesión de operador y nunca devuelve datos de
+ * / pacientes. Cada llamada queda en el registro de auditoría.
+ *
+ * @generated from protobuf service grpc.PlatformAdminApi
+ */
+export interface IPlatformAdminApiClient {
+    /**
+     * / Registro de auditoría, del evento más reciente al más antiguo.
+     *
+     * @generated from protobuf rpc: ListAuditEvents
+     */
+    listAuditEvents(input: ListAuditEventsRequest, options?: RpcOptions): UnaryCall<ListAuditEventsRequest, AuditEvents>;
+    /**
+     * / Clínicas de todas las redes, de la más reciente a la más antigua.
+     *
+     * @generated from protobuf rpc: SearchClinics
+     */
+    searchClinics(input: SearchClinicsRequest, options?: RpcOptions): UnaryCall<SearchClinicsRequest, AdminClinics>;
+    /**
+     * @generated from protobuf rpc: GetClinic
+     */
+    getClinic(input: AdminClinicRequest, options?: RpcOptions): UnaryCall<AdminClinicRequest, AdminClinicDetail>;
+    /**
+     * / Suspende una clínica. Es independiente de la etapa de pago de su red.
+     *
+     * @generated from protobuf rpc: SuspendClinic
+     */
+    suspendClinic(input: ClinicChangeRequest, options?: RpcOptions): UnaryCall<ClinicChangeRequest, AdminClinicDetail>;
+    /**
+     * / Devuelve la clínica al estado que tenía antes de suspenderse.
+     *
+     * @generated from protobuf rpc: ReactivateClinic
+     */
+    reactivateClinic(input: ClinicChangeRequest, options?: RpcOptions): UnaryCall<ClinicChangeRequest, AdminClinicDetail>;
+    /**
+     * / Asigna, cambia o quita (vacío) el dominio propio de una clínica.
+     *
+     * @generated from protobuf rpc: SetClinicDomain
+     */
+    setClinicDomain(input: SetClinicDomainRequest, options?: RpcOptions): UnaryCall<SetClinicDomainRequest, AdminClinicDetail>;
+    /**
+     * / Cambia el plan y los médicos contratados de una red.
+     *
+     * @generated from protobuf rpc: ChangePlan
+     */
+    changePlan(input: ChangePlanRequest, options?: RpcOptions): UnaryCall<ChangePlanRequest, NetworkSubscriptionInfo>;
+    /**
+     * @generated from protobuf rpc: RegisterPayment
+     */
+    registerPayment(input: RegisterPaymentRequest, options?: RpcOptions): UnaryCall<RegisterPaymentRequest, NetworkSubscriptionInfo>;
+    /**
+     * / Anula un pago. Un pago nunca se edita ni se borra.
+     *
+     * @generated from protobuf rpc: VoidPayment
+     */
+    voidPayment(input: VoidPaymentRequest, options?: RpcOptions): UnaryCall<VoidPaymentRequest, NetworkSubscriptionInfo>;
+}
+/**
+ * / Operación de la plataforma. Exige sesión de operador y nunca devuelve datos de
+ * / pacientes. Cada llamada queda en el registro de auditoría.
+ *
+ * @generated from protobuf service grpc.PlatformAdminApi
+ */
+export class PlatformAdminApiClient implements IPlatformAdminApiClient, ServiceInfo {
+    typeName = PlatformAdminApi.typeName;
+    methods = PlatformAdminApi.methods;
+    options = PlatformAdminApi.options;
+    constructor(private readonly _transport: RpcTransport) {
+    }
+    /**
+     * / Registro de auditoría, del evento más reciente al más antiguo.
+     *
+     * @generated from protobuf rpc: ListAuditEvents
+     */
+    listAuditEvents(input: ListAuditEventsRequest, options?: RpcOptions): UnaryCall<ListAuditEventsRequest, AuditEvents> {
+        const method = this.methods[0], opt = this._transport.mergeOptions(options);
+        return stackIntercept<ListAuditEventsRequest, AuditEvents>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * / Clínicas de todas las redes, de la más reciente a la más antigua.
+     *
+     * @generated from protobuf rpc: SearchClinics
+     */
+    searchClinics(input: SearchClinicsRequest, options?: RpcOptions): UnaryCall<SearchClinicsRequest, AdminClinics> {
+        const method = this.methods[1], opt = this._transport.mergeOptions(options);
+        return stackIntercept<SearchClinicsRequest, AdminClinics>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * @generated from protobuf rpc: GetClinic
+     */
+    getClinic(input: AdminClinicRequest, options?: RpcOptions): UnaryCall<AdminClinicRequest, AdminClinicDetail> {
+        const method = this.methods[2], opt = this._transport.mergeOptions(options);
+        return stackIntercept<AdminClinicRequest, AdminClinicDetail>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * / Suspende una clínica. Es independiente de la etapa de pago de su red.
+     *
+     * @generated from protobuf rpc: SuspendClinic
+     */
+    suspendClinic(input: ClinicChangeRequest, options?: RpcOptions): UnaryCall<ClinicChangeRequest, AdminClinicDetail> {
+        const method = this.methods[3], opt = this._transport.mergeOptions(options);
+        return stackIntercept<ClinicChangeRequest, AdminClinicDetail>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * / Devuelve la clínica al estado que tenía antes de suspenderse.
+     *
+     * @generated from protobuf rpc: ReactivateClinic
+     */
+    reactivateClinic(input: ClinicChangeRequest, options?: RpcOptions): UnaryCall<ClinicChangeRequest, AdminClinicDetail> {
+        const method = this.methods[4], opt = this._transport.mergeOptions(options);
+        return stackIntercept<ClinicChangeRequest, AdminClinicDetail>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * / Asigna, cambia o quita (vacío) el dominio propio de una clínica.
+     *
+     * @generated from protobuf rpc: SetClinicDomain
+     */
+    setClinicDomain(input: SetClinicDomainRequest, options?: RpcOptions): UnaryCall<SetClinicDomainRequest, AdminClinicDetail> {
+        const method = this.methods[5], opt = this._transport.mergeOptions(options);
+        return stackIntercept<SetClinicDomainRequest, AdminClinicDetail>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * / Cambia el plan y los médicos contratados de una red.
+     *
+     * @generated from protobuf rpc: ChangePlan
+     */
+    changePlan(input: ChangePlanRequest, options?: RpcOptions): UnaryCall<ChangePlanRequest, NetworkSubscriptionInfo> {
+        const method = this.methods[6], opt = this._transport.mergeOptions(options);
+        return stackIntercept<ChangePlanRequest, NetworkSubscriptionInfo>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * @generated from protobuf rpc: RegisterPayment
+     */
+    registerPayment(input: RegisterPaymentRequest, options?: RpcOptions): UnaryCall<RegisterPaymentRequest, NetworkSubscriptionInfo> {
+        const method = this.methods[7], opt = this._transport.mergeOptions(options);
+        return stackIntercept<RegisterPaymentRequest, NetworkSubscriptionInfo>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * / Anula un pago. Un pago nunca se edita ni se borra.
+     *
+     * @generated from protobuf rpc: VoidPayment
+     */
+    voidPayment(input: VoidPaymentRequest, options?: RpcOptions): UnaryCall<VoidPaymentRequest, NetworkSubscriptionInfo> {
+        const method = this.methods[8], opt = this._transport.mergeOptions(options);
+        return stackIntercept<VoidPaymentRequest, NetworkSubscriptionInfo>("unary", this._transport, method, opt, input);
     }
 }
 /**

@@ -51,8 +51,10 @@ src/
 ├── app/             # Layout global, guardia de autenticación y estilos (app/ui, app/styles)
 ├── pages/           # Una página por ruta: home, login, signup, patient-search,
 │                    # patient-profile, encounter, not-found, clinic-public,
-│                    # my-appointments, my-schedule, clinic-agenda, register-patient
-├── widgets/         # navbar, patient-detail, encounter-list, encounter-detail
+│                    # my-appointments, my-schedule, clinic-agenda, register-patient,
+│                    # admin-clinics, admin-clinic-detail
+├── widgets/         # navbar, patient-detail, encounter-list, encounter-detail,
+│                    # admin-shell, audit-history
 ├── features/
 │   ├── auth/        # api/auth.api.ts (signInWithGoogle, signUpAccount), ui/
 │   ├── patient-search/  # api/, ui/
@@ -60,10 +62,14 @@ src/
 │   ├── manage-schedule/   # ScheduleEditor
 │   ├── reception/         # BookForPatientForm
 │   ├── clinic-staff/      # solicitudes de ingreso y personal
-│   └── register-patient/  # paciente sin cuenta
+│   ├── register-patient/  # paciente sin cuenta
+│   ├── operator-sign-in/  # ingreso del operador: Google y código
+│   ├── manage-clinic/     # suspender, reactivar y dominio propio
+│   └── manage-subscription/  # plan y pagos de la red
 ├── entities/
 │   ├── session/     # model/ (store de sesión)
 │   ├── patient/     # api/, model/, ui/
+│   ├── subscription/ # lib/ (etiquetas de plan y etapa, montos y fechas)
 │   ├── appointment/ # lib/ (estados y formato de fechas)
 │   └── encounter/   # model/
 └── shared/
@@ -104,6 +110,22 @@ Fuente oficial: `openspec/specs/scheduling/*` (o `openspec/changes/scheduling-ap
 * Las fechas viajan en RFC 3339 (UTC) y se muestran en la zona de la clínica con `entities/appointment` (`formatDateTime`, `formatTime`).
 * La API pública (`publicSchedulingApi`) no lleva token: sus métodos están en `PUBLIC_METHODS` de `shared/api/grpc/client.ts`.
 
+## 5.2. Panel de operadores (`/admin`)
+
+Fuente oficial: [`platform-admin-and-subscriptions`](../openspec/changes/platform-admin-and-subscriptions/design.md).
+
+| Ruta | Página | Qué hace |
+|---|---|---|
+| `/admin` | `pages/admin-clinics` | Lista y busca clínicas de todas las redes. |
+| `/admin/clinics/[id]` | `pages/admin-clinic-detail` | Datos y totales, suspensión, dominio, plan, pagos e historial de la red. |
+
+* **Sesión aparte** (`shared/api/platform`): vive solo en memoria, dura 30 minutos y no se renueva; recargar obliga a ingresar otra vez. `platformApi` usa su propio transporte: nunca lleva el token de una clínica, y `withSession` no aplica.
+* **Host de la API**: `VITE_PLATFORM_API_URL`, uno de los `PLATFORM_ALLOWED_HOSTS` del backend. Sin definir, el mismo de las clínicas. Si es otro origen que el del panel, agrégalo a `CORS_ALLOWED_ORIGINS`.
+* `AppLayout` monta `AdminShell` en estas rutas, sin la barra ni las redirecciones de las clínicas. Sin sesión de operador, `AdminShell` muestra el ingreso en la misma dirección.
+* Todo cambio que exige motivo usa `ReasonDialog` (`$shared/ui`). El registro de un pago no lo lleva.
+* Cada consulta queda auditada: la búsqueda se envía a mano, no al escribir, y el historial se pide con un botón.
+* En desarrollo, el backend necesita `PLATFORM_SESSION_SECRET` y `PLATFORM_TOTP_KEY`, y un operador creado con `clickcare operator add <correo>` (ver `backend/AGENTS.md`).
+
 ## 6. Comandos (desde `frontendts/`)
 
 ```bash
@@ -114,4 +136,4 @@ bun run build    # Build estático de producción
 bun run test:e2e # Pruebas e2e con Playwright (e2e/); levanta sus propios servidores
 ```
 
-Las pruebas e2e levantan el backend en `:50052` (con la feature `test-support`), Vite en `:5174` y un Google simulado en `:50053`, sin interferir con los servidores de desarrollo. Usan la base de `backend/.env`. La primera vez instala el navegador con `bun x playwright install chromium`.
+Las pruebas e2e levantan el backend en `:50052` (con la feature `test-support`), Vite en `:5174` y un Google simulado en `:50053`, sin interferir con los servidores de desarrollo. Usan la base de `backend/.env`; para no tocarla, define `PG_URL` con otra (`PG_URL=… bun run test:e2e`). La primera vez instala el navegador con `bun x playwright install chromium`.

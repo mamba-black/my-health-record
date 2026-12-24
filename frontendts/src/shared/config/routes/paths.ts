@@ -17,6 +17,11 @@ export const CLINIC_PUBLIC_PREFIX = resolve(`/c/`);
 export const MY_CLINICS = resolve(`/my-clinics`);
 export const ACCESS_DENIED = resolve(`/access-denied`);
 
+/** Panel de los operadores de la plataforma. */
+export const ADMIN = resolve(`/admin`);
+export const isAdminPath = (path: string) => path === ADMIN || path.startsWith(`${ADMIN}/`);
+export const adminClinicPath = (id: string) => resolve(`/admin/clinics/${id}`);
+
 export class Page {
   constructor(public path: string) {}
 }

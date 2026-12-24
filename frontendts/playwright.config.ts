@@ -3,6 +3,7 @@ import {
   BACKEND_PORT,
   E2E_GOOGLE_CLIENT_ID,
   FAKE_GOOGLE_URL,
+  PLATFORM_ENV,
 } from "./e2e/support/config";
 
 const baseURL = "http://localhost:5174";
@@ -41,6 +42,7 @@ export default defineConfig({
         CORS_ALLOWED_ORIGINS: baseURL,
         GOOGLE_JWKS_URL: `${FAKE_GOOGLE_URL}/certs`,
         PUBLIC_GOOGLE_CLIENT_ID: E2E_GOOGLE_CLIENT_ID,
+        ...PLATFORM_ENV,
         // En `debug` el backend imprime credenciales.
         RUST_LOG: "info",
       },

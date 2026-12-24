@@ -17,6 +17,7 @@ import {
   CLINIC_PUBLIC_PREFIX,
   COMPLETE_PROFILE,
   HISTORY,
+  isAdminPath,
   LOGIN,
   MY_APPOINTMENTS,
   Page,
@@ -27,15 +28,18 @@ import {
   SIGNUP,
 } from "$shared/config";
 import { log } from "$shared/lib";
+import { AdminShell } from "$widgets/admin-shell";
 import { Navbar } from "$widgets/navbar";
 import { PatientShell } from "$widgets/patient-shell";
 
 let { children }: { children: Snippet } = $props();
 
 const PUBLIC_ROUTES = [ROOT, LOGIN, SIGNUP, CALLBACK];
+// El panel de operadores tiene su propia sesión y su propio marco.
+const isAdmin = $derived(isAdminPath(page.url.pathname));
 // La página pública de una clínica (`/c/<subdominio>`) se ve sin sesión.
 const isPublicPath = (path: string) =>
-  PUBLIC_ROUTES.some((route) => path === route) || path.startsWith(CLINIC_PUBLIC_PREFIX);
+  PUBLIC_ROUTES.some((route) => path === route) || path.startsWith(CLINIC_PUBLIC_PREFIX) || isAdminPath(path);
 const isPublicRoute = $derived(isPublicPath(page.url.pathname));
 const isHome = $derived(page.url.pathname === ROOT);
 const usePatientShell = $derived(
@@ -94,7 +98,11 @@ onMount(() => {
 
 <RequirementsDialog />
 
-{#if usePatientShell}
+{#if isAdmin}
+  <AdminShell>
+    {@render children()}
+  </AdminShell>
+{:else if usePatientShell}
   <PatientShell>
     {#if !roleResolved}
       <p class="text-sm text-gray-500">Cargando...</p>

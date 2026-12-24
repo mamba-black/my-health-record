@@ -1,0 +1,80 @@
+import { GrpcWebFetchTransport } from "@protobuf-ts/grpcweb-transport";
+import type { UnaryCall } from "@protobuf-ts/runtime-rpc";
+import { grpcBaseUrl } from "../grpc/base-url";
+import type {
+  AdminClinic,
+  AdminClinicDetail,
+  AuditEventInfo,
+  ChangePlanRequest,
+  NetworkSubscriptionInfo,
+  RegisterPaymentRequest,
+} from "../grpc/generated/api";
+import { PlatformAdminApiClient, PlatformAuthApiClient } from "../grpc/generated/api.client";
+import { isUnauthenticated } from "../session";
+import { toUserApiError } from "../user/user-api";
+import { expireOperatorSession, openOperatorSession, operatorToken } from "./operator-session";
+
+// Transporte propio, sin el interceptor de las clínicas: sus credenciales no se mezclan.
+// El servidor solo atiende a operadores en los hosts de `PLATFORM_ALLOWED_HOSTS`.
+const transport = new GrpcWebFetchTransport({
+  baseUrl: import.meta.env.VITE_PLATFORM_API_URL ?? grpcBaseUrl,
+  format: "binary",
+});
+const authClient = new PlatformAuthApiClient(transport);
+const adminClient = new PlatformAdminApiClient(transport);
+
+type Meta = { meta: { authorization: string } };
+
+/** Llama con la sesión del operador. Si el servidor ya no la acepta, la cierra. */
+async function call<T extends object>(
+  run: (options: Meta) => UnaryCall<object, T>,
+): Promise<T> {
+  const token = operatorToken();
+  try {
+    return (await run({ meta: { authorization: `Bearer ${token ?? ""}` } })).response;
+  } catch (error) {
+    // Una respuesta tardía de una sesión anterior no cierra la actual.
+    if (isUnauthenticated(error) && token === operatorToken()) expireOperatorSession();
+    throw toUserApiError(error);
+  }
+}
+
+/** Filas por página del listado y de la auditoría. */
+export const ADMIN_PAGE_SIZE = 25;
+
+export const platformApi = {
+  /** Abre la sesión del operador. El código de seis dígitos sirve una sola vez. */
+  async signIn(idToken: string, totpCode: string): Promise<void> {
+    try {
+      openOperatorSession((await authClient.signIn({ idToken, totpCode })).response);
+    } catch (error) {
+      throw toUserApiError(error);
+    }
+  },
+  searchClinics: async (text: string, beforeId?: string): Promise<AdminClinic[]> =>
+    (await call((options) => adminClient.searchClinics({ text, beforeId, limit: ADMIN_PAGE_SIZE }, options)))
+      .clinics,
+  getClinic: (organizationId: string): Promise<AdminClinicDetail> =>
+    call((options) => adminClient.getClinic({ organizationId }, options)),
+  suspendClinic: (organizationId: string, reason: string): Promise<AdminClinicDetail> =>
+    call((options) => adminClient.suspendClinic({ organizationId, reason }, options)),
+  reactivateClinic: (organizationId: string, reason: string): Promise<AdminClinicDetail> =>
+    call((options) => adminClient.reactivateClinic({ organizationId, reason }, options)),
+  /** Con `domain` vacío, quita el dominio propio. */
+  setClinicDomain: (
+    organizationId: string,
+    domain: string,
+    reason: string,
+  ): Promise<AdminClinicDetail> =>
+    call((options) => adminClient.setClinicDomain({ organizationId, domain, reason }, options)),
+  changePlan: (request: ChangePlanRequest): Promise<NetworkSubscriptionInfo> =>
+    call((options) => adminClient.changePlan(request, options)),
+  registerPayment: (request: RegisterPaymentRequest): Promise<NetworkSubscriptionInfo> =>
+    call((options) => adminClient.registerPayment(request, options)),
+  voidPayment: (paymentId: string, reason: string): Promise<NetworkSubscriptionInfo> =>
+    call((options) => adminClient.voidPayment({ paymentId, reason }, options)),
+  /** Historial de una red, del más reciente al más antiguo. */
+  listNetworkEvents: async (networkId: string, beforeId?: string): Promise<AuditEventInfo[]> =>
+    (await call((options) => adminClient.listAuditEvents({ networkId, beforeId, limit: ADMIN_PAGE_SIZE }, options)))
+      .events,
+};

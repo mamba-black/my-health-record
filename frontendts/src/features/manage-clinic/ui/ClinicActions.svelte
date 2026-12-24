@@ -1,0 +1,91 @@
+<script lang="ts">
+import { type AdminClinic, type AdminClinicDetail, ClinicStatus, platformApi } from "$shared/api";
+import { ReasonDialog } from "$shared/ui";
+
+let { clinic, onchange }: { clinic: AdminClinic; onchange: (detail: AdminClinicDetail) => void } =
+  $props();
+
+let open = $state<"suspend" | "reactivate" | "domain" | null>(null);
+let domain = $state("");
+
+const suspended = $derived(clinic.status === ClinicStatus.SUSPENDED);
+const removesDomain = $derived(!domain.trim() && clinic.customDomain !== undefined);
+const close = () => (open = null);
+
+const BUTTON =
+  "cursor-pointer rounded-lg border px-4 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500";
+</script>
+
+<div class="flex flex-wrap gap-2">
+  <button
+    class="{BUTTON} border-slate-300 text-slate-700 hover:bg-slate-50"
+    onclick={() => {
+      domain = clinic.customDomain ?? "";
+      open = "domain";
+    }}
+    type="button"
+  >
+    Cambiar dominio
+  </button>
+  {#if suspended}
+    <button
+      class="{BUTTON} border-blue-600 bg-blue-600 text-white hover:bg-blue-700"
+      onclick={() => (open = "reactivate")}
+      type="button"
+    >
+      Reactivar
+    </button>
+  {:else}
+    <button
+      class="{BUTTON} border-red-300 text-red-700 hover:bg-red-50"
+      onclick={() => (open = "suspend")}
+      type="button"
+    >
+      Suspender
+    </button>
+  {/if}
+</div>
+
+{#if open === "suspend"}
+  <ReasonDialog
+    confirmLabel="Suspender clínica"
+    danger
+    description="Su personal y sus pacientes no podrán operar en ella hasta que la reactives. Los pagos no levantan la suspensión."
+    onclose={close}
+    onconfirm={async (reason) => onchange(await platformApi.suspendClinic(clinic.organizationId, reason))}
+    title={`Suspender ${clinic.name}`}
+  />
+{:else if open === "reactivate"}
+  <ReasonDialog
+    confirmLabel="Reactivar clínica"
+    description="Vuelve al estado que tenía antes de suspenderse."
+    onclose={close}
+    onconfirm={async (reason) => onchange(await platformApi.reactivateClinic(clinic.organizationId, reason))}
+    title={`Reactivar ${clinic.name}`}
+  />
+{:else if open === "domain"}
+  <ReasonDialog
+    confirmLabel={removesDomain ? "Quitar dominio" : "Guardar dominio"}
+    danger={removesDomain}
+    onclose={close}
+    onconfirm={async (reason) =>
+      onchange(await platformApi.setClinicDomain(clinic.organizationId, domain, reason))}
+    title={`Dominio propio de ${clinic.name}`}
+  >
+    <label class="block text-sm font-medium text-slate-700">
+      Dominio
+      <input
+        autocapitalize="none"
+        autocomplete="off"
+        bind:value={domain}
+        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-blue-500"
+        placeholder="miclinica.com"
+        spellcheck="false"
+        type="text"
+      />
+      <span class="mt-1 block text-xs font-normal text-slate-500">
+        Sin https:// ni rutas. Déjalo vacío para quitarlo.
+      </span>
+    </label>
+  </ReasonDialog>
+{/if}

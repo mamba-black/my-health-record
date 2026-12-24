@@ -1,0 +1,24 @@
+// Siembra una red nueva con una clínica activa y su dueño, para el panel de operadores.
+// Uso: bun --env-file=../backend/.env e2e/support/seed-admin-clinic.ts
+// Imprime `{ "organizationId", "name", "taxId", "ownerEmail" }`.
+const sql = new Bun.SQL(process.env.PG_URL as string);
+const [networkId, organizationId, ownerId] = [
+  Bun.randomUUIDv7(),
+  Bun.randomUUIDv7(),
+  Bun.randomUUIDv7(),
+];
+const suffix = organizationId.slice(-12);
+const name = `Clínica Panel ${suffix}`;
+const ownerEmail = `e2e.dueno.${suffix}@clickcare.test`;
+const taxId = `20${String(Math.floor(Math.random() * 1e9)).padStart(9, "0")}`;
+
+await sql`insert into administration.clinical_network (id, name) values (${networkId}, ${name})`;
+await sql`
+  insert into identity.user_account (id, network_id, given_name, email, preferred_role)
+  values (${ownerId}, ${networkId}, 'Dueña E2E', ${ownerEmail}, 'CLINIC_OWNER')`;
+await sql`
+  insert into administration.organization
+    (id, network_id, subdomain, name, tax_id, owner_user_id, status, active)
+  values (${organizationId}, ${networkId}, ${`panel-${suffix}`}, ${name}, ${taxId}, ${ownerId}, 'ACTIVE', true)`;
+await sql.close();
+console.log(JSON.stringify({ organizationId, name, taxId, ownerEmail }));

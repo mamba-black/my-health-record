@@ -1,0 +1,66 @@
+import { formatDay, formatSoles } from "$entities/subscription";
+import type { AuditEventInfo } from "$shared/api";
+
+const OPERATIONS: Record<string, string> = {
+  AUDIT_LISTED: "Consultó el historial",
+  CLINIC_VIEWED: "Consultó la clínica",
+  CLINIC_SUSPENDED: "Suspendió la clínica",
+  CLINIC_REACTIVATED: "Reactivó la clínica",
+  CLINIC_DOMAIN_CHANGED: "Cambió el dominio",
+  PLAN_CHANGED: "Cambió el plan",
+  PAYMENT_REGISTERED: "Registró un pago",
+  PAYMENT_VOIDED: "Anuló un pago",
+};
+
+const FIELDS: Record<string, string> = {
+  status: "Estado",
+  domain: "Dominio",
+  plan: "Plan",
+  contracted_practitioners: "Médicos contratados",
+  courtesy_through: "Cortesía hasta",
+  covered_through: "Cubierto hasta",
+  amount_cents: "Monto",
+  method: "Medio",
+  reference: "Referencia",
+  period_start: "Cubre desde",
+  period_end: "Cubre hasta",
+};
+
+const CODES: Record<string, string> = {
+  PENDING_SETUP: "Pendiente de activación",
+  ACTIVE: "Activa",
+  SUSPENDED: "Suspendida",
+  FREE: "Gratis",
+  AGENDA: "Agenda",
+  CLINIC: "Clínica",
+  TRANSFER: "Transferencia",
+  YAPE: "Yape",
+  PLIN: "Plin",
+  CASH: "Efectivo",
+  OTHER: "Otro",
+};
+const CODED_FIELDS = new Set(["status", "plan", "method"]);
+
+function valueText(field: string, value: string | undefined): string {
+  if (!value) return "ninguno";
+  if (field === "amount_cents") return formatSoles(value);
+  if (CODED_FIELDS.has(field)) return CODES[value] ?? value;
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDay(value) : value;
+}
+
+/** Nombre de la operación; una que el panel no conozca se muestra con su código. */
+export const operationText = (event: AuditEventInfo): string =>
+  OPERATIONS[event.operation] ?? event.operation;
+
+/** Valores que cambiaron, como «Plan: Gratis → Agenda». */
+export function changeTexts({ before, after }: AuditEventInfo): string[] {
+  return Object.keys(FIELDS)
+    .filter((field) => field in before || field in after)
+    .filter((field) => before[field] !== after[field])
+    .map((field) => {
+      const next = valueText(field, after[field]);
+      return field in before
+        ? `${FIELDS[field]}: ${valueText(field, before[field])} → ${next}`
+        : `${FIELDS[field]}: ${next}`;
+    });
+}

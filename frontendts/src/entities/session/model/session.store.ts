@@ -15,7 +15,7 @@ import {
   sessionTokens,
   userApi,
 } from "$shared/api";
-import { LOGIN, type Page } from "$shared/config";
+import { isAdminPath, LOGIN, type Page } from "$shared/config";
 import { log } from "$shared/lib";
 
 export interface PendingRegistration {
@@ -160,7 +160,8 @@ export const clearAuth = () => {
     pendingRegistration: null,
   });
   log.info("Sesión cerrada correctamente");
-  goto(LOGIN);
+  // El panel de operadores no depende de esta sesión: su vencimiento no lo interrumpe.
+  if (!isAdminPath(window.location.pathname)) goto(LOGIN);
 };
 
 /** Actualiza el nombre que se muestra del usuario de la sesión. */

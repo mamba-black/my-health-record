@@ -14,49 +14,19 @@ import {
   UserApiError,
 } from "$shared/api";
 import { signInWithGoogle } from "../api/auth.api";
-import { COMPLETE_PROFILE, GOOGLE_CLIENT_ID, PORTAL, SIGNUP } from "$shared/config";
+import { COMPLETE_PROFILE, PORTAL, SIGNUP } from "$shared/config";
 import {
   clinicSubdomainFromHost,
   decodeGoogleJwt,
+  type GoogleCredentialResponse,
   log,
+  mountGoogleButton,
   parseClinicInput,
+  promptGoogle,
   rememberClinicLink,
   rememberedClinicLink,
 } from "$shared/lib";
 import { env } from "$env/dynamic/public";
-
-interface GoogleCredentialResponse {
-  credential?: string;
-  select_by?: string;
-}
-
-interface GoogleAccountsId {
-  initialize: (config: {
-    client_id: string;
-    callback: (response: GoogleCredentialResponse) => void;
-    use_fedcm_for_prompt?: boolean;
-    use_fedcm_for_button?: boolean;
-  }) => void;
-  prompt: () => void;
-  renderButton: (
-    parent: HTMLElement,
-    options: {
-      theme?: "outline" | "filled_blue" | "filled_black";
-      size?: "large" | "medium" | "small";
-      type?: "standard" | "icon";
-      text?: "signin_with" | "signup_with" | "continue_with" | "signin";
-      shape?: "rectangular" | "pill" | "circle" | "square";
-    },
-  ) => void;
-}
-
-type WindowWithGoogle = Window & {
-  google?: {
-    accounts?: {
-      id?: GoogleAccountsId;
-    };
-  };
-};
 
 interface IncompleteAccount {
   session: SessionTokens;
@@ -64,9 +34,6 @@ interface IncompleteAccount {
   account: SignInResponse;
   claims: ReturnType<typeof decodeGoogleJwt>;
 }
-
-const getGoogleId = (): GoogleAccountsId | undefined =>
-  (window as WindowWithGoogle).google?.accounts?.id;
 
 type LoginRole = "patient" | "clinic";
 
@@ -221,42 +188,12 @@ const detectClinic = async () => {
 onMount(() => {
   void detectClinic();
 
-  const initGoogleGis = () => {
-    const googleId = getGoogleId();
-    if (!googleId) return;
-
-    googleId.initialize({
-      client_id: GOOGLE_CLIENT_ID,
-      callback: handleGoogleCredentialResponse,
-      use_fedcm_for_prompt: true,
-      use_fedcm_for_button: true,
-    });
-
-    if (googleButtonContainer) {
-      googleId.renderButton(googleButtonContainer, {
-        theme: "outline",
-        size: "large",
-        text: "continue_with",
-        shape: "rectangular",
-      });
-    }
-    gisLoaded = true;
-  };
-
-  if (getGoogleId()) {
-    initGoogleGis();
-    return;
-  }
-
-  const script = document.createElement("script");
-  script.src = "https://accounts.google.com/gsi/client";
-  script.async = true;
-  script.defer = true;
-  script.onload = initGoogleGis;
-  script.onerror = () => {
-    log.error("Failed to load Google Identity Services script");
-  };
-  document.head.appendChild(script);
+  if (!googleButtonContainer) return;
+  mountGoogleButton(googleButtonContainer, handleGoogleCredentialResponse, {
+    onReady: () => {
+      gisLoaded = true;
+    },
+  });
 });
 
 const ignoreMissingData = () => {
@@ -284,10 +221,7 @@ const completeMissingData = () => {
 };
 
 const handleGooglePromptFallback = () => {
-  const googleId = getGoogleId();
-  if (googleId) {
-    googleId.prompt();
-  } else {
+  if (!promptGoogle()) {
     errorMessage =
       "El servicio de Google aún no está disponible o fue bloqueado por el navegador.";
   }
