@@ -54,6 +54,9 @@ Cada Bounded Context está encapsulado en su propio crate dentro de `backend/cra
 | **Clínica** | `backend/crates/clinic` | 🚧 Andamiaje | `Organization` | [backend/crates/clinic/AGENTS.md](backend/crates/clinic/AGENTS.md) |
 | **Administración de Clínica**| `backend/crates/clinic_admin`| 🚧 Andamiaje | Rol de administrador | [backend/crates/clinic_admin/AGENTS.md](backend/crates/clinic_admin/AGENTS.md) |
 | **Reserva de Citas** | `backend/crates/scheduling` | ✅ Implementado | `Schedule`, `Slot`, `Appointment` | [backend/crates/scheduling/AGENTS.md](backend/crates/scheduling/AGENTS.md) |
+| **Suscripciones** | `backend/crates/subscription` | ✅ Implementado | N/A: planes, pagos y etapas de cada red | [backend/crates/subscription/AGENTS.md](backend/crates/subscription/AGENTS.md) |
+| **Operación de la Plataforma** | `backend/crates/platform` | ✅ Implementado | N/A: operadores, administración y auditoría | [backend/crates/platform/AGENTS.md](backend/crates/platform/AGENTS.md) |
+| **Escritura de Auditoría** | `backend/crates/audit_writer` | ✅ Implementado | N/A: infraestructura compartida | [backend/crates/audit_writer/AGENTS.md](backend/crates/audit_writer/AGENTS.md) |
 | **Historia Clínica** | `backend/crates/clinical` | 📄 Solo diseño | `Encounter`, `Condition`, `AllergyIntolerance`, `CarePlan` | [backend/crates/clinical/AGENTS.md](backend/crates/clinical/AGENTS.md) |
 | **Laboratorio e Imágenes** | `backend/crates/diagnostics` | 📄 Solo diseño | `ServiceRequest`, `Observation`, `DiagnosticReport` | [backend/crates/diagnostics/AGENTS.md](backend/crates/diagnostics/AGENTS.md) |
 | **Farmacia e Insumos** | `backend/crates/pharmacy` | 📄 Solo diseño | `Medication`, `MedicationDispense`, `SupplyRequest` | [backend/crates/pharmacy/AGENTS.md](backend/crates/pharmacy/AGENTS.md) |
