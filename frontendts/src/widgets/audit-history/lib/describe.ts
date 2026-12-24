@@ -17,6 +17,7 @@ const OPERATIONS: Record<string, string> = {
   SUPPORT_REVOKED: "Cerró el soporte temporal",
   SUPPORT_CODE_SENT: "Envió un código de soporte",
   SUPPORT_VIEWED: "Vio la agenda como soporte",
+  PLAN_LIMITS_CHANGED: "Cambió los límites de un plan",
   PLAN_CHANGED: "Cambió el plan",
   PAYMENT_PROOF_UPLOADED: "Subió un comprobante de pago",
   PAYMENT_PROOF_REJECTED: "Rechazó un comprobante",

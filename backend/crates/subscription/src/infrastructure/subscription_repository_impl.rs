@@ -1,6 +1,6 @@
 use crate::domain::error::SubscriptionError;
 use crate::domain::network_subscription::NetworkSubscription;
-use crate::domain::plan::Plan;
+use crate::domain::plan::{Plan, PlanSettings};
 use crate::domain::repository::SubscriptionRepository;
 use crate::infrastructure::{db_error, id_list, invalid_row};
 use app_core::domain::audit::AuditEvent;
@@ -33,6 +33,58 @@ pub(crate) struct SubscriptionRepositoryImpl {
 
 #[async_trait]
 impl SubscriptionRepository for SubscriptionRepositoryImpl {
+    async fn plan_settings(&self) -> Result<Vec<PlanSettings>, SubscriptionError> {
+        toasty::sql::query(
+            "select plan, max_practitioners::bigint, appointments_per_month::bigint \
+             from subscription.plan_limits",
+        )
+        .column_types([Type::String, Type::I64, Type::I64])
+        .exec(&mut self.db.clone())
+        .await
+        .map_err(db_error("Error al leer los límites de los planes"))?
+        .into_iter()
+        .map(|row| {
+            let mut row = Row::new(row);
+            let code: String = row.required()?;
+            let max_practitioners: Option<i64> = row.optional()?;
+            let appointments: Option<i64> = row.optional()?;
+            let number = |value: Option<i64>| value.and_then(|v| u32::try_from(v).ok());
+            Ok(PlanSettings {
+                plan: Plan::from_code(&code)
+                    .ok_or_else(|| invalid_row(format!("Plan desconocido: {code}")))?,
+                max_practitioners: number(max_practitioners),
+                appointments_per_month: number(appointments),
+            })
+        })
+        .collect()
+    }
+
+    async fn save_plan_settings(
+        &self,
+        settings: &PlanSettings,
+        event: &AuditEvent,
+    ) -> Result<(), SubscriptionError> {
+        let failed = "Error al guardar los límites del plan";
+        let mut db = self.db.clone();
+        let mut transaction = db.transaction().await.map_err(db_error(failed))?;
+        // Los nulos viajan como texto vacío.
+        toasty::sql::statement(
+            "insert into subscription.plan_limits (plan, max_practitioners, appointments_per_month) \
+             values ($1, nullif($2, '')::integer, nullif($3, '')::integer) \
+             on conflict (plan) do update \
+             set max_practitioners = excluded.max_practitioners, \
+                 appointments_per_month = excluded.appointments_per_month, updated_at = now()",
+        )
+        .bind(settings.plan.code().to_string())
+        .bind(optional_text(settings.max_practitioners))
+        .bind(optional_text(settings.appointments_per_month))
+        .exec(&mut transaction)
+        .await
+        .map_err(db_error(failed))?;
+        record_audit(&mut transaction, event).await?;
+        transaction.commit().await.map_err(db_error(failed))
+    }
+
     async fn find_by_networks(
         &self,
         network_ids: &[Uuid],

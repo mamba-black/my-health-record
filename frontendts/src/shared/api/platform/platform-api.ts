@@ -14,6 +14,7 @@ import type {
   PaymentProofFile,
   PaymentProofs,
   PaymentReceipt,
+  PlanSettingsInfo,
   RegisterPaymentRequest,
   SupportAgendaInfo,
 } from "../grpc/generated/api";
@@ -111,6 +112,10 @@ export const platformApi = {
     call((options) => adminClient.markMonthPaid(request, options)),
   getPaymentReceipt: (organizationId: string, paymentId: string): Promise<PaymentReceipt> =>
     call((options) => adminClient.getPaymentReceipt({ organizationId, paymentId }, options)),
+  getPlanSettings: async (): Promise<PlanSettingsInfo[]> =>
+    (await call((options) => adminClient.getPlanSettings({}, options))).plans,
+  updatePlanSettings: async (settings: PlanSettingsInfo, reason: string): Promise<PlanSettingsInfo[]> =>
+    (await call((options) => adminClient.updatePlanSettings({ settings, reason }, options))).plans,
   listPaymentProofs: (organizationId: string): Promise<PaymentProofs> =>
     call((options) => adminClient.listPaymentProofs({ organizationId }, options)),
   getPaymentProofFile: (organizationId: string, proofId: string): Promise<PaymentProofFile> =>

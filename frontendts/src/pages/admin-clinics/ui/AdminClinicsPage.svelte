@@ -7,7 +7,7 @@ import { PLAN_LABELS, STAGE_LABELS, STAGE_STYLES } from "$entities/subscription"
 import { ADMIN_PAGE_SIZE, type AdminClinic, ClinicStatus, platformApi, SubscriptionPlan } from "$shared/api";
 import { adminClinicPath } from "$shared/config";
 import { CreateClinic } from "$features/manage-clinic";
-import { MarkPaidButton } from "$features/manage-subscription";
+import { MarkPaidButton, PlanLimits } from "$features/manage-subscription";
 
 let text = $state(page.url.searchParams.get("q") ?? "");
 /** Texto de la búsqueda que se está mostrando: «Ver más» continúa esa, no la escrita. */
@@ -52,8 +52,9 @@ onMount(() => {
 <svelte:head><title>Clínicas · Administración</title></svelte:head>
 
 <h1 class="text-2xl font-semibold">Clínicas</h1>
-<div class="mt-3">
+<div class="mt-3 flex flex-wrap items-start gap-3">
   <CreateClinic oncreated={() => load(searched)} />
+  <PlanLimits />
 </div>
 <form class="mt-4 flex gap-2" onsubmit={search} role="search">
   <input

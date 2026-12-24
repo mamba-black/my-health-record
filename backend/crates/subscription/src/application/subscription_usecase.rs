@@ -4,7 +4,7 @@ use crate::domain::calendar::{Date, Instant, lima_date};
 use crate::domain::error::SubscriptionError;
 use crate::domain::network_subscription::NetworkSubscription;
 use crate::domain::payment::{NewPayment, Payment, PaymentMethod, next_month};
-use crate::domain::plan::Plan;
+use crate::domain::plan::{Plan, PlanSettings};
 use crate::domain::repository::{
     PaymentProofRepository, PaymentRepository, SubscriptionRepository,
 };
@@ -17,6 +17,7 @@ use uuid::Uuid;
 /// Operaciones que registra este contexto.
 pub mod operation {
     pub const PLAN_CHANGED: &str = "PLAN_CHANGED";
+    pub const PLAN_LIMITS_CHANGED: &str = "PLAN_LIMITS_CHANGED";
     pub const PAYMENT_REGISTERED: &str = "PAYMENT_REGISTERED";
     pub const PAYMENT_VOIDED: &str = "PAYMENT_VOIDED";
     pub const PROOF_UPLOADED: &str = "PAYMENT_PROOF_UPLOADED";
@@ -97,6 +98,49 @@ impl SubscriptionUseCases {
                 )
             })
             .collect())
+    }
+
+    /// Límites vigentes de todos los planes.
+    pub async fn plan_settings(&self) -> Result<Vec<PlanSettings>, SubscriptionError> {
+        let saved = self.subscriptions.plan_settings().await?;
+        Ok([Plan::Free, Plan::Agenda, Plan::Clinic]
+            .into_iter()
+            .map(|plan| {
+                saved
+                    .iter()
+                    .find(|settings| settings.plan == plan)
+                    .copied()
+                    .unwrap_or_else(|| PlanSettings::default_for(plan))
+            })
+            .collect())
+    }
+
+    pub async fn update_plan_settings(
+        &self,
+        operator_id: Uuid,
+        settings: PlanSettings,
+        reason: &str,
+    ) -> Result<(), SubscriptionError> {
+        let reason = reason.trim();
+        if reason.is_empty() {
+            return Err(SubscriptionError::EmptyReason);
+        }
+        let settings = settings.validate()?;
+        let number = |value: Option<u32>| value.map_or_else(String::new, |v| v.to_string());
+        let mut event = AuditEvent::new(
+            AuditActor::Operator(operator_id),
+            operation::PLAN_LIMITS_CHANGED,
+        )
+        .with_after("plan", settings.plan.code())
+        .with_after("max_practitioners", number(settings.max_practitioners))
+        .with_after(
+            "appointments_per_month",
+            number(settings.appointments_per_month),
+        );
+        event.reason = Some(reason.to_string());
+        self.subscriptions
+            .save_plan_settings(&settings, &event)
+            .await
     }
 
     /// Cambia el plan y los médicos contratados. No suspende a nadie ni borra datos.

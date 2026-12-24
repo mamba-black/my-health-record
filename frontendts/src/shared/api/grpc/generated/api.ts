@@ -2660,6 +2660,54 @@ export interface RejectProofRequest {
     reason: string;
 }
 /**
+ * @generated from protobuf message grpc.GetPlanSettingsRequest
+ */
+export interface GetPlanSettingsRequest {
+}
+/**
+ * @generated from protobuf message grpc.PlanSettingsInfo
+ */
+export interface PlanSettingsInfo {
+    /**
+     * @generated from protobuf field: grpc.SubscriptionPlan plan = 1
+     */
+    plan: SubscriptionPlan;
+    /**
+     * / Solo el plan Gratis; en los pagados rigen los médicos contratados.
+     *
+     * @generated from protobuf field: optional uint32 max_practitioners = 2
+     */
+    maxPractitioners?: number;
+    /**
+     * / Sin valor: sin límite.
+     *
+     * @generated from protobuf field: optional uint32 appointments_per_month = 3
+     */
+    appointmentsPerMonth?: number;
+}
+/**
+ * @generated from protobuf message grpc.PlanSettingsList
+ */
+export interface PlanSettingsList {
+    /**
+     * @generated from protobuf field: repeated grpc.PlanSettingsInfo plans = 1
+     */
+    plans: PlanSettingsInfo[];
+}
+/**
+ * @generated from protobuf message grpc.UpdatePlanSettingsRequest
+ */
+export interface UpdatePlanSettingsRequest {
+    /**
+     * @generated from protobuf field: grpc.PlanSettingsInfo settings = 1
+     */
+    settings?: PlanSettingsInfo;
+    /**
+     * @generated from protobuf field: string reason = 2
+     */
+    reason: string;
+}
+/**
  * @generated from protobuf message grpc.MarkMonthPaidRequest
  */
 export interface MarkMonthPaidRequest {
@@ -10914,6 +10962,206 @@ class RejectProofRequest$Type extends MessageType<RejectProofRequest> {
  */
 export const RejectProofRequest = new RejectProofRequest$Type();
 // @generated message type with reflection information, may provide speed optimized methods
+class GetPlanSettingsRequest$Type extends MessageType<GetPlanSettingsRequest> {
+    constructor() {
+        super("grpc.GetPlanSettingsRequest", []);
+    }
+    create(value?: PartialMessage<GetPlanSettingsRequest>): GetPlanSettingsRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        if (value !== undefined)
+            reflectionMergePartial<GetPlanSettingsRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: GetPlanSettingsRequest): GetPlanSettingsRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: GetPlanSettingsRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.GetPlanSettingsRequest
+ */
+export const GetPlanSettingsRequest = new GetPlanSettingsRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class PlanSettingsInfo$Type extends MessageType<PlanSettingsInfo> {
+    constructor() {
+        super("grpc.PlanSettingsInfo", [
+            { no: 1, name: "plan", kind: "enum", T: () => ["grpc.SubscriptionPlan", SubscriptionPlan, "SUBSCRIPTION_PLAN_"] },
+            { no: 2, name: "max_practitioners", kind: "scalar", opt: true, T: 13 /*ScalarType.UINT32*/ },
+            { no: 3, name: "appointments_per_month", kind: "scalar", opt: true, T: 13 /*ScalarType.UINT32*/ }
+        ]);
+    }
+    create(value?: PartialMessage<PlanSettingsInfo>): PlanSettingsInfo {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.plan = 0;
+        if (value !== undefined)
+            reflectionMergePartial<PlanSettingsInfo>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: PlanSettingsInfo): PlanSettingsInfo {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* grpc.SubscriptionPlan plan */ 1:
+                    message.plan = reader.int32();
+                    break;
+                case /* optional uint32 max_practitioners */ 2:
+                    message.maxPractitioners = reader.uint32();
+                    break;
+                case /* optional uint32 appointments_per_month */ 3:
+                    message.appointmentsPerMonth = reader.uint32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: PlanSettingsInfo, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* grpc.SubscriptionPlan plan = 1; */
+        if (message.plan !== 0)
+            writer.tag(1, WireType.Varint).int32(message.plan);
+        /* optional uint32 max_practitioners = 2; */
+        if (message.maxPractitioners !== undefined)
+            writer.tag(2, WireType.Varint).uint32(message.maxPractitioners);
+        /* optional uint32 appointments_per_month = 3; */
+        if (message.appointmentsPerMonth !== undefined)
+            writer.tag(3, WireType.Varint).uint32(message.appointmentsPerMonth);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.PlanSettingsInfo
+ */
+export const PlanSettingsInfo = new PlanSettingsInfo$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class PlanSettingsList$Type extends MessageType<PlanSettingsList> {
+    constructor() {
+        super("grpc.PlanSettingsList", [
+            { no: 1, name: "plans", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => PlanSettingsInfo }
+        ]);
+    }
+    create(value?: PartialMessage<PlanSettingsList>): PlanSettingsList {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.plans = [];
+        if (value !== undefined)
+            reflectionMergePartial<PlanSettingsList>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: PlanSettingsList): PlanSettingsList {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated grpc.PlanSettingsInfo plans */ 1:
+                    message.plans.push(PlanSettingsInfo.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: PlanSettingsList, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated grpc.PlanSettingsInfo plans = 1; */
+        for (let i = 0; i < message.plans.length; i++)
+            PlanSettingsInfo.internalBinaryWrite(message.plans[i], writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.PlanSettingsList
+ */
+export const PlanSettingsList = new PlanSettingsList$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class UpdatePlanSettingsRequest$Type extends MessageType<UpdatePlanSettingsRequest> {
+    constructor() {
+        super("grpc.UpdatePlanSettingsRequest", [
+            { no: 1, name: "settings", kind: "message", T: () => PlanSettingsInfo },
+            { no: 2, name: "reason", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<UpdatePlanSettingsRequest>): UpdatePlanSettingsRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.reason = "";
+        if (value !== undefined)
+            reflectionMergePartial<UpdatePlanSettingsRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: UpdatePlanSettingsRequest): UpdatePlanSettingsRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* grpc.PlanSettingsInfo settings */ 1:
+                    message.settings = PlanSettingsInfo.internalBinaryRead(reader, reader.uint32(), options, message.settings);
+                    break;
+                case /* string reason */ 2:
+                    message.reason = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: UpdatePlanSettingsRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* grpc.PlanSettingsInfo settings = 1; */
+        if (message.settings)
+            PlanSettingsInfo.internalBinaryWrite(message.settings, writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        /* string reason = 2; */
+        if (message.reason !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.reason);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.UpdatePlanSettingsRequest
+ */
+export const UpdatePlanSettingsRequest = new UpdatePlanSettingsRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
 class MarkMonthPaidRequest$Type extends MessageType<MarkMonthPaidRequest> {
     constructor() {
         super("grpc.MarkMonthPaidRequest", [
@@ -11181,6 +11429,8 @@ export const PlatformAdminApi = new ServiceType("grpc.PlatformAdminApi", [
     { name: "RegisterPayment", options: {}, I: RegisterPaymentRequest, O: NetworkSubscriptionInfo },
     { name: "MarkMonthPaid", options: {}, I: MarkMonthPaidRequest, O: NetworkSubscriptionInfo },
     { name: "GetPaymentReceipt", options: {}, I: PaymentReceiptRequest, O: PaymentReceipt },
+    { name: "GetPlanSettings", options: {}, I: GetPlanSettingsRequest, O: PlanSettingsList },
+    { name: "UpdatePlanSettings", options: {}, I: UpdatePlanSettingsRequest, O: PlanSettingsList },
     { name: "ListPaymentProofs", options: {}, I: ClinicProofsRequest, O: PaymentProofs },
     { name: "GetPaymentProofFile", options: {}, I: ProofFileRequest, O: PaymentProofFile },
     { name: "ApprovePaymentProof", options: {}, I: ApproveProofRequest, O: PaymentProofs },

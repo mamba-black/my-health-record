@@ -85,6 +85,8 @@ service PlatformAdminApi {
     rpc MarkMonthPaid (MarkMonthPaidRequest) returns (NetworkSubscriptionInfo) {}
     /// Constancia interna de un pago vigente; no es un comprobante ante SUNAT.
     rpc GetPaymentReceipt (PaymentReceiptRequest) returns (PaymentReceipt) {}
+    rpc GetPlanSettings (GetPlanSettingsRequest) returns (PlanSettingsList) {}
+    rpc UpdatePlanSettings (UpdatePlanSettingsRequest) returns (PlanSettingsList) {}
     rpc ListPaymentProofs (ClinicProofsRequest) returns (PaymentProofs) {}
     rpc GetPaymentProofFile (ProofFileRequest) returns (PaymentProofFile) {}
     /// Aprueba el comprobante y marca pagado el mes siguiente.
@@ -1303,6 +1305,25 @@ message RejectProofRequest {
     string organization_id = 1;
     string proof_id = 2;
     string reason = 3;
+}
+
+message GetPlanSettingsRequest {}
+
+message PlanSettingsInfo {
+    SubscriptionPlan plan = 1;
+    /// Solo el plan Gratis; en los pagados rigen los médicos contratados.
+    optional uint32 max_practitioners = 2;
+    /// Sin valor: sin límite.
+    optional uint32 appointments_per_month = 3;
+}
+
+message PlanSettingsList {
+    repeated PlanSettingsInfo plans = 1;
+}
+
+message UpdatePlanSettingsRequest {
+    PlanSettingsInfo settings = 1;
+    string reason = 2;
 }
 
 message MarkMonthPaidRequest {

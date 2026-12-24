@@ -36,6 +36,8 @@ pub enum SubscriptionError {
     ProofNotFound,
     #[error("Ese comprobante ya fue revisado")]
     ProofAlreadyReviewed,
+    #[error("Revisa los límites: deben ser números mayores que cero")]
+    InvalidLimits,
     #[error(transparent)]
     Unknown(#[from] ClickCareError),
 }

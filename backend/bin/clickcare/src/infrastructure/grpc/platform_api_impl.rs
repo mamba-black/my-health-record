@@ -34,7 +34,7 @@ use subscription::application::subscription_usecase::{
 };
 use subscription::domain::error::SubscriptionError;
 use subscription::domain::payment::{NewPayment, Payment, PaymentMethod};
-use subscription::domain::plan::Plan;
+use subscription::domain::plan::{Plan, PlanSettings};
 use subscription::domain::proof::ProofStatus;
 use tonic::{Request, Response, Status};
 use tracing::error;
@@ -344,6 +344,22 @@ impl PlatformAdminApiImpl {
                 })
                 .collect(),
         }))
+    }
+
+    async fn plan_settings_list(&self) -> Result<Response<grpc::PlanSettingsList>, Status> {
+        let plans = self
+            .subscriptions
+            .plan_settings()
+            .await
+            .map_err(subscription_to_status)?
+            .into_iter()
+            .map(|settings| grpc::PlanSettingsInfo {
+                plan: plan_to_proto(settings.plan) as i32,
+                max_practitioners: settings.max_practitioners,
+                appointments_per_month: settings.appointments_per_month,
+            })
+            .collect();
+        Ok(Response::new(grpc::PlanSettingsList { plans }))
     }
 
     async fn network_of(&self, operator: &Operator, organization_id: &str) -> Result<Uuid, Status> {
@@ -773,6 +789,35 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
         Ok(Response::new(grpc::PaymentReceipt { html }))
     }
 
+    async fn get_plan_settings(
+        &self,
+        request: Request<grpc::GetPlanSettingsRequest>,
+    ) -> Result<Response<grpc::PlanSettingsList>, Status> {
+        self.admin(&request).await?;
+        self.plan_settings_list().await
+    }
+
+    async fn update_plan_settings(
+        &self,
+        request: Request<grpc::UpdatePlanSettingsRequest>,
+    ) -> Result<Response<grpc::PlanSettingsList>, Status> {
+        let operator = self.admin(&request).await?;
+        let request = request.into_inner();
+        let settings = request
+            .settings
+            .ok_or_else(|| Status::invalid_argument("Faltan los límites"))?;
+        let settings = PlanSettings {
+            plan: plan_from_proto(settings.plan())?,
+            max_practitioners: settings.max_practitioners,
+            appointments_per_month: settings.appointments_per_month,
+        };
+        self.subscriptions
+            .update_plan_settings(operator.id, settings, &request.reason)
+            .await
+            .map_err(subscription_to_status)?;
+        self.plan_settings_list().await
+    }
+
     async fn list_payment_proofs(
         &self,
         request: Request<grpc::ClinicProofsRequest>,
@@ -1134,7 +1179,8 @@ fn subscription_to_status(error: SubscriptionError) -> Status {
         | E::InvalidPeriod
         | E::EmptyReason
         | E::InvalidPractitioners(_)
-        | E::InvalidProof => Status::invalid_argument(error.to_string()),
+        | E::InvalidProof
+        | E::InvalidLimits => Status::invalid_argument(error.to_string()),
         E::DuplicateReference => Status::already_exists(error.to_string()),
         E::NetworkNotFound | E::PaymentNotFound | E::ProofNotFound => {
             Status::not_found(error.to_string())

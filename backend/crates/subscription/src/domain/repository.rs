@@ -2,6 +2,7 @@ use crate::domain::calendar::Instant;
 use crate::domain::error::SubscriptionError;
 use crate::domain::network_subscription::NetworkSubscription;
 use crate::domain::payment::Payment;
+use crate::domain::plan::PlanSettings;
 use crate::domain::proof::PaymentProof;
 use app_core::domain::audit::AuditEvent;
 use async_trait::async_trait;
@@ -9,6 +10,15 @@ use uuid::Uuid;
 
 #[async_trait]
 pub trait SubscriptionRepository: Send + Sync {
+    /// Límites guardados; los planes sin fila usan los del código.
+    async fn plan_settings(&self) -> Result<Vec<PlanSettings>, SubscriptionError>;
+
+    async fn save_plan_settings(
+        &self,
+        settings: &PlanSettings,
+        event: &AuditEvent,
+    ) -> Result<(), SubscriptionError>;
+
     async fn find_by_networks(
         &self,
         network_ids: &[Uuid],

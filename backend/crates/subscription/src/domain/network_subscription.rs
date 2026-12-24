@@ -1,7 +1,7 @@
 use crate::domain::calendar::Date;
 use crate::domain::error::SubscriptionError;
 use crate::domain::payment::{Payment, covered_through};
-use crate::domain::plan::{Plan, PlanLimits};
+use crate::domain::plan::{Plan, PlanLimits, PlanSettings};
 use crate::domain::stage::stage;
 use app_core::domain::error::ClickCareError;
 use app_core::domain::subscription::SubscriptionStage;
@@ -22,8 +22,8 @@ pub struct NetworkSubscription {
 }
 
 impl NetworkSubscription {
-    pub fn limits(&self) -> PlanLimits {
-        self.plan.limits(self.contracted_practitioners)
+    pub fn limits(&self, settings: &PlanSettings) -> PlanLimits {
+        settings.limits(self.contracted_practitioners)
     }
 
     /// Último día cubierto por la cortesía y los pagos vigentes.
