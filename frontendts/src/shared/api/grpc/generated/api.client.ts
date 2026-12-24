@@ -29,8 +29,8 @@ import type { AvailabilityRequest } from "./api";
 import type { PublicPractitioners } from "./api";
 import type { PublicClinic } from "./api";
 import type { ClinicLinkRequest } from "./api";
-import type { PublicClinics } from "./api";
-import type { ListClinicsRequest } from "./api";
+import type { ClinicOption } from "./api";
+import type { ClinicDomainRequest } from "./api";
 import { ClinicApi } from "./api";
 import type { ClinicMembers } from "./api";
 import type { RequestMembershipRequest } from "./api";
@@ -453,11 +453,11 @@ export class ClinicApiClient implements IClinicApiClient, ServiceInfo {
  */
 export interface IPublicSchedulingApiClient {
     /**
-     * / Clínicas activas, para elegir la propia al iniciar sesión.
+     * / Clínica dueña de un dominio propio, para el inicio de sesión.
      *
-     * @generated from protobuf rpc: ListClinics
+     * @generated from protobuf rpc: FindClinicByDomain
      */
-    listClinics(input: ListClinicsRequest, options?: RpcOptions): UnaryCall<ListClinicsRequest, PublicClinics>;
+    findClinicByDomain(input: ClinicDomainRequest, options?: RpcOptions): UnaryCall<ClinicDomainRequest, ClinicOption>;
     /**
      * / Clínica por su enlace (subdominio), en cualquier estado.
      *
@@ -489,13 +489,13 @@ export class PublicSchedulingApiClient implements IPublicSchedulingApiClient, Se
     constructor(private readonly _transport: RpcTransport) {
     }
     /**
-     * / Clínicas activas, para elegir la propia al iniciar sesión.
+     * / Clínica dueña de un dominio propio, para el inicio de sesión.
      *
-     * @generated from protobuf rpc: ListClinics
+     * @generated from protobuf rpc: FindClinicByDomain
      */
-    listClinics(input: ListClinicsRequest, options?: RpcOptions): UnaryCall<ListClinicsRequest, PublicClinics> {
+    findClinicByDomain(input: ClinicDomainRequest, options?: RpcOptions): UnaryCall<ClinicDomainRequest, ClinicOption> {
         const method = this.methods[0], opt = this._transport.mergeOptions(options);
-        return stackIntercept<ListClinicsRequest, PublicClinics>("unary", this._transport, method, opt, input);
+        return stackIntercept<ClinicDomainRequest, ClinicOption>("unary", this._transport, method, opt, input);
     }
     /**
      * / Clínica por su enlace (subdominio), en cualquier estado.

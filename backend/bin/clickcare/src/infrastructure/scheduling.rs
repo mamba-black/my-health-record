@@ -75,15 +75,13 @@ impl ClinicDirectory for ClinicDirectoryAdapter {
         self.by_id(&id).await
     }
 
-    async fn active_clinics(&self) -> Result<Vec<ClinicInfo>, SchedulingError> {
+    async fn by_custom_domain(&self, domain: &str) -> Result<Option<ClinicInfo>, SchedulingError> {
         Ok(self
             .organizations
-            .find_active()
+            .find_by_custom_domain(domain)
             .await
             .map_err(unknown)?
-            .into_iter()
-            .map(clinic_info)
-            .collect())
+            .map(clinic_info))
     }
 
     async fn by_id(&self, organization_id: &Uuid) -> Result<Option<ClinicInfo>, SchedulingError> {

@@ -106,22 +106,24 @@ impl OrganizationRepository for OrganizationRepositoryImpl {
             )))
     }
 
-    async fn find_active(&self) -> Result<Vec<Organization>, ClickCareError> {
-        let records = OrganizationRecord::all()
+    async fn find_by_custom_domain(
+        &self,
+        domain: &str,
+    ) -> Result<Option<Organization>, ClickCareError> {
+        OrganizationRecord::all()
             .filter(
                 OrganizationRecord::fields()
-                    .status()
-                    .eq(ClinicStatus::Active.code().to_string()),
+                    .custom_domain()
+                    .eq(Some(domain.to_string())),
             )
+            .first()
             .exec(&mut self.db.clone())
             .await
-            .map_err(db_error("Error al listar las organizaciones activas".to_string()))?;
-        let mut organizations = records
-            .into_iter()
+            .map_err(db_error(format!(
+                "Error al consultar la organización por dominio={domain}"
+            )))?
             .map(Organization::try_from)
-            .collect::<Result<Vec<_>, _>>()?;
-        organizations.sort_by(|a, b| a.name.cmp(&b.name));
-        Ok(organizations)
+            .transpose()
     }
 
     async fn save(&self, organization: &Organization) -> Result<(), ClickCareError> {

@@ -94,15 +94,34 @@ test("un usuario registrado entra directo sin campos opcionales de Google", asyn
   await expect(page.getByRole("alertdialog")).toBeHidden();
 });
 
-test("el acceso institucional pide elegir la clínica cuando el host no la dice", async ({
+test("el acceso institucional pide la clínica cuando el host no la dice", async ({
   page,
 }) => {
   await gotoLogin(page);
   await page.getByRole("button", { name: "Acceso Institucional" }).click();
-  await expect(page.getByLabel("Tu clínica")).toBeVisible();
 
   await completeGoogle(page, await googleToken({ email: REGISTERED_EMAIL }));
 
-  await expect(page.getByText("Selecciona tu clínica antes de continuar.")).toBeVisible();
+  await expect(page.getByText("Escribe tu clínica antes de continuar.")).toBeVisible();
+  await expect(page).toHaveURL("/login");
+});
+
+test("un enlace pegado se envía como subdominio de la clínica", async ({ page }) => {
+  await gotoLogin(page);
+  await page.getByLabel("Tu clínica").fill("https://miclinica.clickcare.com/");
+  const request = page.waitForRequest(/UserApi\/SignIn/);
+
+  await completeGoogle(page, await googleToken({ email: REGISTERED_EMAIL }));
+
+  expect((await request).headers()["x-subdomain"]).toBe("miclinica");
+});
+
+test("un dominio que ninguna clínica usa se rechaza", async ({ page }) => {
+  await gotoLogin(page);
+  await page.getByLabel("Tu clínica").fill("nadie-usa-esto.com");
+
+  await completeGoogle(page, await googleToken({ email: REGISTERED_EMAIL }));
+
+  await expect(page.getByText("No encontramos esa clínica.")).toBeVisible();
   await expect(page).toHaveURL("/login");
 });

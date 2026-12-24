@@ -313,8 +313,11 @@ mod test {
             Ok(())
         }
 
-        async fn find_active(&self) -> Result<Vec<Organization>, ClickCareError> {
-            Ok(Vec::new())
+        async fn find_by_custom_domain(
+            &self,
+            _domain: &str,
+        ) -> Result<Option<Organization>, ClickCareError> {
+            Ok(None)
         }
 
         async fn save(&self, _organization: &Organization) -> Result<(), ClickCareError> {

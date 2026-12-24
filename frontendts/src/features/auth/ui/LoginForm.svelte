@@ -8,7 +8,6 @@ import {
 } from "$entities/session";
 import { fieldList, ROLE_HABITUAL_PURPOSE } from "$entities/profile";
 import {
-  type ClinicOption,
   publicSchedulingApi,
   type SessionTokens,
   type SignInResponse,
@@ -20,6 +19,7 @@ import {
   clinicSubdomainFromHost,
   decodeGoogleJwt,
   log,
+  parseClinicInput,
   rememberClinicLink,
   rememberedClinicLink,
 } from "$shared/lib";
@@ -73,13 +73,12 @@ type LoginRole = "patient" | "clinic";
 let { initialRole = "patient" }: { initialRole?: LoginRole } = $props();
 
 let role = $state<LoginRole>("patient");
-/** Valor del selector para quien no encuentra su clínica: se busca solo por correo. */
-const NOT_LISTED = "-";
+const baseDomain = env.PUBLIC_APP_DOMAIN || "clickcare.com";
 
 // Si el host dice la clínica (subdominio o dominio propio) no hay nada que preguntar.
 let hostClinic = $state("");
-let clinics = $state<ClinicOption[]>([]);
-let selectedClinic = $state("");
+let clinicText = $state("");
+let unknownClinic = $state(false);
 let email = $state("");
 let password = $state("");
 let googleButtonContainer: HTMLDivElement | undefined = $state();
@@ -115,11 +114,24 @@ const handleGoogleCredentialResponse = async (
   log.info("Google GIS/FedCM JWT credential received", claims?.email);
 
   errorMessage = null;
-  if (!hostClinic && role === "clinic" && !selectedClinic) {
-    errorMessage = "Selecciona tu clínica antes de continuar.";
-    return;
+  let clinic = hostClinic;
+  if (!clinic && !unknownClinic) {
+    if (clinicText.trim()) {
+      const parsed = parseClinicInput(clinicText, baseDomain);
+      if (parsed && "subdomain" in parsed) {
+        clinic = parsed.subdomain;
+      } else if (parsed) {
+        clinic = await findByDomain(parsed.domain);
+      }
+      if (!clinic) {
+        errorMessage = "No encontramos esa clínica. Revisa el nombre o el enlace.";
+        return;
+      }
+    } else if (role === "clinic") {
+      errorMessage = "Escribe tu clínica antes de continuar.";
+      return;
+    }
   }
-  const clinic = hostClinic || (selectedClinic === NOT_LISTED ? "" : selectedClinic);
   isSubmitting = true;
 
   try {
@@ -173,7 +185,7 @@ const handleGoogleCredentialResponse = async (
     log.error("Error durante la validación de usuario con Google:", error);
     if (error instanceof UserApiError && error.code === "FAILED_PRECONDITION" && !clinic) {
       errorMessage =
-        "Tu correo está en varias clínicas. Selecciona la tuya y vuelve a intentarlo.";
+        "Tu correo está en varias clínicas. Escribe la tuya y vuelve a intentarlo.";
       return;
     }
     errorMessage =
@@ -185,27 +197,29 @@ const handleGoogleCredentialResponse = async (
   }
 };
 
-const loadClinics = async () => {
-  hostClinic = clinicSubdomainFromHost(
-    window.location.hostname,
-    env.PUBLIC_APP_DOMAIN || "clickcare.com",
-  );
-  if (hostClinic) return;
+const findByDomain = async (domain: string): Promise<string> => {
   try {
-    clinics = await publicSchedulingApi.listClinics();
-    // La clínica puede tener dominio propio: entonces el host ya la dice.
-    const host = window.location.hostname.toLowerCase().replace(/^www\./, "");
-    hostClinic = clinics.find((c) => c.customDomain === host)?.subdomain ?? "";
-    if (hostClinic) return;
-    const remembered = rememberedClinicLink();
-    if (clinics.some((c) => c.subdomain === remembered)) selectedClinic = remembered;
+    return (await publicSchedulingApi.findClinicByDomain(domain)).subdomain;
   } catch (error) {
-    log.error("No se pudo cargar la lista de clínicas", error);
+    log.info("Sin clínica para el dominio", domain, error);
+    return "";
   }
 };
 
+const detectClinic = async () => {
+  const host = window.location.hostname.toLowerCase().replace(/^www\./, "");
+  hostClinic = clinicSubdomainFromHost(host, baseDomain);
+  if (hostClinic) return;
+  // Un host con punto que no es el principal puede ser el dominio propio de una clínica.
+  if (host.includes(".") && host !== baseDomain && !/^[\d.]+$/.test(host)) {
+    hostClinic = await findByDomain(host);
+    if (hostClinic) return;
+  }
+  clinicText = rememberedClinicLink();
+};
+
 onMount(() => {
-  void loadClinics();
+  void detectClinic();
 
   const initGoogleGis = () => {
     const googleId = getGoogleId();
@@ -316,7 +330,7 @@ const loginHandler = (event: Event) => {
   <p class="text-xs text-slate-500 mt-1">
     {role === "patient"
       ? "Accede a tus recetas, resultados de laboratorio y resumen médico IPS."
-      : "Selecciona tu clínica e inicia sesión con tu cuenta."}
+      : "Indica tu clínica e inicia sesión con tu cuenta."}
   </p>
 
   {#if errorMessage}
@@ -337,17 +351,21 @@ const loginHandler = (event: Event) => {
         <label for="login-clinic" class="block text-xs font-semibold text-slate-700 mb-1">
           {role === "clinic" ? "Tu clínica" : "Tu clínica (opcional)"}
         </label>
-        <select
+        <input
           id="login-clinic"
-          bind:value={selectedClinic}
-          class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-        >
-          <option value="">Selecciona tu clínica</option>
-          {#each clinics as clinic (clinic.subdomain)}
-            <option value={clinic.subdomain}>{clinic.name}</option>
-          {/each}
-          <option value={NOT_LISTED}>Mi clínica no está en la lista</option>
-        </select>
+          bind:value={clinicText}
+          disabled={unknownClinic}
+          type="text"
+          autocomplete="off"
+          placeholder="miclinica o miclinica.com"
+          class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100"
+        />
+        {#if role === "clinic"}
+          <label class="mt-2 flex items-center gap-2 text-xs text-slate-600">
+            <input type="checkbox" bind:checked={unknownClinic} />
+            No sé el enlace de mi clínica
+          </label>
+        {/if}
       </div>
     {/if}
 
