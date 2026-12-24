@@ -125,7 +125,20 @@ impl ClinicSubscriptionApi for ClinicSubscriptionApiImpl {
             .map_err(subscription_to_status)?;
         // Los anulados y su motivo son del registro interno de la plataforma.
         overview.payments.retain(|payment| payment.voided.is_none());
-        Ok(Response::new(subscription_to_proto(overview)))
+        let usage = self
+            .subscriptions
+            .usage(&network_id)
+            .await
+            .map_err(subscription_to_status)?;
+        Ok(Response::new(grpc::NetworkSubscriptionInfo {
+            usage: Some(grpc::PlanUsage {
+                appointments_used: usage.appointments_used,
+                appointments_limit: usage.limits.appointments_per_month,
+                active_practitioners: usage.active_practitioners,
+                practitioners_limit: usage.limits.active_practitioners,
+            }),
+            ..subscription_to_proto(overview)
+        }))
     }
 
     async fn get_my_payment_receipt(
@@ -1150,6 +1163,7 @@ fn subscription_to_proto(overview: SubscriptionOverview) -> grpc::NetworkSubscri
             .into_iter()
             .map(payment_to_proto)
             .collect(),
+        usage: None,
     }
 }
 

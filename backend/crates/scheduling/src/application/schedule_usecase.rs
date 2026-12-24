@@ -173,9 +173,7 @@ impl ScheduleUseCases {
             .clinics
             .by_custom_domain(&domain.trim().to_lowercase())
             .await?
-            .ok_or_else(|| {
-                SchedulingError::NotFound("Ninguna clínica usa ese dominio".to_string())
-            })
+            .ok_or_else(|| SchedulingError::NotFound("Ninguna clínica usa ese dominio".to_string()))
     }
 
     /// Clínica por su enlace, en cualquier estado (la página dice si aún no atiende).
@@ -185,6 +183,14 @@ impl ScheduleUseCases {
             .by_subdomain(subdomain)
             .await?
             .ok_or_else(|| SchedulingError::NotFound("La clínica no existe".to_string()))
+    }
+
+    /// La red de la clínica ya no puede crear citas este mes.
+    pub async fn booking_paused(&self, clinic: &ClinicInfo) -> Result<bool, SchedulingError> {
+        self.state
+            .appointments
+            .monthly_limit_reached(&clinic.network_id)
+            .await
     }
 
     /// Médicos activos con horario de una clínica activa. Una clínica pendiente o

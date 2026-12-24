@@ -4,7 +4,7 @@ use crate::domain::calendar::{Date, Instant, lima_date};
 use crate::domain::error::SubscriptionError;
 use crate::domain::network_subscription::NetworkSubscription;
 use crate::domain::payment::{NewPayment, Payment, PaymentMethod, next_month};
-use crate::domain::plan::{Plan, PlanSettings};
+use crate::domain::plan::{Plan, PlanSettings, PlanUsage};
 use crate::domain::repository::{
     PaymentProofRepository, PaymentRepository, SubscriptionRepository,
 };
@@ -98,6 +98,29 @@ impl SubscriptionUseCases {
                 )
             })
             .collect())
+    }
+
+    /// Consumo de la red frente a los límites de su plan.
+    pub async fn usage(&self, network_id: &Uuid) -> Result<PlanUsage, SubscriptionError> {
+        let subscription = self
+            .subscriptions
+            .find_by_networks(std::slice::from_ref(network_id))
+            .await?
+            .pop()
+            .ok_or(SubscriptionError::NetworkNotFound)?;
+        let settings = self
+            .plan_settings()
+            .await?
+            .into_iter()
+            .find(|settings| settings.plan == subscription.plan)
+            .unwrap_or_else(|| PlanSettings::default_for(subscription.plan));
+        let (appointments_used, active_practitioners) =
+            self.subscriptions.usage(network_id).await?;
+        Ok(PlanUsage {
+            appointments_used,
+            active_practitioners,
+            limits: subscription.limits(&settings),
+        })
     }
 
     /// Límites vigentes de todos los planes.

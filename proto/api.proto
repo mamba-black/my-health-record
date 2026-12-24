@@ -737,6 +737,8 @@ message PublicClinic {
     ClinicStatus status = 3;
     string timezone = 4;
     optional string address = 5;
+    /// La red ya usó sus citas del mes: la página pública no ofrece cupos.
+    bool booking_paused = 6;
 }
 
 message PublicPractitioner {
@@ -1213,6 +1215,15 @@ message NetworkSubscriptionInfo {
     optional string covered_through = 5; // YYYY-MM-DD, último día cubierto
     /// También los anulados, del más reciente al más antiguo.
     repeated PaymentInfo payments = 6;
+    /// Solo en la consulta del dueño.
+    PlanUsage usage = 7;
+}
+
+message PlanUsage {
+    uint32 appointments_used = 1; // Citas del mes en curso (Lima)
+    optional uint32 appointments_limit = 2; // Sin valor: sin límite
+    uint32 active_practitioners = 3;
+    uint32 practitioners_limit = 4;
 }
 
 message PaymentInfo {

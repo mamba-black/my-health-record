@@ -149,7 +149,14 @@ pub struct PgScheduleRepository {
 const SCHEDULE_COLUMNS: &str = "select id, network_id, organization_id, practitioner_user_id, slot_minutes, max_walk_ins_per_day from scheduling.schedule";
 
 fn schedule_types() -> Vec<Type> {
-    vec![Type::Uuid, Type::Uuid, Type::Uuid, Type::Uuid, Type::I16, Type::I16]
+    vec![
+        Type::Uuid,
+        Type::Uuid,
+        Type::Uuid,
+        Type::Uuid,
+        Type::I16,
+        Type::I16,
+    ]
 }
 
 async fn load_schedules(
@@ -524,6 +531,20 @@ impl AppointmentUsage for PgAppointmentRepository {
 
 #[async_trait]
 impl AppointmentRepository for PgAppointmentRepository {
+    async fn monthly_limit_reached(&self, network_id: &Uuid) -> Result<bool, SchedulingError> {
+        query(
+            &mut self.db.clone(),
+            "select count(*) where subscription.appointment_limit_reached($1)",
+            vec![(*network_id).into()],
+            vec![Type::I64],
+        )
+        .await?
+        .pop()
+        .map(|mut row| row.i64())
+        .transpose()
+        .map(|count| count.unwrap_or(0) > 0)
+    }
+
     async fn insert(
         &self,
         appointment: &Appointment,

@@ -1,5 +1,5 @@
 // Siembra una red nueva con una clínica activa y su dueño, para el panel de operadores.
-// Uso: bun --env-file=../backend/.env e2e/support/seed-admin-clinic.ts
+// Uso: bun --env-file=../backend/.env e2e/support/seed-admin-clinic.ts [citas usadas este mes]
 // Imprime `{ "organizationId", "name", "taxId", "ownerEmail" }`.
 const sql = new Bun.SQL(process.env.PG_URL as string);
 const [networkId, organizationId, ownerId] = [
@@ -27,5 +27,13 @@ await sql`
 await sql`
   insert into administration.membership (id, organization_id, user_id, role, status)
   values (${Bun.randomUUIDv7()}, ${organizationId}, ${ownerId}, 'OWNER', 'ACTIVE')`;
+const used = Number(process.argv[2] ?? 0);
+if (used > 0) {
+  await sql`
+    insert into subscription.monthly_usage (network_id, month, appointments)
+    values (${networkId}, date_trunc('month', now() at time zone 'America/Lima')::date, ${used})`;
+}
 await sql.close();
-console.log(JSON.stringify({ organizationId, name, taxId, ownerEmail, memberEmail }));
+console.log(
+  JSON.stringify({ organizationId, name, subdomain: `panel-${suffix}`, taxId, ownerEmail, memberEmail }),
+);

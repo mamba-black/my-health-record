@@ -1220,6 +1220,12 @@ export interface PublicClinic {
      * @generated from protobuf field: optional string address = 5
      */
     address?: string;
+    /**
+     * / La red ya usó sus citas del mes: la página pública no ofrece cupos.
+     *
+     * @generated from protobuf field: bool booking_paused = 6
+     */
+    bookingPaused: boolean;
 }
 /**
  * @generated from protobuf message grpc.PublicPractitioner
@@ -2435,6 +2441,33 @@ export interface NetworkSubscriptionInfo {
      * @generated from protobuf field: repeated grpc.PaymentInfo payments = 6
      */
     payments: PaymentInfo[];
+    /**
+     * / Solo en la consulta del dueño.
+     *
+     * @generated from protobuf field: grpc.PlanUsage usage = 7
+     */
+    usage?: PlanUsage;
+}
+/**
+ * @generated from protobuf message grpc.PlanUsage
+ */
+export interface PlanUsage {
+    /**
+     * @generated from protobuf field: uint32 appointments_used = 1
+     */
+    appointmentsUsed: number; // Citas del mes en curso (Lima)
+    /**
+     * @generated from protobuf field: optional uint32 appointments_limit = 2
+     */
+    appointmentsLimit?: number; // Sin valor: sin límite
+    /**
+     * @generated from protobuf field: uint32 active_practitioners = 3
+     */
+    activePractitioners: number;
+    /**
+     * @generated from protobuf field: uint32 practitioners_limit = 4
+     */
+    practitionersLimit: number;
 }
 /**
  * @generated from protobuf message grpc.PaymentInfo
@@ -6161,7 +6194,8 @@ class PublicClinic$Type extends MessageType<PublicClinic> {
             { no: 2, name: "name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 3, name: "status", kind: "enum", T: () => ["grpc.ClinicStatus", ClinicStatus, "CLINIC_STATUS_"] },
             { no: 4, name: "timezone", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 5, name: "address", kind: "scalar", opt: true, T: 9 /*ScalarType.STRING*/ }
+            { no: 5, name: "address", kind: "scalar", opt: true, T: 9 /*ScalarType.STRING*/ },
+            { no: 6, name: "booking_paused", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     create(value?: PartialMessage<PublicClinic>): PublicClinic {
@@ -6170,6 +6204,7 @@ class PublicClinic$Type extends MessageType<PublicClinic> {
         message.name = "";
         message.status = 0;
         message.timezone = "";
+        message.bookingPaused = false;
         if (value !== undefined)
             reflectionMergePartial<PublicClinic>(this, message, value);
         return message;
@@ -6193,6 +6228,9 @@ class PublicClinic$Type extends MessageType<PublicClinic> {
                     break;
                 case /* optional string address */ 5:
                     message.address = reader.string();
+                    break;
+                case /* bool booking_paused */ 6:
+                    message.bookingPaused = reader.bool();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -6221,6 +6259,9 @@ class PublicClinic$Type extends MessageType<PublicClinic> {
         /* optional string address = 5; */
         if (message.address !== undefined)
             writer.tag(5, WireType.LengthDelimited).string(message.address);
+        /* bool booking_paused = 6; */
+        if (message.bookingPaused !== false)
+            writer.tag(6, WireType.Varint).bool(message.bookingPaused);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -10130,7 +10171,8 @@ class NetworkSubscriptionInfo$Type extends MessageType<NetworkSubscriptionInfo> 
             { no: 3, name: "contracted_practitioners", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
             { no: 4, name: "stage", kind: "enum", T: () => ["grpc.SubscriptionStage", SubscriptionStage, "SUBSCRIPTION_STAGE_"] },
             { no: 5, name: "covered_through", kind: "scalar", opt: true, T: 9 /*ScalarType.STRING*/ },
-            { no: 6, name: "payments", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => PaymentInfo }
+            { no: 6, name: "payments", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => PaymentInfo },
+            { no: 7, name: "usage", kind: "message", T: () => PlanUsage }
         ]);
     }
     create(value?: PartialMessage<NetworkSubscriptionInfo>): NetworkSubscriptionInfo {
@@ -10167,6 +10209,9 @@ class NetworkSubscriptionInfo$Type extends MessageType<NetworkSubscriptionInfo> 
                 case /* repeated grpc.PaymentInfo payments */ 6:
                     message.payments.push(PaymentInfo.internalBinaryRead(reader, reader.uint32(), options));
                     break;
+                case /* grpc.PlanUsage usage */ 7:
+                    message.usage = PlanUsage.internalBinaryRead(reader, reader.uint32(), options, message.usage);
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -10197,6 +10242,9 @@ class NetworkSubscriptionInfo$Type extends MessageType<NetworkSubscriptionInfo> 
         /* repeated grpc.PaymentInfo payments = 6; */
         for (let i = 0; i < message.payments.length; i++)
             PaymentInfo.internalBinaryWrite(message.payments[i], writer.tag(6, WireType.LengthDelimited).fork(), options).join();
+        /* grpc.PlanUsage usage = 7; */
+        if (message.usage)
+            PlanUsage.internalBinaryWrite(message.usage, writer.tag(7, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -10207,6 +10255,76 @@ class NetworkSubscriptionInfo$Type extends MessageType<NetworkSubscriptionInfo> 
  * @generated MessageType for protobuf message grpc.NetworkSubscriptionInfo
  */
 export const NetworkSubscriptionInfo = new NetworkSubscriptionInfo$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class PlanUsage$Type extends MessageType<PlanUsage> {
+    constructor() {
+        super("grpc.PlanUsage", [
+            { no: 1, name: "appointments_used", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 2, name: "appointments_limit", kind: "scalar", opt: true, T: 13 /*ScalarType.UINT32*/ },
+            { no: 3, name: "active_practitioners", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 4, name: "practitioners_limit", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
+        ]);
+    }
+    create(value?: PartialMessage<PlanUsage>): PlanUsage {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.appointmentsUsed = 0;
+        message.activePractitioners = 0;
+        message.practitionersLimit = 0;
+        if (value !== undefined)
+            reflectionMergePartial<PlanUsage>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: PlanUsage): PlanUsage {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* uint32 appointments_used */ 1:
+                    message.appointmentsUsed = reader.uint32();
+                    break;
+                case /* optional uint32 appointments_limit */ 2:
+                    message.appointmentsLimit = reader.uint32();
+                    break;
+                case /* uint32 active_practitioners */ 3:
+                    message.activePractitioners = reader.uint32();
+                    break;
+                case /* uint32 practitioners_limit */ 4:
+                    message.practitionersLimit = reader.uint32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: PlanUsage, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* uint32 appointments_used = 1; */
+        if (message.appointmentsUsed !== 0)
+            writer.tag(1, WireType.Varint).uint32(message.appointmentsUsed);
+        /* optional uint32 appointments_limit = 2; */
+        if (message.appointmentsLimit !== undefined)
+            writer.tag(2, WireType.Varint).uint32(message.appointmentsLimit);
+        /* uint32 active_practitioners = 3; */
+        if (message.activePractitioners !== 0)
+            writer.tag(3, WireType.Varint).uint32(message.activePractitioners);
+        /* uint32 practitioners_limit = 4; */
+        if (message.practitionersLimit !== 0)
+            writer.tag(4, WireType.Varint).uint32(message.practitionersLimit);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.PlanUsage
+ */
+export const PlanUsage = new PlanUsage$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class PaymentInfo$Type extends MessageType<PaymentInfo> {
     constructor() {

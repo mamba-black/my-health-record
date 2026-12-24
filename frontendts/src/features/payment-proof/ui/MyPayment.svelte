@@ -95,6 +95,15 @@ async function upload(event: Event) {
           <span class="ml-2">Pagado hasta el {formatDay(subscription.coveredThrough)}</span>
         {/if}
       </p>
+      {#if subscription.usage}
+        {@const usage = subscription.usage}
+        <p class="mb-4 text-gray-700" data-testid="plan-usage">
+          Citas este mes: <span class="font-medium">{usage.appointmentsUsed}</span>
+          {usage.appointmentsLimit === undefined ? "(sin límite)" : `de ${usage.appointmentsLimit}`}
+          · Médicos activos: <span class="font-medium">{usage.activePractitioners}</span> de
+          {usage.practitionersLimit}
+        </p>
+      {/if}
       {#if subscription.payments.length > 0}
         <h3 class="font-medium text-gray-700">Mis pagos</h3>
         <ul class="mb-4 divide-y divide-gray-100">

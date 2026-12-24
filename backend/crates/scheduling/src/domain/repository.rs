@@ -78,6 +78,9 @@ pub trait ScheduleRepository: Send + Sync {
 
 #[async_trait]
 pub trait AppointmentRepository: Send + Sync {
+    /// La red ya usó las citas del mes que permite su plan.
+    async fn monthly_limit_reached(&self, network_id: &Uuid) -> Result<bool, SchedulingError>;
+
     /// Inserta la cita y su recordatorio juntos. Si el horario del médico ya está
     /// ocupado en su red, responde [`SchedulingError::SlotUnavailable`].
     async fn insert(

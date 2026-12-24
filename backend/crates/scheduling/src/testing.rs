@@ -178,7 +178,9 @@ impl AppointmentRepository for InMemoryAppointments {
                     })
                     .map(|s| s.max_walk_ins_per_day)
             })
-            .ok_or_else(|| SchedulingError::NotFound("El médico no atiende en esta clínica".into()))?;
+            .ok_or_else(|| {
+                SchedulingError::NotFound("El médico no atiende en esta clínica".into())
+            })?;
         let mut all = lock(&self.appointments);
         let used = all
             .iter()
@@ -187,7 +189,8 @@ impl AppointmentRepository for InMemoryAppointments {
                     && o.practitioner_user_id == a.practitioner_user_id
                     && o.is_walk_in()
                     && o.status == AppointmentStatus::Arrived
-                    && o.arrived_at.is_some_and(|at| at >= day_start && at < day_end)
+                    && o.arrived_at
+                        .is_some_and(|at| at >= day_start && at < day_end)
             })
             .count();
         if used >= usize::from(limit) {
@@ -218,6 +221,10 @@ impl AppointmentRepository for InMemoryAppointments {
             ..a.clone()
         };
         Ok(())
+    }
+
+    async fn monthly_limit_reached(&self, _network_id: &Uuid) -> Result<bool, SchedulingError> {
+        Ok(false)
     }
 
     async fn busy(

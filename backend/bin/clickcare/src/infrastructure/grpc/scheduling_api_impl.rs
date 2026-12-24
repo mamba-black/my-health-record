@@ -238,7 +238,13 @@ impl PublicSchedulingApi for PublicSchedulingApiImpl {
             .public_clinic(&request.into_inner().subdomain)
             .await
             .map_err(|e| to_status(e, None))?;
+        let booking_paused = self
+            .schedules
+            .booking_paused(&clinic)
+            .await
+            .map_err(|e| to_status(e, None))?;
         Ok(Response::new(grpc::PublicClinic {
+            booking_paused,
             organization_id: clinic.id.to_string(),
             name: clinic.name,
             status: clinic_status_to_proto(clinic.status) as i32,

@@ -13,6 +13,9 @@ pub trait SubscriptionRepository: Send + Sync {
     /// Límites guardados; los planes sin fila usan los del código.
     async fn plan_settings(&self) -> Result<Vec<PlanSettings>, SubscriptionError>;
 
+    /// Citas creadas en el mes en curso (Lima) y médicos activos de la red.
+    async fn usage(&self, network_id: &Uuid) -> Result<(u32, u32), SubscriptionError>;
+
     async fn save_plan_settings(
         &self,
         settings: &PlanSettings,

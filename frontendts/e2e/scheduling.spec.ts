@@ -131,8 +131,9 @@ test("Recepción reserva por un paciente sin cuenta y registra su llegada", asyn
 test("El médico publica su horario y ve el enlace de su clínica", async ({ page }, testInfo) => {
   const email = workerEmail("agenda-medico", testInfo.parallelIndex);
   await signInAs(page, "practitioner-scheduled", email);
-  await expect(page.getByRole("link", { name: "Mi agenda" })).toBeVisible();
+  // El ingreso como paciente abre el portal, que no lleva la barra con «Mi agenda».
   await page.goto("/schedule");
+  await expect(page.getByRole("link", { name: "Mi agenda" })).toBeVisible();
   const editor = page.getByTestId("schedule-editor");
   await expect(editor.locator('[data-weekday="1"] input[type="time"]').first()).toHaveValue("00:00");
   await editor.getByRole("button", { name: "Guardar horario" }).click();

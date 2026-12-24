@@ -58,6 +58,14 @@ impl Plan {
     }
 }
 
+/// Lo que una red lleva usado frente a sus límites.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlanUsage {
+    pub appointments_used: u32,
+    pub active_practitioners: u32,
+    pub limits: PlanLimits,
+}
+
 /// Límites configurables de un plan.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PlanSettings {

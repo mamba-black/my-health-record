@@ -114,6 +114,10 @@ onMount(async () => {
         </p>
         <a class="mt-2 inline-block text-sm font-medium underline" href={MY_APPOINTMENTS}>Ver mis citas</a>
       </div>
+    {:else if clinic.bookingPaused}
+      <p class="mt-6 p-3 rounded-md bg-amber-50 border border-amber-200 text-sm text-amber-800" role="status">
+        Esta clínica no recibe reservas en línea por ahora.
+      </p>
     {:else if practitioners.length === 0}
       <p class="mt-6 text-sm text-gray-500">Por ahora no hay médicos con horario publicado.</p>
     {:else}

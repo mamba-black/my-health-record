@@ -31,13 +31,16 @@ export const seed = (scenario: SeedScenario, email: string): SeedResult =>
   JSON.parse(runDbScript("e2e/support/seed.ts", scenario, email));
 
 /** Red nueva con una clínica activa (ver `e2e/support/seed-admin-clinic.ts`). */
-export const seedAdminClinic = (): {
+export const seedAdminClinic = (
+  appointmentsUsed = 0,
+): {
   organizationId: string;
   name: string;
+  subdomain: string;
   taxId: string;
   ownerEmail: string;
   memberEmail: string;
-} => JSON.parse(runDbScript("e2e/support/seed-admin-clinic.ts"));
+} => JSON.parse(runDbScript("e2e/support/seed-admin-clinic.ts", String(appointmentsUsed)));
 
 /** Cita de este momento del médico (ver `e2e/support/seed-appointment.ts`). */
 export const seedAppointment = (

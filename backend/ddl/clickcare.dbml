@@ -1,7 +1,7 @@
 Project ClickCare {
   database_type: 'PostgreSQL'
   Note: '''
-    Esquema consolidado de ClickCare (migraciones V1 a V20).
+    Esquema consolidado de ClickCare (migraciones V1 a V21).
     Arquitectura multi-tenant por red clínica (network_id) y clínica (organization_id),
     organizada en cinco contextos acotados: identity, administration, scheduling, subscription y platform.
     Modelado alineado a HL7 FHIR R4.

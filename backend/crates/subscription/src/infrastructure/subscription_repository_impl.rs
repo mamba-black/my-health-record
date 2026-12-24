@@ -59,6 +59,31 @@ impl SubscriptionRepository for SubscriptionRepositoryImpl {
         .collect()
     }
 
+    async fn usage(&self, network_id: &Uuid) -> Result<(u32, u32), SubscriptionError> {
+        let failed = "Error al leer el consumo de la red";
+        let row = toasty::sql::query(
+            "select coalesce((select appointments from subscription.monthly_usage \
+                              where network_id = $1 and month = date_trunc('month', \
+                                    now() at time zone 'America/Lima')::date), 0)::bigint, \
+                    (select count(distinct m.user_id) from administration.membership m \
+                     join administration.organization o on o.id = m.organization_id \
+                     where o.network_id = $1 and m.role = 'PRACTITIONER' \
+                       and m.status = 'ACTIVE')::bigint",
+        )
+        .bind(*network_id)
+        .column_types([Type::I64, Type::I64])
+        .exec(&mut self.db.clone())
+        .await
+        .map_err(db_error(failed))?
+        .pop()
+        .ok_or_else(|| invalid_row(failed.to_string()))?;
+        let mut row = Row::new(row);
+        let appointments: i64 = row.required()?;
+        let practitioners: i64 = row.required()?;
+        let number = |value: i64| u32::try_from(value).unwrap_or(u32::MAX);
+        Ok((number(appointments), number(practitioners)))
+    }
+
     async fn save_plan_settings(
         &self,
         settings: &PlanSettings,
