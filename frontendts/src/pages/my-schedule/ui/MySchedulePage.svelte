@@ -1,7 +1,12 @@
 <script lang="ts">
 import { onMount } from "svelte";
 import { APPOINTMENT_STATUS_LABELS, formatDateTime } from "$entities/appointment";
-import { loadProfileContext, practitionerClinics, profileContext } from "$entities/session";
+import {
+  loadProfileContext,
+  practitionerClinics,
+  profileContext,
+  restrictionMessage,
+} from "$entities/session";
 import { ScheduleEditor, WalkInLimit } from "$features/manage-schedule";
 import {
   AppointmentKind,
@@ -95,10 +100,14 @@ onMount(() => {
         {clinic.organizationName} · enlace público:
         <a class="underline" href="{CLINIC_PUBLIC_PREFIX}{clinic.organizationSubdomain}">/c/{clinic.organizationSubdomain}</a>
       </p>
-      {#key clinic.organizationId}
-        <ScheduleEditor organizationId={clinic.organizationId} />
-        <WalkInLimit canEdit={canConfigure} organizationId={clinic.organizationId} practitionerUserId={clinic.userId} />
-      {/key}
+      {#if restrictionMessage(clinic)}
+        <p class="mt-3 p-3 rounded-md bg-amber-50 text-sm text-amber-900" role="status">{restrictionMessage(clinic)}</p>
+      {:else}
+        {#key clinic.organizationId}
+          <ScheduleEditor organizationId={clinic.organizationId} />
+          <WalkInLimit canEdit={canConfigure} organizationId={clinic.organizationId} practitionerUserId={clinic.userId} />
+        {/key}
+      {/if}
 
       <h2 class="mt-8 text-lg font-semibold text-gray-900">Mis citas de los próximos días</h2>
       {#if message}

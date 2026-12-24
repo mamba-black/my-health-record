@@ -14,6 +14,7 @@ import {
   type SessionInput,
   sessionTokens,
   userApi,
+  ServiceRestriction,
 } from "$shared/api";
 import { isAdminPath, LOGIN, type Page, PORTAL } from "$shared/config";
 import { log, rememberSessionClinic, takeReturnToClinic } from "$shared/lib";
@@ -223,6 +224,18 @@ const activeIn =
     roles.includes(membership.role) &&
     membership.status === MembershipStatus.ACTIVE &&
     membership.organizationStatus === ClinicStatus.ACTIVE;
+
+/** Aviso de una clínica restringida por falta de pago, o `null` si opera con normalidad. */
+export function restrictionMessage(membership: Membership | undefined): string | null {
+  switch (membership?.restriction) {
+    case ServiceRestriction.READ_ONLY:
+      return "Clínica en solo lectura: no se pueden crear ni reprogramar citas.";
+    case ServiceRestriction.TERMINATED:
+      return "El servicio de esta clínica está de baja por falta de pago.";
+    default:
+      return null;
+  }
+}
 
 /** Puede buscar y ver pacientes: es médico o recepcionista activo en una clínica activa. */
 export const canSearchPatients = derived(

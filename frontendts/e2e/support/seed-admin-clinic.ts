@@ -1,5 +1,5 @@
 // Siembra una red nueva con una clínica activa y su dueño, para el panel de operadores.
-// Uso: bun --env-file=../backend/.env e2e/support/seed-admin-clinic.ts [citas usadas este mes]
+// Uso: bun --env-file=../backend/.env e2e/support/seed-admin-clinic.ts [citas usadas este mes] [días de atraso]
 // Imprime `{ "organizationId", "name", "taxId", "ownerEmail" }`.
 const sql = new Bun.SQL(process.env.PG_URL as string);
 const [networkId, organizationId, ownerId] = [
@@ -32,6 +32,14 @@ if (used > 0) {
   await sql`
     insert into subscription.monthly_usage (network_id, month, appointments)
     values (${networkId}, date_trunc('month', now() at time zone 'America/Lima')::date, ${used})`;
+}
+const overdueDays = Number(process.argv[3] ?? 0);
+if (overdueDays > 0) {
+  await sql`
+    update subscription.network_subscription
+    set plan = 'AGENDA', contracted_practitioners = 1,
+        courtesy_through = (now() at time zone 'America/Lima')::date - ${overdueDays}::int
+    where network_id = ${networkId}`;
 }
 await sql.close();
 console.log(

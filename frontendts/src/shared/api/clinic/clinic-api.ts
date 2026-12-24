@@ -1,6 +1,7 @@
 import { clinicApiClient, clinicSubscriptionApiClient, supportAccessApiClient } from "../grpc";
 import type {
   ClinicMember,
+  ClinicExport,
   ClinicSummary,
   Membership,
   MembershipRole,
@@ -40,6 +41,8 @@ export const clinicApi = {
     call(() => clinicSubscriptionApiClient.getMySubscription({ organizationId })),
   getMyPaymentReceipt: (organizationId: string, paymentId: string): Promise<PaymentReceipt> =>
     call(() => clinicSubscriptionApiClient.getMyPaymentReceipt({ organizationId, paymentId })),
+  exportClinic: (organizationId: string): Promise<ClinicExport> =>
+    call(() => clinicApiClient.exportClinic({ organizationId })),
   joinClinic: (membershipId: string): Promise<Membership> =>
     call(() => clinicApiClient.joinClinic({ membershipId })),
   activatePractitioner: (membershipId: string): Promise<Membership> =>

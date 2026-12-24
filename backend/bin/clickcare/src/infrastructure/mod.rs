@@ -32,6 +32,7 @@ use tonic_web::GrpcWebLayer;
 use tracing::info;
 use user::application::integration::service::token_service::TokenService;
 
+pub mod export;
 pub mod cli;
 pub mod grpc;
 pub mod http;
@@ -401,6 +402,7 @@ pub async fn build_services(
         Arc::clone(&administration.membership_use_cases),
         Arc::clone(&access),
         Arc::clone(&user_di.user_repository),
+        Arc::new(export::ClinicExporter::connect(&resolved_url).await?),
     );
     let patient_api = PatientApiImpl::new(
         Arc::clone(&administration.state.patient_repository),

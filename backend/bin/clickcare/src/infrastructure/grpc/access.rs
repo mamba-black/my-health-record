@@ -319,7 +319,7 @@ pub fn action_to_proto(action: ProtectedAction) -> grpc::ProtectedAction {
         ProtectedAction::CancelAppointment | ProtectedAction::RescheduleAppointment => {
             P::ActionManageAppointment
         }
-        ProtectedAction::ViewStaff => P::ActionConfigureClinic,
+        ProtectedAction::ViewStaff | ProtectedAction::ExportClinicData => P::ActionConfigureClinic,
         ProtectedAction::CheckIn => P::ActionCheckIn,
         ProtectedAction::LinkPatientAccount => P::ActionLinkPatientAccount,
         ProtectedAction::UnlinkPatientAccount => P::ActionUnlinkPatientAccount,

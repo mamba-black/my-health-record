@@ -6,8 +6,9 @@ import {
   MEMBERSHIP_ROLE_LABELS as ROLE_LABELS,
   MEMBERSHIP_STATUS_LABELS as STATUS_LABELS,
 } from "$entities/profile";
-import { loadProfileContext, profileContext } from "$entities/session";
+import { loadProfileContext, profileContext, restrictionMessage } from "$entities/session";
 import { RequestMembershipForm, StaffPanel } from "$features/clinic-staff";
+import { ExportClinic } from "$features/export-clinic";
 import { runWithRequirements } from "$features/profile";
 import { SupportAccess } from "$features/support-access";
 import { MyPayment } from "$features/payment-proof";
@@ -17,6 +18,7 @@ import {
   type Membership,
   MembershipRole,
   MembershipStatus,
+  ServiceRestriction,
 } from "$shared/api";
 import { log } from "$shared/lib";
 
@@ -68,6 +70,8 @@ function actionsFor(membership: Membership): MembershipAction[] {
       run: () => clinicApi.activatePractitioner(membership.id),
     });
   }
+  // Restringida: ni se suma personal ni se activa nada.
+  if (membership.restriction !== ServiceRestriction.NONE) return [];
   if (
     membership.role === MembershipRole.OWNER &&
     membership.status === MembershipStatus.ACTIVE &&
@@ -127,6 +131,9 @@ async function start(membership: Membership, action: MembershipAction) {
               {ROLE_LABELS[membership.role]} · <span data-status>{STATUS_LABELS[membership.status]}</span>
             </p>
             <p class="text-xs text-gray-500">{CLINIC_STATUS_LABELS[membership.organizationStatus]}</p>
+            {#if restrictionMessage(membership)}
+              <p class="mt-1 text-sm text-amber-800" data-restriction>{restrictionMessage(membership)}</p>
+            {/if}
           </div>
           <div class="flex gap-2">
             {#if managesStaff(membership)}
@@ -140,7 +147,11 @@ async function start(membership: Membership, action: MembershipAction) {
             {/if}
             {#if membership.role === MembershipRole.OWNER && membership.status === MembershipStatus.ACTIVE}
               <SupportAccess organizationId={membership.organizationId} />
-              <MyPayment organizationId={membership.organizationId} />
+              <ExportClinic organizationId={membership.organizationId} />
+              <MyPayment
+                organizationId={membership.organizationId}
+                startOpen={membership.restriction === ServiceRestriction.TERMINATED}
+              />
             {/if}
             {#each actionsFor(membership) as action (action.label)}
               <button
@@ -155,7 +166,10 @@ async function start(membership: Membership, action: MembershipAction) {
           </div>
           {#if openStaff === membership.organizationId}
             <div class="w-full">
-              <StaffPanel organizationId={membership.organizationId} />
+              <StaffPanel
+                organizationId={membership.organizationId}
+                restricted={membership.restriction !== ServiceRestriction.NONE}
+              />
             </div>
           {/if}
         </li>

@@ -115,6 +115,8 @@ pub enum ProtectedAction {
     RescheduleAppointment,
     /// Ver el personal de la clínica.
     ViewStaff,
+    /// El dueño descarga los datos de su clínica, en cualquier estado y etapa.
+    ExportClinicData,
     /// Registrar llegada, verificación del documento e inasistencia.
     CheckIn,
     /// Sugerir y confirmar el vínculo de un paciente sin cuenta con su cuenta.
@@ -623,7 +625,7 @@ fn required_membership<'a>(
         | A::ConfirmLicense
         | A::ApproveMember
         | A::ViewStaff => active(&[Owner, Admin]),
-        A::ActivateClinic | A::UnlinkPatientAccount => active(&[Owner]),
+        A::ActivateClinic | A::UnlinkPatientAccount | A::ExportClinicData => active(&[Owner]),
     }
 }
 
@@ -648,6 +650,7 @@ fn subscription_allows(
         | A::CancelAppointment
         | A::UnlinkPatientAccount => (true, action == A::ViewStaff && is_owner),
         A::SuspendMember => (true, is_owner),
+        A::ExportClinicData => (true, true),
         A::ConfirmAppointment
         | A::JoinClinic
         | A::CreateClinic
@@ -697,7 +700,7 @@ fn subscription_allows(
 fn allowed_clinic_statuses(action: ProtectedAction) -> &'static [ClinicStatus] {
     use ProtectedAction as A;
     match action {
-        A::CreateClinic => &[],
+        A::CreateClinic | A::ExportClinicData => &[],
         A::JoinClinic
         | A::ConfigureClinic
         | A::InviteStaff
@@ -1121,6 +1124,8 @@ mod tests {
         MembershipRole::Admin,
         false
     )]
+    #[case::baja_dueno_exporta(SubscriptionStage::Terminated, A::ExportClinicData, MembershipRole::Owner, true)]
+    #[case::admin_no_exporta(SubscriptionStage::Current, A::ExportClinicData, MembershipRole::Admin, false)]
     #[case::baja_dueno_ve_personal(
         SubscriptionStage::Terminated,
         A::ViewStaff,

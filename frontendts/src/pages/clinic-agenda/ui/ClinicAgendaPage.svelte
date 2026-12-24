@@ -6,7 +6,12 @@ import {
   formatTime,
   isUpcoming,
 } from "$entities/appointment";
-import { agendaClinics, loadProfileContext, profileContext } from "$entities/session";
+import {
+  agendaClinics,
+  loadProfileContext,
+  profileContext,
+  restrictionMessage,
+} from "$entities/session";
 import { BookForPatientForm, WalkInForm } from "$features/reception";
 import {
   AppointmentKind,
@@ -18,6 +23,7 @@ import {
   MembershipRole,
   MembershipStatus,
   schedulingApi,
+  ServiceRestriction,
 } from "$shared/api";
 import { log } from "$shared/lib";
 
@@ -40,6 +46,9 @@ const canSearch = $derived(
   ),
 );
 const clinic = $derived($agendaClinics.find((m) => m.organizationId === selected));
+const restricted = $derived(
+  clinic !== undefined && clinic.restriction !== ServiceRestriction.NONE,
+);
 const isReception = $derived(
   ($profileContext?.memberships ?? []).some(
     (m) =>
@@ -157,6 +166,9 @@ onMount(() => {
       <input aria-label="Día" bind:value={day} class="rounded-md border border-gray-300 px-2 py-1" type="date" />
     </div>
 
+    {#if restrictionMessage(clinic)}
+      <p class="mt-4 p-3 rounded-md bg-amber-50 text-sm text-amber-900" role="status">{restrictionMessage(clinic)}</p>
+    {/if}
     {#if message}
       <p class="mt-4 p-3 rounded-md bg-emerald-50 border border-emerald-200 text-sm text-emerald-800" role="status">{message}</p>
     {/if}
@@ -181,7 +193,7 @@ onMount(() => {
       </div>
     {/if}
 
-    {#if isReception && clinic && day === today()}
+    {#if isReception && clinic && !restricted && day === today()}
       <div class="mt-6">
         {#key clinic.organizationId}
           <WalkInForm onRegistered={walkInRegistered} organizationId={clinic.organizationId} subdomain={clinic.organizationSubdomain} />
@@ -263,7 +275,7 @@ onMount(() => {
       {/each}
     </ul>
 
-    {#if clinic}
+    {#if clinic && !restricted}
       <div class="mt-8">
         {#key clinic.organizationId}
           <BookForPatientForm

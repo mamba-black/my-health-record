@@ -8,7 +8,8 @@ import { log } from "$shared/lib";
  * Personal de una clínica para el dueño o un administrador: aprueba o rechaza las
  * solicitudes de ingreso e invita por correo.
  */
-let { organizationId }: { organizationId: string } = $props();
+let { organizationId, restricted = false }: { organizationId: string; restricted?: boolean } =
+  $props();
 
 let members = $state<ClinicMember[]>([]);
 let loading = $state(true);
@@ -88,6 +89,7 @@ onMount(load);
             </p>
           </div>
           <div class="flex gap-2">
+            {#if !restricted}
             <button
               class="rounded-md bg-cyan-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-cyan-700 disabled:opacity-50"
               disabled={busy}
@@ -96,6 +98,7 @@ onMount(load);
             >
               Aprobar
             </button>
+            {/if}
             <button
               class="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
               disabled={busy}
@@ -123,6 +126,7 @@ onMount(load);
     </ul>
   {/if}
 
+  {#if !restricted}
   <h3 class="mt-4 text-sm font-semibold text-gray-900">Invitar por correo</h3>
   <form class="mt-2 flex flex-wrap items-end gap-3" onsubmit={invite}>
     <input
@@ -151,5 +155,6 @@ onMount(load);
   </form>
   {#if inviteMessage}
     <p class="mt-2 text-sm text-emerald-700" role="status">{inviteMessage}</p>
+  {/if}
   {/if}
 </section>

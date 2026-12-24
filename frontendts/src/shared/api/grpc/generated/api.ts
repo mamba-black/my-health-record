@@ -488,6 +488,35 @@ export interface Membership {
      * @generated from protobuf field: string organization_subdomain = 9
      */
     organizationSubdomain: string; // Enlace de la clínica (`/c/<subdominio>`)
+    /**
+     * / Restricción por la suscripción de su red, sin decir plan ni fechas. Solo en los
+     * / requisitos del perfil.
+     *
+     * @generated from protobuf field: grpc.ServiceRestriction restriction = 10
+     */
+    restriction: ServiceRestriction;
+}
+/**
+ * @generated from protobuf message grpc.ExportClinicRequest
+ */
+export interface ExportClinicRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+}
+/**
+ * @generated from protobuf message grpc.ClinicExport
+ */
+export interface ClinicExport {
+    /**
+     * @generated from protobuf field: string file_name = 1
+     */
+    fileName: string;
+    /**
+     * @generated from protobuf field: bytes content = 2
+     */
+    content: Uint8Array;
 }
 /**
  * @generated from protobuf message grpc.RequestMembershipRequest
@@ -3180,6 +3209,23 @@ export enum ClinicStatus {
     SUSPENDED = 3
 }
 /**
+ * @generated from protobuf enum grpc.ServiceRestriction
+ */
+export enum ServiceRestriction {
+    /**
+     * @generated from protobuf enum value: SERVICE_RESTRICTION_NONE = 0;
+     */
+    NONE = 0,
+    /**
+     * @generated from protobuf enum value: SERVICE_RESTRICTION_READ_ONLY = 1;
+     */
+    READ_ONLY = 1,
+    /**
+     * @generated from protobuf enum value: SERVICE_RESTRICTION_TERMINATED = 2;
+     */
+    TERMINATED = 2
+}
+/**
  * @generated from protobuf enum grpc.AppointmentStatus
  */
 export enum AppointmentStatus {
@@ -4581,7 +4627,8 @@ class Membership$Type extends MessageType<Membership> {
             { no: 6, name: "role", kind: "enum", T: () => ["grpc.MembershipRole", MembershipRole, "MEMBERSHIP_ROLE_"] },
             { no: 7, name: "status", kind: "enum", T: () => ["grpc.MembershipStatus", MembershipStatus, "MEMBERSHIP_STATUS_"] },
             { no: 8, name: "license_confirmed", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
-            { no: 9, name: "organization_subdomain", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 9, name: "organization_subdomain", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 10, name: "restriction", kind: "enum", T: () => ["grpc.ServiceRestriction", ServiceRestriction, "SERVICE_RESTRICTION_"] }
         ]);
     }
     create(value?: PartialMessage<Membership>): Membership {
@@ -4595,6 +4642,7 @@ class Membership$Type extends MessageType<Membership> {
         message.status = 0;
         message.licenseConfirmed = false;
         message.organizationSubdomain = "";
+        message.restriction = 0;
         if (value !== undefined)
             reflectionMergePartial<Membership>(this, message, value);
         return message;
@@ -4630,6 +4678,9 @@ class Membership$Type extends MessageType<Membership> {
                     break;
                 case /* string organization_subdomain */ 9:
                     message.organizationSubdomain = reader.string();
+                    break;
+                case /* grpc.ServiceRestriction restriction */ 10:
+                    message.restriction = reader.int32();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -4670,6 +4721,9 @@ class Membership$Type extends MessageType<Membership> {
         /* string organization_subdomain = 9; */
         if (message.organizationSubdomain !== "")
             writer.tag(9, WireType.LengthDelimited).string(message.organizationSubdomain);
+        /* grpc.ServiceRestriction restriction = 10; */
+        if (message.restriction !== 0)
+            writer.tag(10, WireType.Varint).int32(message.restriction);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -4680,6 +4734,108 @@ class Membership$Type extends MessageType<Membership> {
  * @generated MessageType for protobuf message grpc.Membership
  */
 export const Membership = new Membership$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ExportClinicRequest$Type extends MessageType<ExportClinicRequest> {
+    constructor() {
+        super("grpc.ExportClinicRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<ExportClinicRequest>): ExportClinicRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        if (value !== undefined)
+            reflectionMergePartial<ExportClinicRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ExportClinicRequest): ExportClinicRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: ExportClinicRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.ExportClinicRequest
+ */
+export const ExportClinicRequest = new ExportClinicRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ClinicExport$Type extends MessageType<ClinicExport> {
+    constructor() {
+        super("grpc.ClinicExport", [
+            { no: 1, name: "file_name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "content", kind: "scalar", T: 12 /*ScalarType.BYTES*/ }
+        ]);
+    }
+    create(value?: PartialMessage<ClinicExport>): ClinicExport {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.fileName = "";
+        message.content = new Uint8Array(0);
+        if (value !== undefined)
+            reflectionMergePartial<ClinicExport>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ClinicExport): ClinicExport {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string file_name */ 1:
+                    message.fileName = reader.string();
+                    break;
+                case /* bytes content */ 2:
+                    message.content = reader.bytes();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: ClinicExport, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string file_name = 1; */
+        if (message.fileName !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.fileName);
+        /* bytes content = 2; */
+        if (message.content.length)
+            writer.tag(2, WireType.LengthDelimited).bytes(message.content);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.ClinicExport
+ */
+export const ClinicExport = new ClinicExport$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class RequestMembershipRequest$Type extends MessageType<RequestMembershipRequest> {
     constructor() {
@@ -11560,6 +11716,7 @@ export const PlatformAdminApi = new ServiceType("grpc.PlatformAdminApi", [
  */
 export const ClinicApi = new ServiceType("grpc.ClinicApi", [
     { name: "CreateClinic", options: {}, I: CreateClinicRequest, O: CreateClinicResponse },
+    { name: "ExportClinic", options: {}, I: ExportClinicRequest, O: ClinicExport },
     { name: "UpdateClinicSetup", options: {}, I: UpdateClinicSetupRequest, O: ClinicSummary },
     { name: "ActivateClinic", options: {}, I: ClinicIdRequest, O: ClinicSummary },
     { name: "InviteMember", options: {}, I: InviteMemberRequest, O: Membership },

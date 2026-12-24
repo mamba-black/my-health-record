@@ -17,6 +17,9 @@ administration.workspace = true
 scheduling.workspace = true
 platform.workspace = true
 subscription.workspace = true
+zip = { version = "2", default-features = false, features = ["deflate"] }
+audit_writer = { path = "../../crates/audit_writer" }
+toasty.workspace = true
 jiff.workspace = true
 async-trait.workspace = true
 lettre.workspace = true

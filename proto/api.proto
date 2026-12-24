@@ -104,6 +104,10 @@ service ClinicApi {
     /// crear una clínica, y puede crear más de una.
     rpc CreateClinic (CreateClinicRequest) returns (CreateClinicResponse) {}
 
+    /// ZIP con los datos de una clínica, solo para su dueño. Disponible en cualquier
+    /// estado y etapa de pago. Cada descarga queda auditada.
+    rpc ExportClinic (ExportClinicRequest) returns (ClinicExport) {}
+
     /// Guarda los datos legales de la clínica mientras está pendiente de activación.
     rpc UpdateClinicSetup (UpdateClinicSetupRequest) returns (ClinicSummary) {}
 
@@ -468,6 +472,24 @@ message Membership {
     MembershipStatus status = 7;
     bool license_confirmed = 8;
     string organization_subdomain = 9; // Enlace de la clínica (`/c/<subdominio>`)
+    /// Restricción por la suscripción de su red, sin decir plan ni fechas. Solo en los
+    /// requisitos del perfil.
+    ServiceRestriction restriction = 10;
+}
+
+enum ServiceRestriction {
+    SERVICE_RESTRICTION_NONE = 0;
+    SERVICE_RESTRICTION_READ_ONLY = 1;
+    SERVICE_RESTRICTION_TERMINATED = 2;
+}
+
+message ExportClinicRequest {
+    string organization_id = 1;
+}
+
+message ClinicExport {
+    string file_name = 1;
+    bytes content = 2;
 }
 
 message RequestMembershipRequest {

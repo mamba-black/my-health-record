@@ -12,6 +12,7 @@ export {
   practitionerClinics,
   preferredRole,
   profileContext,
+  restrictionMessage,
   setAuthSession,
   setSessionUser,
   setPendingRegistration,

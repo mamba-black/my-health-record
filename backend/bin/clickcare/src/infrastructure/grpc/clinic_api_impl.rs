@@ -1,8 +1,10 @@
+use crate::infrastructure::export::ClinicExporter;
 use crate::infrastructure::grpc;
 use crate::infrastructure::grpc::access::{AccessContextBuilder, claims_of, denied_to_status};
 use crate::infrastructure::grpc::clinic_api_impl::mapper::to_status;
 use crate::infrastructure::grpc::clinic_api_server::ClinicApi;
 use crate::infrastructure::grpc::user_api_impl::{clinic_status_to_proto, membership_to_proto};
+use crate::infrastructure::grpc::{ClinicExport, ExportClinicRequest};
 use administration::application::create_clinic_usecase::CreateClinicUseCase;
 use administration::application::dto::create_clinic::CreateClinicCommand;
 use administration::application::membership_usecase::{
@@ -23,6 +25,7 @@ pub struct ClinicApiImpl {
     membership_use_cases: Arc<MembershipUseCases>,
     access: Arc<AccessContextBuilder>,
     user_repository: Arc<dyn UserRepository>,
+    exporter: Arc<ClinicExporter>,
 }
 
 impl ClinicApiImpl {
@@ -31,12 +34,14 @@ impl ClinicApiImpl {
         membership_use_cases: Arc<MembershipUseCases>,
         access: Arc<AccessContextBuilder>,
         user_repository: Arc<dyn UserRepository>,
+        exporter: Arc<ClinicExporter>,
     ) -> Self {
         Self {
             create_clinic_use_case,
             membership_use_cases,
             access,
             user_repository,
+            exporter,
         }
     }
 
@@ -201,6 +206,39 @@ impl ClinicApi for ClinicApiImpl {
             .map_err(|error| membership_error(error, Some(organization_id)))?;
         self.access.invalidate(&invitee.id);
         Ok(Response::new(membership_to_proto(&entry)))
+    }
+
+    async fn export_clinic(
+        &self,
+        request: Request<ExportClinicRequest>,
+    ) -> Result<Response<ClinicExport>, Status> {
+        let claims = claims_of(&request)?;
+        let (user, ctx) = self.access.build(&claims).await?;
+        let organization_id = Uuid::parse_str(&request.get_ref().organization_id)
+            .map_err(|_| Status::invalid_argument("Clínica inválida"))?;
+        let clinic = self
+            .membership_use_cases
+            .clinic(&organization_id)
+            .await
+            .map_err(|error| membership_error(error, Some(organization_id)))?;
+        authorize(
+            ProtectedAction::ExportClinicData,
+            &ctx,
+            &administration::application::membership_usecase::clinic_target(&clinic),
+        )
+        .map_err(|denied| denied_to_status(denied, Some(organization_id)))?;
+        let archive = self
+            .exporter
+            .export(user.id, clinic.network_id, clinic.id, &clinic.subdomain)
+            .await
+            .map_err(|error| {
+                tracing::error!("{error}");
+                Status::internal("No se pudo exportar la clínica")
+            })?;
+        Ok(Response::new(ClinicExport {
+            file_name: archive.file_name,
+            content: archive.content,
+        }))
     }
 
     async fn join_clinic(

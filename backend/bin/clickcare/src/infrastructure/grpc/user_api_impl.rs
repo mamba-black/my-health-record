@@ -13,6 +13,7 @@ use app_core::domain::access::{
 };
 use app_core::domain::fhir::PersonLinkTarget;
 use app_core::domain::person_link::PersonLinkRegistry;
+use app_core::domain::subscription::{SubscriptionStage, SubscriptionView};
 use std::sync::Arc;
 use tonic::*;
 use tracing::{debug, error};
@@ -348,11 +349,27 @@ impl UserApi for UserApiImpl {
 
         Ok(Response::new(ProfileRequirements {
             fields,
-            memberships: memberships.iter().map(membership_to_proto).collect(),
+            memberships: memberships
+                .iter()
+                .map(|entry| Membership {
+                    restriction: restriction(ctx.subscriptions.of(Some(entry.organization.id)))
+                        as i32,
+                    ..membership_to_proto(entry)
+                })
+                .collect(),
             preferred_role: role_to_proto(user.preferred_role) as i32,
             missing_for_habitual: habitual_missing(&user),
             account: Some(to_sign_in_response(user)),
         }))
+    }
+}
+
+fn restriction(view: Option<SubscriptionView>) -> grpc_gen::ServiceRestriction {
+    use grpc_gen::ServiceRestriction as R;
+    match view.map(|view| view.stage) {
+        Some(SubscriptionStage::ReadOnly) => R::ReadOnly,
+        Some(SubscriptionStage::Terminated) => R::Terminated,
+        Some(SubscriptionStage::Current | SubscriptionStage::Grace) | None => R::None,
     }
 }
 
@@ -475,6 +492,7 @@ pub(crate) fn membership_to_proto(entry: &MembershipWithClinic) -> Membership {
         } as i32,
         license_confirmed: membership.license_confirmed,
         organization_subdomain: entry.organization.subdomain.clone(),
+        ..Membership::default()
     }
 }
 

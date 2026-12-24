@@ -18,7 +18,8 @@ import {
 } from "$shared/api";
 import { printHtml } from "$shared/lib";
 
-let { organizationId }: { organizationId: string } = $props();
+let { organizationId, startOpen = false }: { organizationId: string; startOpen?: boolean } =
+  $props();
 
 const MAX_BYTES = 3 * 1024 * 1024;
 const STATUSES: Record<number, string> = {
@@ -47,6 +48,10 @@ async function run(action: () => Promise<{ proofs: PaymentProofInfo[] }>) {
 
 // El aviso de vencimiento se ve sin abrir «Mi pago».
 onMount(async () => {
+  if (startOpen) {
+    toggle();
+    return;
+  }
   try {
     subscription = await clinicApi.getMySubscription(organizationId);
   } catch {
