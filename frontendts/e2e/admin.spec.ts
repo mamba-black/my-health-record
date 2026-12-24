@@ -111,7 +111,7 @@ test("el operador cambia el plan, registra un pago y lo anula", async ({ page, o
   await expect(page.getByRole("row")).toHaveCount(2);
   await expect(page.getByRole("row").last()).toContainText("Gratis");
   await page.getByRole("link", { name: clinic.name }).click();
-  await expect(page.getByText(clinic.ownerEmail)).toBeVisible();
+  await expect(page.getByText(clinic.ownerEmail, { exact: true })).toBeVisible();
   await expect(page.getByText("0 médicos activos · 0 citas este mes")).toHaveCount(2);
 
   await page.getByRole("button", { name: "Cambiar plan" }).click();

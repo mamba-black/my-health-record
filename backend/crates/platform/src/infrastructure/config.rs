@@ -21,6 +21,7 @@ use crate::infrastructure::audit_log_impl::AuditLogImpl;
 use crate::infrastructure::db_error;
 use crate::infrastructure::operator_repository_impl::OperatorRepositoryImpl;
 use crate::infrastructure::session::JwtOperatorSessions;
+use crate::infrastructure::support_codes::RandomSupportCodes;
 use crate::infrastructure::support_repository_impl::SupportRepositoryImpl;
 use crate::infrastructure::totp::TotpSecondFactor;
 use app_core::domain::error::ClickCareError;
@@ -129,6 +130,7 @@ pub async fn new(
             clinics,
             support,
             audit_log,
+            codes: Arc::new(RandomSupportCodes),
         }),
     })
 }

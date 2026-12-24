@@ -75,6 +75,11 @@ async function ensureClinic() {
   await sql`
     insert into administration.clinical_network (id, name) values (${CLINIC_NETWORK_ID}, 'Red E2E')
     on conflict (id) do nothing`;
+  // Las pruebas en paralelo activan muchos médicos: la red e2e va en un plan con cupo.
+  await sql`
+    update subscription.network_subscription
+    set plan = 'AGENDA', contracted_practitioners = 1000, courtesy_through = current_date + 30
+    where network_id = ${CLINIC_NETWORK_ID}`;
   await sql`
     insert into administration.organization (id, network_id, subdomain, name, owner_user_id, status, active)
     values (${CLINIC_ID}, ${CLINIC_NETWORK_ID}, 'e2e-clinica', 'Clínica E2E', ${CLINIC_OWNER_ID}, 'ACTIVE', true)

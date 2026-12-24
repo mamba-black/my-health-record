@@ -6,12 +6,11 @@ use crate::domain::error::PlatformError;
 use crate::domain::operator::Operator;
 use crate::domain::repository::{AuditLog, SupportRepository};
 use crate::domain::support::{
-    CODE_GRANT_HOURS, CODE_MINUTES, GRANT_HOURS, MAX_FAILED_CODES, SupportAgenda, SupportGrant,
+    CODE_GRANT_HOURS, CODE_MINUTES, GRANT_HOURS, MAX_FAILED_CODES, SupportAgenda, SupportCodes,
+    SupportGrant,
 };
 use app_core::domain::audit::{AuditActor, AuditEvent};
 use jiff::ToSpan;
-use ring::digest::{SHA256, digest};
-use ring::rand::{SecureRandom, SystemRandom};
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -20,6 +19,7 @@ pub struct SupportUseCases {
     pub(crate) clinics: Arc<dyn ClinicAdministration>,
     pub(crate) support: Arc<dyn SupportClinic>,
     pub(crate) audit_log: Arc<dyn AuditLog>,
+    pub(crate) codes: Arc<dyn SupportCodes>,
 }
 
 impl SupportUseCases {
@@ -121,7 +121,7 @@ impl SupportUseCases {
             .owner(&clinic)
             .await?
             .ok_or(PlatformError::AccountNotFound)?;
-        let code = new_code()?;
+        let code = self.codes.new_code()?;
         let expires_at = now
             .checked_add(CODE_MINUTES.minutes())
             .map_err(|_| PlatformError::InvalidDuration)?;
@@ -138,7 +138,7 @@ impl SupportUseCases {
                 &organization_id,
                 &operator.id,
                 &reason,
-                &hash(&organization_id, &code),
+                &self.codes.hash(&organization_id, &code),
                 expires_at,
                 &event,
             )
@@ -162,7 +162,7 @@ impl SupportUseCases {
             .await?
             .filter(|pending| pending.failed < MAX_FAILED_CODES)
             .ok_or(PlatformError::InvalidCode)?;
-        if pending.code_hash != hash(&organization_id, code.trim()) {
+        if pending.code_hash != self.codes.hash(&organization_id, code.trim()) {
             self.access.count_failed_code(&pending.id).await?;
             return Err(PlatformError::InvalidCode);
         }
@@ -212,21 +212,4 @@ fn required(reason: &str) -> Result<String, PlatformError> {
 fn after_hours(now: jiff::Timestamp, hours: u32) -> Result<jiff::Timestamp, PlatformError> {
     now.checked_add(i64::from(hours).hours())
         .map_err(|_| PlatformError::InvalidDuration)
-}
-
-/// Seis dígitos al azar.
-fn new_code() -> Result<String, PlatformError> {
-    let mut bytes = [0u8; 4];
-    SystemRandom::new()
-        .fill(&mut bytes)
-        .map_err(|_| PlatformError::CodeNotSent)?;
-    Ok(format!("{:06}", u32::from_le_bytes(bytes) % 1_000_000))
-}
-
-fn hash(organization_id: &Uuid, code: &str) -> String {
-    digest(&SHA256, format!("{organization_id}:{code}").as_bytes())
-        .as_ref()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
 }

@@ -1,6 +1,16 @@
 //! Acceso temporal de soporte a la agenda de una clínica.
 
+use crate::domain::error::PlatformError;
 use uuid::Uuid;
+
+/// Códigos que el dueño dicta por teléfono.
+pub trait SupportCodes: Send + Sync {
+    /// Seis dígitos al azar.
+    fn new_code(&self) -> Result<String, PlatformError>;
+
+    /// Huella que se guarda en lugar del código.
+    fn hash(&self, organization_id: &Uuid, code: &str) -> String;
+}
 
 /// Horas que el dueño puede conceder.
 pub const GRANT_HOURS: [u32; 2] = [1, 24];

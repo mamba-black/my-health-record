@@ -2,6 +2,7 @@ pub(crate) mod audit_log_impl;
 pub mod config;
 pub(crate) mod operator_repository_impl;
 pub(crate) mod session;
+pub(crate) mod support_codes;
 pub(crate) mod support_repository_impl;
 pub mod totp;
 
