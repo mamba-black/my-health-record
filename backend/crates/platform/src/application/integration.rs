@@ -126,6 +126,13 @@ pub trait ClinicAdministration: Send + Sync {
         event: &AuditEvent,
     ) -> Result<(), PlatformError>;
 
+    async fn set_account_active(
+        &self,
+        member: &StaffMember,
+        active: bool,
+        event: &AuditEvent,
+    ) -> Result<(), PlatformError>;
+
     async fn invite_member(
         &self,
         clinic: &Clinic,

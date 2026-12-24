@@ -35,4 +35,4 @@ El operador suspende la membresía en una clínica (o la cuenta entera) y puede 
 
 ## Avance
 
-Implementado: bloqueo y desbloqueo del acceso a una clínica. Falta: pruebas, avisos y bloquear la cuenta completa.
+Implementado: bloqueo del acceso a una clínica y de la cuenta completa (solo administrador; corta las sesiones), con prueba de punta a punta. Falta: avisos al dueño y al usuario.

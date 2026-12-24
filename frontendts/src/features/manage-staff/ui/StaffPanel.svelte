@@ -37,6 +37,7 @@ const INVITABLE = [MembershipRole.ADMIN, MembershipRole.PRACTITIONER, Membership
 
 let dialog = $state<"invite" | "owner" | null>(null);
 let member = $state<AdminStaffMember | null>(null);
+let account = $state<AdminStaffMember | null>(null);
 let email = $state("");
 let role = $state(MembershipRole.RECEPTIONIST);
 
@@ -53,6 +54,7 @@ const open = (next: "invite" | "owner") => {
 const close = () => {
   dialog = null;
   member = null;
+  account = null;
 };
 
 const BUTTON =
@@ -77,13 +79,22 @@ const FIELD =
       <li class="flex flex-wrap items-center justify-between gap-3 py-2 text-sm" data-staff={person.email}>
         <div>
           <p class="font-medium text-slate-900">{person.name || person.email}</p>
-          <p class="break-all text-slate-500">{person.email} · {ROLES[person.role]} · {STATUSES[person.status]}</p>
+          <p class="break-all text-slate-500">
+            {person.email} · {ROLES[person.role]} · {STATUSES[person.status]}{person.accountBlocked ? " · Cuenta bloqueada" : ""}
+          </p>
         </div>
-        {#if blockable(person.status)}
-          <button class={BUTTON} onclick={() => (member = person)} type="button">
-            {person.status === MembershipStatus.SUSPENDED ? "Desbloquear" : "Bloquear"}
-          </button>
-        {/if}
+        <div class="flex gap-2">
+          {#if blockable(person.status)}
+            <button class={BUTTON} onclick={() => (member = person)} type="button">
+              {person.status === MembershipStatus.SUSPENDED ? "Desbloquear" : "Bloquear"}
+            </button>
+          {/if}
+          {#if canAdminister}
+            <button class={BUTTON} onclick={() => (account = person)} type="button">
+              {person.accountBlocked ? "Desbloquear cuenta" : "Bloquear cuenta"}
+            </button>
+          {/if}
+        </div>
       </li>
     {:else}
       <li class="py-2 text-sm text-slate-500">Sin personal.</li>
@@ -91,7 +102,22 @@ const FIELD =
   </ul>
 </section>
 
-{#if member}
+{#if account}
+  {@const person = account}
+  <ReasonDialog
+    confirmLabel={person.accountBlocked ? "Desbloquear cuenta" : "Bloquear cuenta"}
+    danger={!person.accountBlocked}
+    description={person.accountBlocked
+      ? "Podrá volver a iniciar sesión."
+      : "Se cierran sus sesiones y no podrá entrar a ninguna de sus clínicas."}
+    onclose={close}
+    onconfirm={async (reason) =>
+      onchange(
+        await platformApi.setAccountBlocked(organizationId, person.membershipId, !person.accountBlocked, reason),
+      )}
+    title={`${person.accountBlocked ? "Desbloquear" : "Bloquear"} la cuenta de ${person.name || person.email}`}
+  />
+{:else if member}
   <ReasonDialog
     confirmLabel={blocked ? "Desbloquear" : "Bloquear"}
     danger={!blocked}

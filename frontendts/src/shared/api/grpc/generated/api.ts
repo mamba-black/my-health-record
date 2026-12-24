@@ -2491,6 +2491,31 @@ export interface AdminStaffMember {
      * @generated from protobuf field: grpc.MembershipStatus status = 5
      */
     status: MembershipStatus;
+    /**
+     * @generated from protobuf field: bool account_blocked = 6
+     */
+    accountBlocked: boolean;
+}
+/**
+ * @generated from protobuf message grpc.AccountChangeRequest
+ */
+export interface AccountChangeRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+    /**
+     * @generated from protobuf field: string membership_id = 2
+     */
+    membershipId: string;
+    /**
+     * @generated from protobuf field: bool blocked = 3
+     */
+    blocked: boolean;
+    /**
+     * @generated from protobuf field: string reason = 4
+     */
+    reason: string;
 }
 /**
  * @generated from protobuf message grpc.MemberChangeRequest
@@ -10645,7 +10670,8 @@ class AdminStaffMember$Type extends MessageType<AdminStaffMember> {
             { no: 2, name: "name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 3, name: "email", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 4, name: "role", kind: "enum", T: () => ["grpc.MembershipRole", MembershipRole, "MEMBERSHIP_ROLE_"] },
-            { no: 5, name: "status", kind: "enum", T: () => ["grpc.MembershipStatus", MembershipStatus, "MEMBERSHIP_STATUS_"] }
+            { no: 5, name: "status", kind: "enum", T: () => ["grpc.MembershipStatus", MembershipStatus, "MEMBERSHIP_STATUS_"] },
+            { no: 6, name: "account_blocked", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     create(value?: PartialMessage<AdminStaffMember>): AdminStaffMember {
@@ -10655,6 +10681,7 @@ class AdminStaffMember$Type extends MessageType<AdminStaffMember> {
         message.email = "";
         message.role = 0;
         message.status = 0;
+        message.accountBlocked = false;
         if (value !== undefined)
             reflectionMergePartial<AdminStaffMember>(this, message, value);
         return message;
@@ -10678,6 +10705,9 @@ class AdminStaffMember$Type extends MessageType<AdminStaffMember> {
                     break;
                 case /* grpc.MembershipStatus status */ 5:
                     message.status = reader.int32();
+                    break;
+                case /* bool account_blocked */ 6:
+                    message.accountBlocked = reader.bool();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -10706,6 +10736,9 @@ class AdminStaffMember$Type extends MessageType<AdminStaffMember> {
         /* grpc.MembershipStatus status = 5; */
         if (message.status !== 0)
             writer.tag(5, WireType.Varint).int32(message.status);
+        /* bool account_blocked = 6; */
+        if (message.accountBlocked !== false)
+            writer.tag(6, WireType.Varint).bool(message.accountBlocked);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -10716,6 +10749,77 @@ class AdminStaffMember$Type extends MessageType<AdminStaffMember> {
  * @generated MessageType for protobuf message grpc.AdminStaffMember
  */
 export const AdminStaffMember = new AdminStaffMember$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class AccountChangeRequest$Type extends MessageType<AccountChangeRequest> {
+    constructor() {
+        super("grpc.AccountChangeRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "membership_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "blocked", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 4, name: "reason", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<AccountChangeRequest>): AccountChangeRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        message.membershipId = "";
+        message.blocked = false;
+        message.reason = "";
+        if (value !== undefined)
+            reflectionMergePartial<AccountChangeRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: AccountChangeRequest): AccountChangeRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                case /* string membership_id */ 2:
+                    message.membershipId = reader.string();
+                    break;
+                case /* bool blocked */ 3:
+                    message.blocked = reader.bool();
+                    break;
+                case /* string reason */ 4:
+                    message.reason = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: AccountChangeRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        /* string membership_id = 2; */
+        if (message.membershipId !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.membershipId);
+        /* bool blocked = 3; */
+        if (message.blocked !== false)
+            writer.tag(3, WireType.Varint).bool(message.blocked);
+        /* string reason = 4; */
+        if (message.reason !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.reason);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.AccountChangeRequest
+ */
+export const AccountChangeRequest = new AccountChangeRequest$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class MemberChangeRequest$Type extends MessageType<MemberChangeRequest> {
     constructor() {
@@ -12479,6 +12583,7 @@ export const PlatformAdminApi = new ServiceType("grpc.PlatformAdminApi", [
     { name: "BlockMember", options: {}, I: MemberChangeRequest, O: AdminClinicDetail },
     { name: "UnblockMember", options: {}, I: MemberChangeRequest, O: AdminClinicDetail },
     { name: "InviteMember", options: {}, I: InviteStaffByEmailRequest, O: AdminClinicDetail },
+    { name: "SetAccountBlocked", options: {}, I: AccountChangeRequest, O: AdminClinicDetail },
     { name: "ChangeOwner", options: {}, I: ChangeOwnerRequest, O: AdminClinicDetail },
     { name: "ChangePlan", options: {}, I: ChangePlanRequest, O: NetworkSubscriptionInfo },
     { name: "ReviewPlanRequest", options: {}, I: ReviewPlanRequestRequest, O: NetworkSubscriptionInfo },

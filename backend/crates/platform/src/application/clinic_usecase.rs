@@ -232,6 +232,39 @@ impl ClinicUseCases {
             .await
     }
 
+    /// Bloquea o desbloquea la cuenta entera de una persona del personal: corta sus
+    /// sesiones en todas sus clínicas. Solo un operador administrador.
+    pub async fn set_account_blocked(
+        &self,
+        operator: &Operator,
+        id: &Uuid,
+        membership_id: &Uuid,
+        blocked: bool,
+        reason: &str,
+    ) -> Result<(), PlatformError> {
+        let reason = required_reason(reason)?;
+        let clinic = self.clinic(id).await?;
+        let staff = self.clinics.staff(&clinic).await?;
+        let member = staff
+            .iter()
+            .find(|member| member.membership_id == *membership_id)
+            .ok_or(PlatformError::MemberNotFound)?;
+        if member.account_blocked == blocked {
+            return Err(PlatformError::Conflict);
+        }
+        let operation = if blocked {
+            operation::ACCOUNT_BLOCKED
+        } else {
+            operation::ACCOUNT_UNBLOCKED
+        };
+        let mut event =
+            event(operator, operation, &clinic).with_after("member", member.email.clone());
+        event.reason = Some(reason);
+        self.clinics
+            .set_account_active(member, !blocked, &event)
+            .await
+    }
+
     /// Invita a una cuenta de la red; la persona acepta desde «Mis clínicas».
     pub async fn invite_member(
         &self,

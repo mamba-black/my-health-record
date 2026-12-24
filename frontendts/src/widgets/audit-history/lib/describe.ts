@@ -21,6 +21,8 @@ const OPERATIONS: Record<string, string> = {
   PLAN_CHANGED: "Cambió el plan",
   PAYMENT_PROOF_UPLOADED: "Subió un comprobante de pago",
   PAYMENT_PROOF_REJECTED: "Rechazó un comprobante",
+  ACCOUNT_BLOCKED: "Bloqueó una cuenta",
+  ACCOUNT_UNBLOCKED: "Desbloqueó una cuenta",
   PLAN_REQUESTED: "Pidió cambiar de plan",
   PLAN_REQUEST_APPROVED: "Aprobó el cambio de plan",
   PLAN_REQUEST_REJECTED: "Rechazó el cambio de plan",

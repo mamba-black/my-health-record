@@ -9,6 +9,7 @@ workspace = true
 
 [dependencies]
 app_core.workspace = true
+audit_writer = { path = "../audit_writer" }
 
 strum.workspace = true
 strum_macros.workspace = true

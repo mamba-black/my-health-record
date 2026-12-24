@@ -716,6 +716,27 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
         self.set_member_blocked(request, false).await
     }
 
+    async fn set_account_blocked(
+        &self,
+        request: Request<grpc::AccountChangeRequest>,
+    ) -> Result<Response<grpc::AdminClinicDetail>, Status> {
+        let operator = self.admin(&request).await?;
+        let request = request.into_inner();
+        let id = required_id(&request.organization_id, "organization_id")?;
+        let membership_id = required_id(&request.membership_id, "membership_id")?;
+        self.clinics
+            .set_account_blocked(
+                &operator,
+                &id,
+                &membership_id,
+                request.blocked,
+                &request.reason,
+            )
+            .await
+            .map_err(to_status)?;
+        self.clinic_detail(&operator, &id).await
+    }
+
     async fn invite_member(
         &self,
         request: Request<grpc::InviteStaffByEmailRequest>,
@@ -1192,6 +1213,7 @@ fn detail_to_proto(
             .staff
             .into_iter()
             .map(|member| grpc::AdminStaffMember {
+                account_blocked: member.account_blocked,
                 membership_id: member.membership_id.to_string(),
                 name: member.name,
                 email: member.email,

@@ -16,6 +16,8 @@ pub mod operation {
     pub const MEMBER_BLOCKED: &str = "MEMBER_BLOCKED";
     pub const MEMBER_UNBLOCKED: &str = "MEMBER_UNBLOCKED";
     pub const MEMBER_INVITED: &str = "MEMBER_INVITED";
+    pub const ACCOUNT_BLOCKED: &str = "ACCOUNT_BLOCKED";
+    pub const ACCOUNT_UNBLOCKED: &str = "ACCOUNT_UNBLOCKED";
     pub const CLINIC_RENAMED: &str = "CLINIC_RENAMED";
     pub const SUPPORT_GRANTED: &str = "SUPPORT_GRANTED";
     pub const SUPPORT_REVOKED: &str = "SUPPORT_REVOKED";

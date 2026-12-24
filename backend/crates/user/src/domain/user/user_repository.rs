@@ -1,5 +1,6 @@
 use crate::domain::user::{Sex, User};
 use app_core::domain::access::Role;
+use app_core::domain::audit::AuditEvent;
 use app_core::domain::error::ClickCareError;
 use app_core::domain::fhir::Identifier;
 use async_trait::async_trait;
@@ -29,6 +30,14 @@ pub struct ProfileUpdate {
 /// Define el contrato que la capa de infraestructura debe implementar.
 #[async_trait]
 pub trait UserRepository: Send + Sync {
+    /// Bloquea o desbloquea la cuenta, con su evento de auditoría en la misma transacción.
+    async fn set_account_active(
+        &self,
+        user_id: &Uuid,
+        active: bool,
+        event: &AuditEvent,
+    ) -> Result<(), ClickCareError>;
+
     /// Verifica si existe un usuario registrado con un documento determinado dentro de una red médica.
     async fn exist_user_by_document(
         &self,

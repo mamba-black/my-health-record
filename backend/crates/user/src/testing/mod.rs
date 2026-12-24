@@ -7,10 +7,12 @@ use crate::application::dto::sign_in::SignInError;
 use crate::application::integration::service::token_service::{GoogleIdentity, TokenService};
 use crate::domain::user::User;
 use crate::domain::user::user_repository::{ProfileUpdate, UserRepository};
+use app_core::domain::audit::AuditEvent;
 use app_core::domain::error::ClickCareError;
 use app_core::domain::fhir::{ContactPoint, ContactPointSystem, HumanName, Identifier};
 use async_trait::async_trait;
 use tokio::sync::Mutex;
+use uuid::Uuid;
 
 /// Implementación en memoria de `UserRepository`.
 pub struct MockUserRepositoryImpl {
@@ -20,6 +22,20 @@ pub struct MockUserRepositoryImpl {
 
 #[async_trait]
 impl UserRepository for MockUserRepositoryImpl {
+    async fn set_account_active(
+        &self,
+        user_id: &Uuid,
+        active: bool,
+        _event: &AuditEvent,
+    ) -> Result<(), ClickCareError> {
+        for user in self.saved_users.lock().await.iter_mut() {
+            if user.id == *user_id {
+                user.active = active;
+            }
+        }
+        Ok(())
+    }
+
     async fn exist_user_by_document(
         &self,
         network_id: &uuid::Uuid,

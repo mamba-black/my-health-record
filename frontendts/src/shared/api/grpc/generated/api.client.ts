@@ -76,6 +76,7 @@ import type { ReviewPlanRequestRequest } from "./api";
 import type { NetworkSubscriptionInfo } from "./api";
 import type { ChangePlanRequest } from "./api";
 import type { ChangeOwnerRequest } from "./api";
+import type { AccountChangeRequest } from "./api";
 import type { InviteStaffByEmailRequest } from "./api";
 import type { MemberChangeRequest } from "./api";
 import type { RenameClinicRequest } from "./api";
@@ -425,7 +426,12 @@ export interface IPlatformAdminApiClient {
     inviteMember(input: InviteStaffByEmailRequest, options?: RpcOptions): UnaryCall<InviteStaffByEmailRequest, AdminClinicDetail>;
     /**
      * / Cambia el dueño de la clínica por otra cuenta de su red.
+     * / Bloquea o desbloquea la cuenta entera; corta sus sesiones. Solo administrador.
      *
+     * @generated from protobuf rpc: SetAccountBlocked
+     */
+    setAccountBlocked(input: AccountChangeRequest, options?: RpcOptions): UnaryCall<AccountChangeRequest, AdminClinicDetail>;
+    /**
      * @generated from protobuf rpc: ChangeOwner
      */
     changeOwner(input: ChangeOwnerRequest, options?: RpcOptions): UnaryCall<ChangeOwnerRequest, AdminClinicDetail>;
@@ -624,11 +630,19 @@ export class PlatformAdminApiClient implements IPlatformAdminApiClient, ServiceI
     }
     /**
      * / Cambia el dueño de la clínica por otra cuenta de su red.
+     * / Bloquea o desbloquea la cuenta entera; corta sus sesiones. Solo administrador.
      *
+     * @generated from protobuf rpc: SetAccountBlocked
+     */
+    setAccountBlocked(input: AccountChangeRequest, options?: RpcOptions): UnaryCall<AccountChangeRequest, AdminClinicDetail> {
+        const method = this.methods[14], opt = this._transport.mergeOptions(options);
+        return stackIntercept<AccountChangeRequest, AdminClinicDetail>("unary", this._transport, method, opt, input);
+    }
+    /**
      * @generated from protobuf rpc: ChangeOwner
      */
     changeOwner(input: ChangeOwnerRequest, options?: RpcOptions): UnaryCall<ChangeOwnerRequest, AdminClinicDetail> {
-        const method = this.methods[14], opt = this._transport.mergeOptions(options);
+        const method = this.methods[15], opt = this._transport.mergeOptions(options);
         return stackIntercept<ChangeOwnerRequest, AdminClinicDetail>("unary", this._transport, method, opt, input);
     }
     /**
@@ -637,7 +651,7 @@ export class PlatformAdminApiClient implements IPlatformAdminApiClient, ServiceI
      * @generated from protobuf rpc: ChangePlan
      */
     changePlan(input: ChangePlanRequest, options?: RpcOptions): UnaryCall<ChangePlanRequest, NetworkSubscriptionInfo> {
-        const method = this.methods[15], opt = this._transport.mergeOptions(options);
+        const method = this.methods[16], opt = this._transport.mergeOptions(options);
         return stackIntercept<ChangePlanRequest, NetworkSubscriptionInfo>("unary", this._transport, method, opt, input);
     }
     /**
@@ -646,14 +660,14 @@ export class PlatformAdminApiClient implements IPlatformAdminApiClient, ServiceI
      * @generated from protobuf rpc: ReviewPlanRequest
      */
     reviewPlanRequest(input: ReviewPlanRequestRequest, options?: RpcOptions): UnaryCall<ReviewPlanRequestRequest, NetworkSubscriptionInfo> {
-        const method = this.methods[16], opt = this._transport.mergeOptions(options);
+        const method = this.methods[17], opt = this._transport.mergeOptions(options);
         return stackIntercept<ReviewPlanRequestRequest, NetworkSubscriptionInfo>("unary", this._transport, method, opt, input);
     }
     /**
      * @generated from protobuf rpc: RegisterPayment
      */
     registerPayment(input: RegisterPaymentRequest, options?: RpcOptions): UnaryCall<RegisterPaymentRequest, NetworkSubscriptionInfo> {
-        const method = this.methods[17], opt = this._transport.mergeOptions(options);
+        const method = this.methods[18], opt = this._transport.mergeOptions(options);
         return stackIntercept<RegisterPaymentRequest, NetworkSubscriptionInfo>("unary", this._transport, method, opt, input);
     }
     /**
@@ -662,7 +676,7 @@ export class PlatformAdminApiClient implements IPlatformAdminApiClient, ServiceI
      * @generated from protobuf rpc: MarkMonthPaid
      */
     markMonthPaid(input: MarkMonthPaidRequest, options?: RpcOptions): UnaryCall<MarkMonthPaidRequest, NetworkSubscriptionInfo> {
-        const method = this.methods[18], opt = this._transport.mergeOptions(options);
+        const method = this.methods[19], opt = this._transport.mergeOptions(options);
         return stackIntercept<MarkMonthPaidRequest, NetworkSubscriptionInfo>("unary", this._transport, method, opt, input);
     }
     /**
@@ -671,35 +685,35 @@ export class PlatformAdminApiClient implements IPlatformAdminApiClient, ServiceI
      * @generated from protobuf rpc: GetPaymentReceipt
      */
     getPaymentReceipt(input: PaymentReceiptRequest, options?: RpcOptions): UnaryCall<PaymentReceiptRequest, PaymentReceipt> {
-        const method = this.methods[19], opt = this._transport.mergeOptions(options);
+        const method = this.methods[20], opt = this._transport.mergeOptions(options);
         return stackIntercept<PaymentReceiptRequest, PaymentReceipt>("unary", this._transport, method, opt, input);
     }
     /**
      * @generated from protobuf rpc: GetPlanSettings
      */
     getPlanSettings(input: GetPlanSettingsRequest, options?: RpcOptions): UnaryCall<GetPlanSettingsRequest, PlanSettingsList> {
-        const method = this.methods[20], opt = this._transport.mergeOptions(options);
+        const method = this.methods[21], opt = this._transport.mergeOptions(options);
         return stackIntercept<GetPlanSettingsRequest, PlanSettingsList>("unary", this._transport, method, opt, input);
     }
     /**
      * @generated from protobuf rpc: UpdatePlanSettings
      */
     updatePlanSettings(input: UpdatePlanSettingsRequest, options?: RpcOptions): UnaryCall<UpdatePlanSettingsRequest, PlanSettingsList> {
-        const method = this.methods[21], opt = this._transport.mergeOptions(options);
+        const method = this.methods[22], opt = this._transport.mergeOptions(options);
         return stackIntercept<UpdatePlanSettingsRequest, PlanSettingsList>("unary", this._transport, method, opt, input);
     }
     /**
      * @generated from protobuf rpc: ListPaymentProofs
      */
     listPaymentProofs(input: ClinicProofsRequest, options?: RpcOptions): UnaryCall<ClinicProofsRequest, PaymentProofs> {
-        const method = this.methods[22], opt = this._transport.mergeOptions(options);
+        const method = this.methods[23], opt = this._transport.mergeOptions(options);
         return stackIntercept<ClinicProofsRequest, PaymentProofs>("unary", this._transport, method, opt, input);
     }
     /**
      * @generated from protobuf rpc: GetPaymentProofFile
      */
     getPaymentProofFile(input: ProofFileRequest, options?: RpcOptions): UnaryCall<ProofFileRequest, PaymentProofFile> {
-        const method = this.methods[23], opt = this._transport.mergeOptions(options);
+        const method = this.methods[24], opt = this._transport.mergeOptions(options);
         return stackIntercept<ProofFileRequest, PaymentProofFile>("unary", this._transport, method, opt, input);
     }
     /**
@@ -708,14 +722,14 @@ export class PlatformAdminApiClient implements IPlatformAdminApiClient, ServiceI
      * @generated from protobuf rpc: ApprovePaymentProof
      */
     approvePaymentProof(input: ApproveProofRequest, options?: RpcOptions): UnaryCall<ApproveProofRequest, PaymentProofs> {
-        const method = this.methods[24], opt = this._transport.mergeOptions(options);
+        const method = this.methods[25], opt = this._transport.mergeOptions(options);
         return stackIntercept<ApproveProofRequest, PaymentProofs>("unary", this._transport, method, opt, input);
     }
     /**
      * @generated from protobuf rpc: RejectPaymentProof
      */
     rejectPaymentProof(input: RejectProofRequest, options?: RpcOptions): UnaryCall<RejectProofRequest, PaymentProofs> {
-        const method = this.methods[25], opt = this._transport.mergeOptions(options);
+        const method = this.methods[26], opt = this._transport.mergeOptions(options);
         return stackIntercept<RejectProofRequest, PaymentProofs>("unary", this._transport, method, opt, input);
     }
     /**
@@ -724,7 +738,7 @@ export class PlatformAdminApiClient implements IPlatformAdminApiClient, ServiceI
      * @generated from protobuf rpc: VoidPayment
      */
     voidPayment(input: VoidPaymentRequest, options?: RpcOptions): UnaryCall<VoidPaymentRequest, NetworkSubscriptionInfo> {
-        const method = this.methods[26], opt = this._transport.mergeOptions(options);
+        const method = this.methods[27], opt = this._transport.mergeOptions(options);
         return stackIntercept<VoidPaymentRequest, NetworkSubscriptionInfo>("unary", this._transport, method, opt, input);
     }
 }

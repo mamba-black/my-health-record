@@ -1,9 +1,11 @@
 use crate::domain::user::user_repository::{ProfileUpdate, UserRepository};
 use crate::domain::user::{ProfessionalProfile, Sex, User};
 use app_core::domain::access::Role;
+use app_core::domain::audit::AuditEvent;
 use app_core::domain::error::ClickCareError;
 use app_core::domain::fhir::Identifier;
 use async_trait::async_trait;
+use audit_writer::record_audit;
 use toasty::Db;
 use tracing::{debug, error};
 use uuid::Uuid;
@@ -123,6 +125,27 @@ fn by_document(
 
 #[async_trait]
 impl UserRepository for UserRepositoryImpl {
+    async fn set_account_active(
+        &self,
+        user_id: &Uuid,
+        active: bool,
+        event: &AuditEvent,
+    ) -> Result<(), ClickCareError> {
+        const FAILED: &str = "Error al bloquear o desbloquear la cuenta";
+        let mut db = self.db();
+        let mut transaction = db.transaction().await.map_err(db_error(FAILED))?;
+        toasty::sql::statement(
+            "update identity.user_account set active = $2, updated_at = now() where id = $1",
+        )
+        .bind(*user_id)
+        .bind(active)
+        .exec(&mut transaction)
+        .await
+        .map_err(db_error(FAILED))?;
+        record_audit(&mut transaction, event).await?;
+        transaction.commit().await.map_err(db_error(FAILED))
+    }
+
     async fn exist_user_by_document(
         &self,
         network_id: &Uuid,

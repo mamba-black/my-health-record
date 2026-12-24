@@ -108,6 +108,15 @@ export const platformApi = {
     call((options) => adminClient.changePlan(request, options)),
   reviewPlanRequest: (networkId: string, rejectReason?: string): Promise<NetworkSubscriptionInfo> =>
     call((options) => adminClient.reviewPlanRequest({ networkId, rejectReason }, options)),
+  setAccountBlocked: (
+    organizationId: string,
+    membershipId: string,
+    blocked: boolean,
+    reason: string,
+  ): Promise<AdminClinicDetail> =>
+    call((options) =>
+      adminClient.setAccountBlocked({ organizationId, membershipId, blocked, reason }, options),
+    ),
   registerPayment: (request: RegisterPaymentRequest): Promise<NetworkSubscriptionInfo> =>
     call((options) => adminClient.registerPayment(request, options)),
   markMonthPaid: (request: MarkMonthPaidRequest): Promise<NetworkSubscriptionInfo> =>

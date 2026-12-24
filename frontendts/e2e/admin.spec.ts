@@ -210,7 +210,7 @@ test("el operador bloquea, invita y cambia el dueño de una clínica", async ({ 
     await dialog.getByRole("button", { name: button, exact: true }).click();
   };
 
-  await owner.getByRole("button", { name: "Bloquear" }).click();
+  await owner.getByRole("button", { name: "Bloquear", exact: true }).click();
   await confirm("Bloquear");
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText("único dueño");
   await page.getByRole("button", { name: "Cancelar" }).click();
@@ -226,7 +226,7 @@ test("el operador bloquea, invita y cambia el dueño de una clínica", async ({ 
   await expect(member.filter({ hasText: "Dueño · Activo" })).toBeVisible();
   await expect(owner).toContainText("Dueño · Bloqueado");
 
-  await owner.getByRole("button", { name: "Desbloquear" }).click();
+  await owner.getByRole("button", { name: "Desbloquear", exact: true }).click();
   await confirm("Desbloquear");
   await expect(owner).toContainText("Dueño · Activo");
 

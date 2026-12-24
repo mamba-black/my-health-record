@@ -35,4 +35,4 @@ El operador invita al nuevo dueño o transfiere la propiedad, previa verificaci�
 
 ## Avance
 
-Implementado: el operador cambia el dueño desde el panel por una cuenta de la red. Falta: pruebas y definir qué prueba de representación se exige.
+Implementado: el operador cambia el dueño desde el panel por una cuenta de la red, con prueba de punta a punta. Falta: definir qué prueba de representación se exige.

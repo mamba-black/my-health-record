@@ -211,6 +211,9 @@ impl UserApi for UserApiImpl {
                     SignInError::SeveralOrganizations(error) => {
                         Status::failed_precondition(error.to_string())
                     }
+                    SignInError::AccountBlocked(error) => {
+                        Status::permission_denied(error.to_string())
+                    }
                     SignInError::UnknownError(error) => Status::internal(error.to_string()),
                 }
             })?
@@ -228,6 +231,8 @@ impl UserApi for UserApiImpl {
         request: Request<CompleteProfileRequest>,
     ) -> Result<Response<SignInResponse>, Status> {
         let claims = self.authenticator.authenticate(request.metadata())?;
+        // Una cuenta bloqueada tampoco edita su perfil.
+        self.access.user(&claims).await?;
         let request = request.into_inner();
 
         let user = self

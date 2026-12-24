@@ -31,6 +31,8 @@ pub enum SignInError {
     /// El correo tiene cuentas en varias organizaciones y no se entró por el enlace
     /// de ninguna clínica.
     SeveralOrganizations(ClickCareError),
+    /// La plataforma bloqueó la cuenta.
+    AccountBlocked(ClickCareError),
     /// Error técnico o de infraestructura.
     UnknownError(ClickCareError),
 }

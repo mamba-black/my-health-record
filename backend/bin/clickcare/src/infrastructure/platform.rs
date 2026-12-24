@@ -286,6 +286,7 @@ impl ClinicAdministration for ClinicAdministrationAdapter {
                 role: membership.role,
                 status: membership.status,
                 ready_to_practice: membership.license_confirmed && membership.activation_requested,
+                account_blocked: !user.active,
             });
         }
         staff.sort_by(|a, b| a.name.cmp(&b.name));
@@ -322,6 +323,18 @@ impl ClinicAdministration for ClinicAdministrationAdapter {
             )
             .await
             .map_err(operation_error)
+    }
+
+    async fn set_account_active(
+        &self,
+        member: &StaffMember,
+        active: bool,
+        event: &AuditEvent,
+    ) -> Result<(), PlatformError> {
+        self.users
+            .set_account_active(&member.user_id, active, event)
+            .await
+            .map_err(unknown)
     }
 
     async fn invite_member(

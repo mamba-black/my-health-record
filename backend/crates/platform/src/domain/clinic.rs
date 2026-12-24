@@ -48,6 +48,8 @@ pub struct StaffMember {
     pub status: MembershipStatus,
     /// Colegiatura confirmada y activación pedida: solo importa en médicos.
     pub ready_to_practice: bool,
+    /// La cuenta entera está bloqueada, en todas las clínicas.
+    pub account_blocked: bool,
 }
 
 /// Actividad, solo como totales.

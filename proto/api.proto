@@ -77,6 +77,8 @@ service PlatformAdminApi {
     /// Invita a una cuenta de la red de la clínica como personal.
     rpc InviteMember (InviteStaffByEmailRequest) returns (AdminClinicDetail) {}
     /// Cambia el dueño de la clínica por otra cuenta de su red.
+    /// Bloquea o desbloquea la cuenta entera; corta sus sesiones. Solo administrador.
+    rpc SetAccountBlocked (AccountChangeRequest) returns (AdminClinicDetail) {}
     rpc ChangeOwner (ChangeOwnerRequest) returns (AdminClinicDetail) {}
     /// Cambia el plan y los médicos contratados de una red.
     rpc ChangePlan (ChangePlanRequest) returns (NetworkSubscriptionInfo) {}
@@ -1265,6 +1267,14 @@ message AdminStaffMember {
     string email = 3;
     MembershipRole role = 4;
     MembershipStatus status = 5;
+    bool account_blocked = 6;
+}
+
+message AccountChangeRequest {
+    string organization_id = 1;
+    string membership_id = 2;
+    bool blocked = 3;
+    string reason = 4;
 }
 
 message MemberChangeRequest {

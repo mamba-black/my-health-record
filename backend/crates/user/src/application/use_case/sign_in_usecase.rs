@@ -69,6 +69,12 @@ impl SignInUseCase {
             ))));
         };
 
+        if !user.active {
+            return Err(SignInError::AccountBlocked(ClickCareError::generic(
+                "Tu cuenta está bloqueada. Escribe a soporte",
+            )));
+        }
+
         Ok(SignInResponse { user })
     }
 }
