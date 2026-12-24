@@ -1,7 +1,7 @@
 Project ClickCare {
   database_type: 'PostgreSQL'
   Note: '''
-    Esquema consolidado de ClickCare (migraciones V1 a V19).
+    Esquema consolidado de ClickCare (migraciones V1 a V20).
     Arquitectura multi-tenant por red clínica (network_id) y clínica (organization_id),
     organizada en cinco contextos acotados: identity, administration, scheduling, subscription y platform.
     Modelado alineado a HL7 FHIR R4.
@@ -458,7 +458,7 @@ Table subscription.plan_limits {
   appointments_per_month integer [note: 'Nulo: sin límite. CHECK > 0']
   updated_at timestamptz [not null, default: `now()`]
 
-  Note: 'Límites editables por el administrador. Sin fila rigen los del código.'
+  Note: 'Límites editables por el administrador. Los triggers trg_appointment_limit y trg_practitioner_limit los hacen cumplir.'
 }
 
 Table platform.support_access {

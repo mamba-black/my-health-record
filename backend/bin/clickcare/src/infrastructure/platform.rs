@@ -50,6 +50,7 @@ fn operation_error(error: ClinicOperationError) -> PlatformError {
         ClinicOperationError::Conflict => PlatformError::Conflict,
         ClinicOperationError::DomainTaken => PlatformError::DomainTaken,
         ClinicOperationError::SubdomainTaken => PlatformError::SubdomainTaken,
+        ClinicOperationError::PractitionerLimit => PlatformError::PractitionerLimit,
         ClinicOperationError::Unknown(error) => PlatformError::Unknown(error),
     }
 }

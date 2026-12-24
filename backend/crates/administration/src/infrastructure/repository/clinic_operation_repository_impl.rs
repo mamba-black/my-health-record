@@ -67,6 +67,8 @@ impl ClinicOperationRepositoryImpl {
                 ClinicOperationError::DomainTaken
             } else if error.to_string().contains(UNIQUE_SUBDOMAIN) {
                 ClinicOperationError::SubdomainTaken
+            } else if error.to_string().contains("limit_practitioners") {
+                ClinicOperationError::PractitionerLimit
             } else {
                 db_error("Error al cambiar la clínica".into())(error).into()
             }

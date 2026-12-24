@@ -29,7 +29,9 @@ fn to_status(error: SchedulingError, organization_id: Option<Uuid>) -> Status {
         E::Denied(denied) => denied_to_status(denied, organization_id),
         E::NotFound(message) => Status::not_found(message),
         E::SlotUnavailable | E::Conflict => Status::aborted(error.to_string()),
-        E::WalkInLimitReached(_) => Status::resource_exhausted(error.to_string()),
+        E::WalkInLimitReached(_) | E::MonthlyLimitReached => {
+            Status::resource_exhausted(error.to_string())
+        }
         E::Invalid(_) | E::MissingPatientData(_) | E::SlotNotOffered | E::DifferentPractitioner => {
             Status::invalid_argument(error.to_string())
         }

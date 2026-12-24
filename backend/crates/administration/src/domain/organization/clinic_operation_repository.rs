@@ -37,6 +37,8 @@ pub enum ClinicOperationError {
     DomainTaken,
     #[error("Otra clínica ya usa ese enlace")]
     SubdomainTaken,
+    #[error("Se llegó al límite de médicos del plan")]
+    PractitionerLimit,
     #[error(transparent)]
     Unknown(#[from] ClickCareError),
 }

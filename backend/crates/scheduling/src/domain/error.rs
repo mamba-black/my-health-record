@@ -45,6 +45,9 @@ pub enum SchedulingError {
     PractitionerOffDuty,
     #[error("Se alcanzó el límite de {0} sobrecupos del médico para hoy")]
     WalkInLimitReached(u16),
+    /// Sin mención a planes: también lo lee el paciente.
+    #[error("La clínica no puede recibir más citas este mes")]
+    MonthlyLimitReached,
     #[error("La cita no está en un estado que permita esta acción")]
     InvalidState,
     #[error("La cita cambió mientras la editabas: vuelve a intentarlo")]

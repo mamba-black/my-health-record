@@ -28,6 +28,9 @@ fn db_error(context: &str, error: impl std::fmt::Display) -> SchedulingError {
     if text.contains(EXCLUSION) || text.contains("23P01") {
         return SchedulingError::SlotUnavailable;
     }
+    if text.contains("limit_appointments") {
+        return SchedulingError::MonthlyLimitReached;
+    }
     error!("{context}: {text}");
     SchedulingError::Unknown(ClickCareError::generic(format!("{context} ({text})")))
 }

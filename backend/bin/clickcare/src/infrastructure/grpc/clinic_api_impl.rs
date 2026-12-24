@@ -67,6 +67,10 @@ fn membership_error(error: MembershipError, organization_id: Option<Uuid>) -> St
         MembershipError::AlreadyExists(message) => Status::already_exists(message),
         MembershipError::InvalidInput(message) => Status::invalid_argument(message),
         MembershipError::LastOwner => Status::failed_precondition(error.to_string()),
+        // El tope lo impone la base al activar a un médico.
+        MembershipError::Unknown(error) if error.to_string().contains("limit_practitioners") => {
+            Status::resource_exhausted("Se llegó al límite de médicos del plan de la clínica")
+        }
         MembershipError::Unknown(error) => Status::internal(error.to_string()),
     }
 }

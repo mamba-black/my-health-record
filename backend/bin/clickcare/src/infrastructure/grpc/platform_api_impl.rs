@@ -1257,7 +1257,8 @@ fn to_status(error: PlatformError) -> Status {
         | PlatformError::LastOwner
         | PlatformError::AlreadyMember
         | PlatformError::AlreadyOwner
-        | PlatformError::CodeNotSent => Status::failed_precondition(error.to_string()),
+        | PlatformError::CodeNotSent
+        | PlatformError::PractitionerLimit => Status::failed_precondition(error.to_string()),
         PlatformError::AdminOnly | PlatformError::SupportNotGranted => {
             Status::permission_denied(error.to_string())
         }

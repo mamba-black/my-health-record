@@ -27,6 +27,8 @@ pub enum PlatformError {
     InvalidDomain,
     #[error("Otra clínica ya usa ese dominio")]
     DomainTaken,
+    #[error("Se llegó al límite de médicos del plan de la clínica")]
+    PractitionerLimit,
     #[error("Otra clínica ya usa ese enlace")]
     SubdomainTaken,
     #[error(
