@@ -80,6 +80,8 @@ service PlatformAdminApi {
     rpc ChangeOwner (ChangeOwnerRequest) returns (AdminClinicDetail) {}
     /// Cambia el plan y los médicos contratados de una red.
     rpc ChangePlan (ChangePlanRequest) returns (NetworkSubscriptionInfo) {}
+    /// Aprueba o rechaza el cambio de plan que pidió el dueño.
+    rpc ReviewPlanRequest (ReviewPlanRequestRequest) returns (NetworkSubscriptionInfo) {}
     rpc RegisterPayment (RegisterPaymentRequest) returns (NetworkSubscriptionInfo) {}
     /// Marca pagado el mes siguiente a lo ya cubierto.
     rpc MarkMonthPaid (MarkMonthPaidRequest) returns (NetworkSubscriptionInfo) {}
@@ -1140,6 +1142,7 @@ message AdminClinic {
     /// Plan de pago con el periodo al día. En el plan Gratis es falso.
     bool paid = 11;
     bool proof_pending = 12;
+    bool plan_request_pending = 13;
 }
 
 message AdminClinicRequest {
@@ -1293,6 +1296,8 @@ message NetworkSubscriptionInfo {
     repeated PaymentInfo payments = 6;
     /// Solo en la consulta del dueño.
     PlanUsage usage = 7;
+    /// El pedido por revisar, o el último si se rechazó.
+    PlanRequestInfo plan_request = 8;
 }
 
 message PlanUsage {
@@ -1314,6 +1319,25 @@ message PaymentInfo {
     optional string void_reason = 9;
 }
 
+message RequestPlanChangeRequest {
+    string organization_id = 1;
+    SubscriptionPlan plan = 2;
+    uint32 contracted_practitioners = 3;
+}
+
+message ReviewPlanRequestRequest {
+    string network_id = 1;
+    /// Vacío: se aprueba.
+    optional string reject_reason = 2;
+}
+
+message PlanRequestInfo {
+    SubscriptionPlan plan = 1;
+    uint32 contracted_practitioners = 2;
+    /// Presente si se rechazó; si no, está por revisar.
+    optional string reject_reason = 3;
+}
+
 message ChangePlanRequest {
     string network_id = 1;
     SubscriptionPlan plan = 2;
@@ -1333,6 +1357,8 @@ message RegisterPaymentRequest {
 
 /// Comprobantes de pago, vistos por el dueño de la clínica.
 service ClinicSubscriptionApi {
+    /// El dueño pide otro plan; se aplica cuando un operador lo aprueba.
+    rpc RequestPlanChange (RequestPlanChangeRequest) returns (NetworkSubscriptionInfo) {}
     rpc UploadPaymentProof (UploadProofRequest) returns (PaymentProofs) {}
     rpc ListMyPaymentProofs (ClinicProofsRequest) returns (PaymentProofs) {}
     /// Plan, cobertura y pagos vigentes de la red.

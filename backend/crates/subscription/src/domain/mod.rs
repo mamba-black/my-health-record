@@ -4,6 +4,7 @@ pub mod network_subscription;
 pub mod notice;
 pub mod payment;
 pub mod plan;
+pub mod plan_request;
 pub mod proof;
 pub mod repository;
 pub mod stage;

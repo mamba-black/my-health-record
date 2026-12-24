@@ -21,6 +21,10 @@ const OPERATIONS: Record<string, string> = {
   PLAN_CHANGED: "Cambió el plan",
   PAYMENT_PROOF_UPLOADED: "Subió un comprobante de pago",
   PAYMENT_PROOF_REJECTED: "Rechazó un comprobante",
+  PLAN_REQUESTED: "Pidió cambiar de plan",
+  PLAN_REQUEST_APPROVED: "Aprobó el cambio de plan",
+  PLAN_REQUEST_REJECTED: "Rechazó el cambio de plan",
+  CLINIC_DATA_EXPORTED: "Exportó los datos de la clínica",
   PAYMENT_REGISTERED: "Registró un pago",
   PAYMENT_VOIDED: "Anuló un pago",
 };

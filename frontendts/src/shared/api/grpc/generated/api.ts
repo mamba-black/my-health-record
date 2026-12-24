@@ -2166,6 +2166,10 @@ export interface AdminClinic {
      * @generated from protobuf field: bool proof_pending = 12
      */
     proofPending: boolean;
+    /**
+     * @generated from protobuf field: bool plan_request_pending = 13
+     */
+    planRequestPending: boolean;
 }
 /**
  * @generated from protobuf message grpc.AdminClinicRequest
@@ -2579,6 +2583,12 @@ export interface NetworkSubscriptionInfo {
      * @generated from protobuf field: grpc.PlanUsage usage = 7
      */
     usage?: PlanUsage;
+    /**
+     * / El pedido por revisar, o el último si se rechazó.
+     *
+     * @generated from protobuf field: grpc.PlanRequestInfo plan_request = 8
+     */
+    planRequest?: PlanRequestInfo;
 }
 /**
  * @generated from protobuf message grpc.PlanUsage
@@ -2641,6 +2651,57 @@ export interface PaymentInfo {
      * @generated from protobuf field: optional string void_reason = 9
      */
     voidReason?: string;
+}
+/**
+ * @generated from protobuf message grpc.RequestPlanChangeRequest
+ */
+export interface RequestPlanChangeRequest {
+    /**
+     * @generated from protobuf field: string organization_id = 1
+     */
+    organizationId: string;
+    /**
+     * @generated from protobuf field: grpc.SubscriptionPlan plan = 2
+     */
+    plan: SubscriptionPlan;
+    /**
+     * @generated from protobuf field: uint32 contracted_practitioners = 3
+     */
+    contractedPractitioners: number;
+}
+/**
+ * @generated from protobuf message grpc.ReviewPlanRequestRequest
+ */
+export interface ReviewPlanRequestRequest {
+    /**
+     * @generated from protobuf field: string network_id = 1
+     */
+    networkId: string;
+    /**
+     * / Vacío: se aprueba.
+     *
+     * @generated from protobuf field: optional string reject_reason = 2
+     */
+    rejectReason?: string;
+}
+/**
+ * @generated from protobuf message grpc.PlanRequestInfo
+ */
+export interface PlanRequestInfo {
+    /**
+     * @generated from protobuf field: grpc.SubscriptionPlan plan = 1
+     */
+    plan: SubscriptionPlan;
+    /**
+     * @generated from protobuf field: uint32 contracted_practitioners = 2
+     */
+    contractedPractitioners: number;
+    /**
+     * / Presente si se rechazó; si no, está por revisar.
+     *
+     * @generated from protobuf field: optional string reject_reason = 3
+     */
+    rejectReason?: string;
 }
 /**
  * @generated from protobuf message grpc.ChangePlanRequest
@@ -9448,7 +9509,8 @@ class AdminClinic$Type extends MessageType<AdminClinic> {
             { no: 9, name: "plan", kind: "enum", T: () => ["grpc.SubscriptionPlan", SubscriptionPlan, "SUBSCRIPTION_PLAN_"] },
             { no: 10, name: "stage", kind: "enum", T: () => ["grpc.SubscriptionStage", SubscriptionStage, "SUBSCRIPTION_STAGE_"] },
             { no: 11, name: "paid", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
-            { no: 12, name: "proof_pending", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+            { no: 12, name: "proof_pending", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 13, name: "plan_request_pending", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     create(value?: PartialMessage<AdminClinic>): AdminClinic {
@@ -9462,6 +9524,7 @@ class AdminClinic$Type extends MessageType<AdminClinic> {
         message.stage = 0;
         message.paid = false;
         message.proofPending = false;
+        message.planRequestPending = false;
         if (value !== undefined)
             reflectionMergePartial<AdminClinic>(this, message, value);
         return message;
@@ -9506,6 +9569,9 @@ class AdminClinic$Type extends MessageType<AdminClinic> {
                     break;
                 case /* bool proof_pending */ 12:
                     message.proofPending = reader.bool();
+                    break;
+                case /* bool plan_request_pending */ 13:
+                    message.planRequestPending = reader.bool();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -9555,6 +9621,9 @@ class AdminClinic$Type extends MessageType<AdminClinic> {
         /* bool proof_pending = 12; */
         if (message.proofPending !== false)
             writer.tag(12, WireType.Varint).bool(message.proofPending);
+        /* bool plan_request_pending = 13; */
+        if (message.planRequestPending !== false)
+            writer.tag(13, WireType.Varint).bool(message.planRequestPending);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -10854,7 +10923,8 @@ class NetworkSubscriptionInfo$Type extends MessageType<NetworkSubscriptionInfo> 
             { no: 4, name: "stage", kind: "enum", T: () => ["grpc.SubscriptionStage", SubscriptionStage, "SUBSCRIPTION_STAGE_"] },
             { no: 5, name: "covered_through", kind: "scalar", opt: true, T: 9 /*ScalarType.STRING*/ },
             { no: 6, name: "payments", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => PaymentInfo },
-            { no: 7, name: "usage", kind: "message", T: () => PlanUsage }
+            { no: 7, name: "usage", kind: "message", T: () => PlanUsage },
+            { no: 8, name: "plan_request", kind: "message", T: () => PlanRequestInfo }
         ]);
     }
     create(value?: PartialMessage<NetworkSubscriptionInfo>): NetworkSubscriptionInfo {
@@ -10894,6 +10964,9 @@ class NetworkSubscriptionInfo$Type extends MessageType<NetworkSubscriptionInfo> 
                 case /* grpc.PlanUsage usage */ 7:
                     message.usage = PlanUsage.internalBinaryRead(reader, reader.uint32(), options, message.usage);
                     break;
+                case /* grpc.PlanRequestInfo plan_request */ 8:
+                    message.planRequest = PlanRequestInfo.internalBinaryRead(reader, reader.uint32(), options, message.planRequest);
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -10927,6 +11000,9 @@ class NetworkSubscriptionInfo$Type extends MessageType<NetworkSubscriptionInfo> 
         /* grpc.PlanUsage usage = 7; */
         if (message.usage)
             PlanUsage.internalBinaryWrite(message.usage, writer.tag(7, WireType.LengthDelimited).fork(), options).join();
+        /* grpc.PlanRequestInfo plan_request = 8; */
+        if (message.planRequest)
+            PlanRequestInfo.internalBinaryWrite(message.planRequest, writer.tag(8, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -11116,6 +11192,185 @@ class PaymentInfo$Type extends MessageType<PaymentInfo> {
  * @generated MessageType for protobuf message grpc.PaymentInfo
  */
 export const PaymentInfo = new PaymentInfo$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class RequestPlanChangeRequest$Type extends MessageType<RequestPlanChangeRequest> {
+    constructor() {
+        super("grpc.RequestPlanChangeRequest", [
+            { no: 1, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "plan", kind: "enum", T: () => ["grpc.SubscriptionPlan", SubscriptionPlan, "SUBSCRIPTION_PLAN_"] },
+            { no: 3, name: "contracted_practitioners", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
+        ]);
+    }
+    create(value?: PartialMessage<RequestPlanChangeRequest>): RequestPlanChangeRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.organizationId = "";
+        message.plan = 0;
+        message.contractedPractitioners = 0;
+        if (value !== undefined)
+            reflectionMergePartial<RequestPlanChangeRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: RequestPlanChangeRequest): RequestPlanChangeRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string organization_id */ 1:
+                    message.organizationId = reader.string();
+                    break;
+                case /* grpc.SubscriptionPlan plan */ 2:
+                    message.plan = reader.int32();
+                    break;
+                case /* uint32 contracted_practitioners */ 3:
+                    message.contractedPractitioners = reader.uint32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: RequestPlanChangeRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string organization_id = 1; */
+        if (message.organizationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.organizationId);
+        /* grpc.SubscriptionPlan plan = 2; */
+        if (message.plan !== 0)
+            writer.tag(2, WireType.Varint).int32(message.plan);
+        /* uint32 contracted_practitioners = 3; */
+        if (message.contractedPractitioners !== 0)
+            writer.tag(3, WireType.Varint).uint32(message.contractedPractitioners);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.RequestPlanChangeRequest
+ */
+export const RequestPlanChangeRequest = new RequestPlanChangeRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ReviewPlanRequestRequest$Type extends MessageType<ReviewPlanRequestRequest> {
+    constructor() {
+        super("grpc.ReviewPlanRequestRequest", [
+            { no: 1, name: "network_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "reject_reason", kind: "scalar", opt: true, T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<ReviewPlanRequestRequest>): ReviewPlanRequestRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.networkId = "";
+        if (value !== undefined)
+            reflectionMergePartial<ReviewPlanRequestRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ReviewPlanRequestRequest): ReviewPlanRequestRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string network_id */ 1:
+                    message.networkId = reader.string();
+                    break;
+                case /* optional string reject_reason */ 2:
+                    message.rejectReason = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: ReviewPlanRequestRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string network_id = 1; */
+        if (message.networkId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.networkId);
+        /* optional string reject_reason = 2; */
+        if (message.rejectReason !== undefined)
+            writer.tag(2, WireType.LengthDelimited).string(message.rejectReason);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.ReviewPlanRequestRequest
+ */
+export const ReviewPlanRequestRequest = new ReviewPlanRequestRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class PlanRequestInfo$Type extends MessageType<PlanRequestInfo> {
+    constructor() {
+        super("grpc.PlanRequestInfo", [
+            { no: 1, name: "plan", kind: "enum", T: () => ["grpc.SubscriptionPlan", SubscriptionPlan, "SUBSCRIPTION_PLAN_"] },
+            { no: 2, name: "contracted_practitioners", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 3, name: "reject_reason", kind: "scalar", opt: true, T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<PlanRequestInfo>): PlanRequestInfo {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.plan = 0;
+        message.contractedPractitioners = 0;
+        if (value !== undefined)
+            reflectionMergePartial<PlanRequestInfo>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: PlanRequestInfo): PlanRequestInfo {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* grpc.SubscriptionPlan plan */ 1:
+                    message.plan = reader.int32();
+                    break;
+                case /* uint32 contracted_practitioners */ 2:
+                    message.contractedPractitioners = reader.uint32();
+                    break;
+                case /* optional string reject_reason */ 3:
+                    message.rejectReason = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: PlanRequestInfo, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* grpc.SubscriptionPlan plan = 1; */
+        if (message.plan !== 0)
+            writer.tag(1, WireType.Varint).int32(message.plan);
+        /* uint32 contracted_practitioners = 2; */
+        if (message.contractedPractitioners !== 0)
+            writer.tag(2, WireType.Varint).uint32(message.contractedPractitioners);
+        /* optional string reject_reason = 3; */
+        if (message.rejectReason !== undefined)
+            writer.tag(3, WireType.LengthDelimited).string(message.rejectReason);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.PlanRequestInfo
+ */
+export const PlanRequestInfo = new PlanRequestInfo$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class ChangePlanRequest$Type extends MessageType<ChangePlanRequest> {
     constructor() {
@@ -12226,6 +12481,7 @@ export const PlatformAdminApi = new ServiceType("grpc.PlatformAdminApi", [
     { name: "InviteMember", options: {}, I: InviteStaffByEmailRequest, O: AdminClinicDetail },
     { name: "ChangeOwner", options: {}, I: ChangeOwnerRequest, O: AdminClinicDetail },
     { name: "ChangePlan", options: {}, I: ChangePlanRequest, O: NetworkSubscriptionInfo },
+    { name: "ReviewPlanRequest", options: {}, I: ReviewPlanRequestRequest, O: NetworkSubscriptionInfo },
     { name: "RegisterPayment", options: {}, I: RegisterPaymentRequest, O: NetworkSubscriptionInfo },
     { name: "MarkMonthPaid", options: {}, I: MarkMonthPaidRequest, O: NetworkSubscriptionInfo },
     { name: "GetPaymentReceipt", options: {}, I: PaymentReceiptRequest, O: PaymentReceipt },
@@ -12303,6 +12559,7 @@ export const SupportAccessApi = new ServiceType("grpc.SupportAccessApi", [
  * @generated ServiceType for protobuf service grpc.ClinicSubscriptionApi
  */
 export const ClinicSubscriptionApi = new ServiceType("grpc.ClinicSubscriptionApi", [
+    { name: "RequestPlanChange", options: {}, I: RequestPlanChangeRequest, O: NetworkSubscriptionInfo },
     { name: "UploadPaymentProof", options: {}, I: UploadProofRequest, O: PaymentProofs },
     { name: "ListMyPaymentProofs", options: {}, I: ClinicProofsRequest, O: PaymentProofs },
     { name: "GetMySubscription", options: {}, I: ClinicProofsRequest, O: NetworkSubscriptionInfo },

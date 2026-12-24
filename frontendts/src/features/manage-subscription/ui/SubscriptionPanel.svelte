@@ -29,6 +29,17 @@ let paying = $state(false);
 let voiding = $state<PaymentInfo | null>(null);
 
 let receiptError = $state<string | null>(null);
+let rejecting = $state(false);
+let reviewError = $state<string | null>(null);
+
+async function approve() {
+  reviewError = null;
+  try {
+    onchange(await platformApi.reviewPlanRequest(subscription.networkId));
+  } catch (error) {
+    reviewError = error instanceof Error ? error.message : "No se pudo aprobar el pedido.";
+  }
+}
 
 async function receipt(payment: PaymentInfo) {
   receiptError = null;
@@ -92,6 +103,18 @@ const BUTTON =
     </div>
   </dl>
 
+  {#if subscription.planRequest && subscription.planRequest.rejectReason === undefined}
+    <div class="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm" data-testid="plan-request">
+      <span>
+        El dueño pide el plan {PLAN_LABELS[subscription.planRequest.plan]} con
+        {subscription.planRequest.contractedPractitioners} médico(s).
+      </span>
+      <button class="{BUTTON} border-blue-600 bg-blue-600 text-white" onclick={approve} type="button">Aprobar pedido</button>
+      <button class="{BUTTON} border-slate-300 bg-white text-slate-700" onclick={() => (rejecting = true)} type="button">Rechazar pedido</button>
+      {#if reviewError}<span class="text-red-700" role="alert">{reviewError}</span>{/if}
+    </div>
+  {/if}
+
   {#if paying}
     <div class="mt-4">
       <PaymentForm {onchange} onclose={() => (paying = false)} {subscription} />
@@ -154,6 +177,16 @@ const BUTTON =
   {/if}
 </section>
 
+{#if rejecting}
+  <ReasonDialog
+    confirmLabel="Rechazar pedido"
+    description="El dueño verá este motivo."
+    onclose={() => (rejecting = false)}
+    onconfirm={async (reason) =>
+      onchange(await platformApi.reviewPlanRequest(subscription.networkId, reason))}
+    title="Rechazar el cambio de plan"
+  />
+{/if}
 {#if changingPlan}
   <ChangePlanDialog {onchange} onclose={() => (changingPlan = false)} {subscription} />
 {/if}

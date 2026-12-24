@@ -5,8 +5,9 @@ use crate::domain::error::SubscriptionError;
 use crate::domain::network_subscription::NetworkSubscription;
 use crate::domain::payment::{NewPayment, Payment, PaymentMethod, next_month};
 use crate::domain::plan::{Plan, PlanSettings, PlanUsage};
+use crate::domain::plan_request::PlanRequest;
 use crate::domain::repository::{
-    PaymentProofRepository, PaymentRepository, SubscriptionRepository,
+    PaymentProofRepository, PaymentRepository, PlanRequestRepository, SubscriptionRepository,
 };
 use app_core::domain::audit::{AuditActor, AuditEvent};
 use app_core::domain::subscription::SubscriptionStage;
@@ -22,6 +23,9 @@ pub mod operation {
     pub const PAYMENT_VOIDED: &str = "PAYMENT_VOIDED";
     pub const PROOF_UPLOADED: &str = "PAYMENT_PROOF_UPLOADED";
     pub const PROOF_REJECTED: &str = "PAYMENT_PROOF_REJECTED";
+    pub const PLAN_REQUESTED: &str = "PLAN_REQUESTED";
+    pub const PLAN_REQUEST_APPROVED: &str = "PLAN_REQUEST_APPROVED";
+    pub const PLAN_REQUEST_REJECTED: &str = "PLAN_REQUEST_REJECTED";
 }
 
 /// Suscripción con su etapa de hoy y todos sus pagos, también los anulados.
@@ -31,6 +35,8 @@ pub struct SubscriptionOverview {
     pub covered_through: Option<Date>,
     pub stage: SubscriptionStage,
     pub payments: Vec<Payment>,
+    /// Solo en la consulta de una red.
+    pub plan_request: Option<PlanRequest>,
 }
 
 impl SubscriptionOverview {
@@ -39,6 +45,7 @@ impl SubscriptionOverview {
             covered_through: subscription.covered_through(&payments, today),
             stage: subscription.stage(&payments, today),
             subscription,
+            plan_request: None,
             payments,
         }
     }
@@ -57,6 +64,7 @@ pub struct SubscriptionUseCases {
     pub(crate) subscriptions: Arc<dyn SubscriptionRepository>,
     pub(crate) payments: Arc<dyn PaymentRepository>,
     pub(crate) proofs: Arc<dyn PaymentProofRepository>,
+    pub(crate) plan_requests: Arc<dyn PlanRequestRepository>,
 }
 
 impl SubscriptionUseCases {
@@ -65,10 +73,13 @@ impl SubscriptionUseCases {
         network_id: &Uuid,
         now: Instant,
     ) -> Result<SubscriptionOverview, SubscriptionError> {
-        self.overviews(std::slice::from_ref(network_id), now)
+        let mut overview = self
+            .overviews(std::slice::from_ref(network_id), now)
             .await?
             .remove(network_id)
-            .ok_or(SubscriptionError::NetworkNotFound)
+            .ok_or(SubscriptionError::NetworkNotFound)?;
+        overview.plan_request = self.plan_requests.latest(network_id).await?;
+        Ok(overview)
     }
 
     /// Suscripciones de varias redes, por red.

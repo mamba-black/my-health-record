@@ -5,6 +5,7 @@ use crate::domain::network_subscription::NetworkSubscription;
 use crate::domain::notice::NoticeKind;
 use crate::domain::payment::Payment;
 use crate::domain::plan::PlanSettings;
+use crate::domain::plan_request::PlanRequest;
 use crate::domain::proof::PaymentProof;
 use app_core::domain::audit::AuditEvent;
 use async_trait::async_trait;
@@ -122,4 +123,30 @@ pub trait NoticeRepository: Send + Sync {
         covered_through: Date,
         kind: NoticeKind,
     ) -> Result<(), SubscriptionError>;
+}
+
+/// Tabla `subscription.plan_request`.
+#[async_trait]
+pub trait PlanRequestRepository: Send + Sync {
+    /// El pedido por revisar, o el último si fue rechazado.
+    async fn latest(&self, network_id: &Uuid) -> Result<Option<PlanRequest>, SubscriptionError>;
+
+    /// Guarda el pedido en lugar del que estuviera por revisar, con su evento.
+    async fn insert(
+        &self,
+        request: &PlanRequest,
+        requested_by: &Uuid,
+        event: &AuditEvent,
+    ) -> Result<(), SubscriptionError>;
+
+    /// Cierra un pedido por revisar. Falla si otro operador ya lo cerró.
+    async fn close(
+        &self,
+        id: &Uuid,
+        operator_id: &Uuid,
+        reject_reason: Option<&str>,
+        event: &AuditEvent,
+    ) -> Result<(), SubscriptionError>;
+
+    async fn pending_networks(&self, network_ids: &[Uuid]) -> Result<Vec<Uuid>, SubscriptionError>;
 }

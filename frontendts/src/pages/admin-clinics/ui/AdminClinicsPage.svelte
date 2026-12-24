@@ -129,6 +129,11 @@ onMount(() => {
                   Comprobante por revisar
                 </a>
               {/if}
+              {#if clinic.planRequestPending}
+                <a class="block font-medium text-amber-700 underline" href={adminClinicPath(clinic.organizationId)}>
+                  Pide cambiar de plan
+                </a>
+              {/if}
             </td>
           </tr>
         {/each}

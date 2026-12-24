@@ -83,6 +83,24 @@ function toggle() {
   });
 }
 
+let wantedPlan = $state(SubscriptionPlan.AGENDA);
+let wantedPractitioners = $state(1);
+
+async function requestPlan(event: Event) {
+  event.preventDefault();
+  errorMessage = null;
+  busy = true;
+  try {
+    const updated = await clinicApi.requestPlanChange(organizationId, wantedPlan, wantedPractitioners);
+    // La respuesta no trae el consumo: se conserva el que ya se veía.
+    subscription = { ...updated, usage: subscription?.usage };
+  } catch (error) {
+    errorMessage = error instanceof Error ? error.message : "No se pudo enviar el pedido.";
+  } finally {
+    busy = false;
+  }
+}
+
 async function receipt(paymentId: string) {
   errorMessage = null;
   try {
@@ -139,6 +157,31 @@ async function upload(event: Event) {
           {usage.appointmentsLimit === undefined ? "(sin límite)" : `de ${usage.appointmentsLimit}`}
           · Médicos activos: <span class="font-medium">{usage.activePractitioners}</span> de
           {usage.practitionersLimit}
+        </p>
+      {/if}
+      <form class="mb-4 flex flex-wrap items-center gap-2" onsubmit={requestPlan}>
+        <span class="font-medium text-gray-700">Cambiar de plan:</span>
+        <select aria-label="Plan que quieres" bind:value={wantedPlan} class="rounded-md border border-gray-300 px-2 py-1">
+          <option value={SubscriptionPlan.AGENDA}>{PLAN_LABELS[SubscriptionPlan.AGENDA]}</option>
+          <option value={SubscriptionPlan.FREE}>{PLAN_LABELS[SubscriptionPlan.FREE]}</option>
+        </select>
+        <label class="text-gray-700">
+          Médicos
+          <input bind:value={wantedPractitioners} class="ml-1 w-20 rounded-md border border-gray-300 px-2 py-1" min="1" type="number" />
+        </label>
+        <button class="rounded-md border border-cyan-600 px-3 py-1 text-cyan-700 disabled:opacity-50" disabled={busy} type="submit">
+          Pedir cambio
+        </button>
+      </form>
+      {#if subscription.planRequest}
+        {@const request = subscription.planRequest}
+        <p class="mb-4 text-gray-700" data-testid="plan-request">
+          Pediste el plan {PLAN_LABELS[request.plan]} con {request.contractedPractitioners} médico(s):
+          {#if request.rejectReason === undefined}
+            <span class="font-medium">en revisión</span>.
+          {:else}
+            <span class="font-medium text-red-700">rechazado</span> ({request.rejectReason}).
+          {/if}
         </p>
       {/if}
       {#if subscription.payments.length > 0}

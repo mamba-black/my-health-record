@@ -38,6 +38,8 @@ pub enum SubscriptionError {
     ProofAlreadyReviewed,
     #[error("Revisa los límites: deben ser números mayores que cero")]
     InvalidLimits,
+    #[error("Ya tienes ese plan con esa cantidad de médicos")]
+    SamePlan,
     #[error(transparent)]
     Unknown(#[from] ClickCareError),
 }

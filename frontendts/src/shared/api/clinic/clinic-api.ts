@@ -10,6 +10,7 @@ import type {
   NetworkSubscriptionInfo,
   PaymentReceipt,
   PaymentProofs,
+  SubscriptionPlan,
   SupportAccess,
   UpdateClinicSetupRequest,
 } from "../grpc/generated/api";
@@ -41,6 +42,14 @@ export const clinicApi = {
     call(() => clinicSubscriptionApiClient.uploadPaymentProof({ organizationId, fileName, content })),
   getMySubscription: (organizationId: string): Promise<NetworkSubscriptionInfo> =>
     call(() => clinicSubscriptionApiClient.getMySubscription({ organizationId })),
+  requestPlanChange: (
+    organizationId: string,
+    plan: SubscriptionPlan,
+    contractedPractitioners: number,
+  ): Promise<NetworkSubscriptionInfo> =>
+    call(() =>
+      clinicSubscriptionApiClient.requestPlanChange({ organizationId, plan, contractedPractitioners }),
+    ),
   getMyPaymentReceipt: (organizationId: string, paymentId: string): Promise<PaymentReceipt> =>
     call(() => clinicSubscriptionApiClient.getMyPaymentReceipt({ organizationId, paymentId })),
   exportClinic: (organizationId: string): Promise<ClinicExport> =>

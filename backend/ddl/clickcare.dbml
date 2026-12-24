@@ -1,7 +1,7 @@
 Project ClickCare {
   database_type: 'PostgreSQL'
   Note: '''
-    Esquema consolidado de ClickCare (migraciones V1 a V22).
+    Esquema consolidado de ClickCare (migraciones V1 a V23).
     Arquitectura multi-tenant por red clínica (network_id) y clínica (organization_id),
     organizada en cinco contextos acotados: identity, administration, scheduling, subscription y platform.
     Modelado alineado a HL7 FHIR R4.
@@ -421,6 +421,25 @@ Table subscription.notice {
 // Bounded Context: platform (V14)
 // ============================================================================
 
+Table subscription.plan_request {
+  id uuid [pk]
+  network_id uuid [not null]
+  plan varchar(10) [not null]
+  contracted_practitioners integer [not null]
+  status varchar(10) [not null, default: 'PENDING', note: 'PENDING | APPROVED | REJECTED | REPLACED']
+  requested_by uuid [not null]
+  reject_reason text
+  reviewed_by uuid [note: 'Ref lógica a platform.operator.id']
+  reviewed_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    network_id [unique, name: 'uq_plan_request_pending', note: "solo con status = 'PENDING'"]
+    (network_id, id) [name: 'idx_plan_request_network']
+  }
+  Note: 'Cambio de plan pedido por el dueño'
+}
+
 Table platform.operator {
   id uuid [pk]
   email text [not null, unique, note: 'En minúsculas']
@@ -540,6 +559,7 @@ TableGroup subscription {
   subscription.notice
   subscription.payment_proof
   subscription.plan_limits
+  subscription.plan_request
 }
 
 TableGroup platform {

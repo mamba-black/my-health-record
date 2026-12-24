@@ -170,6 +170,34 @@ impl ClinicSubscriptionApi for ClinicSubscriptionApiImpl {
         Ok(Response::new(grpc::PaymentReceipt { html }))
     }
 
+    async fn request_plan_change(
+        &self,
+        request: Request<grpc::RequestPlanChangeRequest>,
+    ) -> Result<Response<grpc::NetworkSubscriptionInfo>, Status> {
+        let (owner, network_id) = self
+            .network(&request, &request.get_ref().organization_id)
+            .await?;
+        let request = request.into_inner();
+        let now = jiff::Timestamp::now();
+        self.subscriptions
+            .request_plan(
+                owner,
+                network_id,
+                plan_from_proto(request.plan())?,
+                request.contracted_practitioners,
+                now,
+            )
+            .await
+            .map_err(subscription_to_status)?;
+        let mut overview = self
+            .subscriptions
+            .overview(&network_id, now)
+            .await
+            .map_err(subscription_to_status)?;
+        overview.payments.retain(|payment| payment.voided.is_none());
+        Ok(Response::new(subscription_to_proto(overview)))
+    }
+
     async fn upload_payment_proof(
         &self,
         request: Request<grpc::UploadProofRequest>,
@@ -523,6 +551,11 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
             .networks_with_pending_proofs(&network_ids)
             .await
             .map_err(subscription_to_status)?;
+        let requested = self
+            .subscriptions
+            .networks_with_plan_requests(&network_ids)
+            .await
+            .map_err(subscription_to_status)?;
         let clinics = clinics
             .into_iter()
             .map(|clinic| {
@@ -530,6 +563,7 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
                 let proof_pending = pending.contains(&clinic.network_id);
                 grpc::AdminClinic {
                     proof_pending,
+                    plan_request_pending: requested.contains(&clinic.network_id),
                     ..clinic_to_proto(clinic, subscription)
                 }
             })
@@ -729,6 +763,26 @@ impl PlatformAdminApi for PlatformAdminApiImpl {
             .await
             .map_err(subscription_to_status)?;
         self.network_subscription(&change.network_id, now).await
+    }
+
+    async fn review_plan_request(
+        &self,
+        request: Request<grpc::ReviewPlanRequestRequest>,
+    ) -> Result<Response<grpc::NetworkSubscriptionInfo>, Status> {
+        let operator = self.admin(&request).await?;
+        let request = request.into_inner();
+        let network_id = required_id(&request.network_id, "network_id")?;
+        let reason = request
+            .reject_reason
+            .as_deref()
+            .map(str::trim)
+            .filter(|reason| !reason.is_empty());
+        let now = jiff::Timestamp::now();
+        self.subscriptions
+            .review_plan_request(operator.id, network_id, reason, now)
+            .await
+            .map_err(subscription_to_status)?;
+        self.network_subscription(&network_id, now).await
     }
 
     async fn register_payment(
@@ -1099,6 +1153,7 @@ fn clinic_to_proto(
         }),
         // Solo la lista lo completa.
         proof_pending: false,
+        plan_request_pending: false,
     }
 }
 
@@ -1158,6 +1213,14 @@ fn subscription_to_proto(overview: SubscriptionOverview) -> grpc::NetworkSubscri
         contracted_practitioners: overview.subscription.contracted_practitioners,
         stage: stage_to_proto(overview.stage) as i32,
         covered_through: overview.covered_through.map(|date| date.to_string()),
+        plan_request: overview
+            .plan_request
+            .as_ref()
+            .map(|request| grpc::PlanRequestInfo {
+                plan: plan_to_proto(request.plan) as i32,
+                contracted_practitioners: request.contracted_practitioners,
+                reject_reason: request.reject_reason.clone(),
+            }),
         payments: overview
             .payments
             .into_iter()
@@ -1194,7 +1257,8 @@ fn subscription_to_status(error: SubscriptionError) -> Status {
         | E::EmptyReason
         | E::InvalidPractitioners(_)
         | E::InvalidProof
-        | E::InvalidLimits => Status::invalid_argument(error.to_string()),
+        | E::InvalidLimits
+        | E::SamePlan => Status::invalid_argument(error.to_string()),
         E::DuplicateReference => Status::already_exists(error.to_string()),
         E::NetworkNotFound | E::PaymentNotFound | E::ProofNotFound => {
             Status::not_found(error.to_string())
