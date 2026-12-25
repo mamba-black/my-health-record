@@ -28,12 +28,8 @@ impl UseCase for CreateClinicUseCaseImpl {
     type Response = CreateClinicResponse;
     type Error = CreateClinicError;
 
-    /// Flujo: crear la `Organization`, dejar al solicitante como propietario y
-    /// materializar su `Practitioner` en esa misma clínica.
-    ///
-    /// **Idempotente**: si el usuario ya posee una clínica se devuelve la existente
-    /// en lugar de crear una segunda. Que un usuario pueda tener varias clínicas es
-    /// una decisión aparte; hoy la base lo impide con `UNIQUE (owner_user_id)`.
+    /// Flujo: crear la `Organization` bajo la raíz de su dueño, dejarlo como propietario
+    /// y materializar su `Practitioner`. Un dueño puede tener varias clínicas.
     async fn execute(&self, command: Self::Command) -> Result<Self::Response, Self::Error> {
         let owner_user_id = self.parse_owner_user_id(&command.owner_user_id)?;
 
@@ -44,43 +40,24 @@ impl UseCase for CreateClinicUseCaseImpl {
 
         let subdomain = self.validate_subdomain(&command.subdomain)?;
 
-        if let Some(organization_id) = self
-            .state
-            .organization_repository
-            .find_id_by_owner_user_id(&owner_user_id)
-            .await?
-        {
-            info!(
-                "El usuario user_id={owner_user_id} ya posee la clínica {organization_id}; \
-                 se devuelve sin recrearla"
-            );
-            let practitioner_id = self
-                .ensure_practitioner(&organization_id, &owner_user_id, &command)
-                .await?;
-            let network_id = self
-                .state
-                .organization_repository
-                .find_by_id(&organization_id)
-                .await?
-                .map(|organization| organization.network_id)
-                .unwrap_or(organization_id);
-
-            return Ok(CreateClinicResponse {
-                organization_id,
-                network_id,
-                practitioner_id,
-                already_existed: true,
-            });
-        }
-
-        if self
+        // Repetir la creación con el mismo enlace devuelve esa clínica; un enlace ajeno
+        // se rechaza.
+        if let Some((organization_id, _)) = self
             .state
             .organization_repository
             .find_organization_and_network_by_subdomain(&subdomain)
             .await?
-            .is_some()
         {
-            return Err(CreateClinicError::SubdomainAlreadyExists(subdomain));
+            let existing = self
+                .state
+                .organization_repository
+                .find_by_id(&organization_id)
+                .await?
+                .filter(|organization| organization.owner_user_id == owner_user_id)
+                .ok_or(CreateClinicError::SubdomainAlreadyExists(subdomain))?;
+            return self
+                .existing(existing.id, existing.network_id, &owner_user_id, &command)
+                .await;
         }
 
         // La clínica cuelga siempre de la Organization raíz de su dueño (`partOf`): la
@@ -144,6 +121,25 @@ impl UseCase for CreateClinicUseCaseImpl {
 }
 
 impl CreateClinicUseCaseImpl {
+    /// Respuesta para una clínica que ya existía.
+    async fn existing(
+        &self,
+        organization_id: Uuid,
+        network_id: Uuid,
+        owner_user_id: &Uuid,
+        command: &CreateClinicCommand,
+    ) -> Result<CreateClinicResponse, CreateClinicError> {
+        let practitioner_id = self
+            .ensure_practitioner(&organization_id, owner_user_id, command)
+            .await?;
+        Ok(CreateClinicResponse {
+            organization_id,
+            network_id,
+            practitioner_id,
+            already_existed: true,
+        })
+    }
+
     /// Colegiatura provisional cuando el propietario aún no declara la suya.
     ///
     /// El número real se registra más adelante, al activar su perfil profesional.
@@ -328,8 +324,9 @@ mod test {
                 .map(|organization| (organization.id, organization.network_id)))
         }
 
-        async fn find_by_id(&self, _id: &Uuid) -> Result<Option<Organization>, ClickCareError> {
-            Ok(None)
+        async fn find_by_id(&self, id: &Uuid) -> Result<Option<Organization>, ClickCareError> {
+            let organizations = self.saved_organizations.lock().unwrap();
+            Ok(organizations.iter().find(|o| o.id == *id).cloned())
         }
 
         async fn update_setup(&self, _organization: &Organization) -> Result<(), ClickCareError> {
@@ -487,21 +484,23 @@ mod test {
         );
     }
 
-    /// Reintentar no debe producir una segunda clínica: se devuelve la existente.
+    /// Reintentar con el mismo enlace no produce otra clínica; con un enlace nuevo, sí.
     #[tokio::test]
-    async fn returns_the_existing_clinic_without_creating_another() {
-        let existing_id = Uuid::now_v7();
-        let spy = SpyRepository::holding(existing_id);
+    async fn repeats_by_subdomain_and_allows_a_second_clinic() {
+        let spy = SpyRepository::empty();
+        let use_case = use_case_with(Arc::clone(&spy), Arc::clone(&spy), Arc::clone(&spy));
+        let command = command_for(&Uuid::now_v7().to_string());
 
-        let response = use_case_with(Arc::clone(&spy), Arc::clone(&spy), Arc::clone(&spy))
-            .execute(command_for(&Uuid::now_v7().to_string()))
-            .await
-            .expect("La creación de la clínica no debió fallar");
+        let first = use_case.execute(command.clone()).await.expect("primera");
+        let again = use_case.execute(command.clone()).await.expect("reintento");
+        assert!(again.already_existed);
+        assert_eq!(again.organization_id, first.organization_id);
 
-        assert!(response.already_existed);
-        assert_eq!(response.organization_id, existing_id);
-        assert!(spy.saved_organizations.lock().unwrap().is_empty());
-        assert!(spy.saved_practitioners.lock().unwrap().is_empty());
+        let mut other = command;
+        other.subdomain = "segunda-sede".to_string();
+        let second = use_case.execute(other).await.expect("segunda clínica");
+        assert!(!second.already_existed);
+        assert_eq!(spy.saved_organizations.lock().unwrap().len(), 2);
     }
 
     #[rstest::rstest]

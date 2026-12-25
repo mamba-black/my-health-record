@@ -29,6 +29,8 @@ await sql`
 await sql`
   insert into administration.membership (id, organization_id, user_id, role, status)
   values (${Bun.randomUUIDv7()}, ${organizationId}, ${ownerId}, 'OWNER', 'ACTIVE')`;
+// Como en el alta real: la red es la raíz de su dueño.
+await sql`update administration.clinical_network set owner_user_id = ${ownerId} where id = ${networkId}`;
 const used = Number(process.argv[2] ?? 0);
 if (used > 0) {
   await sql`

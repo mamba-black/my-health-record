@@ -107,6 +107,10 @@ service ClinicApi {
     /// Es una operación independiente del registro: un usuario ya existente puede
     /// crear una clínica, y puede crear más de una.
     rpc CreateClinic (CreateClinicRequest) returns (CreateClinicResponse) {}
+    /// Clínica aparte de la red de quien llama: con su propia cuenta, plan y datos.
+    rpc CreateIndependentClinic (IndependentClinicRequest) returns (IndependentClinics) {}
+    /// Clínicas independientes del mismo dueño.
+    rpc ListIndependentClinics (ListIndependentClinicsRequest) returns (IndependentClinics) {}
 
     /// El dueño o un administrador crea un código de un solo uso, válido 7 días.
     rpc IssueInvitation (IssueInvitationRequest) returns (IssuedInvitation) {}
@@ -769,6 +773,22 @@ message Patient {
 /// **no consulta** al contexto de identidad: construye su propia réplica local
 /// del profesional a partir de lo que recibe, conservando la autonomía operativa
 /// de cada clínica.
+message IndependentClinicRequest {
+    string name = 1;
+    string subdomain = 2;
+}
+
+message ListIndependentClinicsRequest {}
+
+message IndependentClinic {
+    string name = 1;
+    string subdomain = 2;
+}
+
+message IndependentClinics {
+    repeated IndependentClinic clinics = 1;
+}
+
 message CreateClinicRequest {
     string owner_user_id = 1;                  // UUID v7 del usuario que crea la clínica
     string name = 2;                           // Razón social o nombre comercial

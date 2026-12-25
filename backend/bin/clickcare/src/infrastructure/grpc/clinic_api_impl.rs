@@ -9,6 +9,7 @@ use crate::infrastructure::grpc::{
     ClinicExport, ExportClinicRequest, Invitations, IssueInvitationRequest, IssuedInvitation,
     ListInvitationsRequest, Membership, RedeemInvitationRequest, RevokeInvitationRequest,
 };
+use crate::infrastructure::independent::IndependentClinics;
 use administration::application::create_clinic_usecase::CreateClinicUseCase;
 use administration::application::dto::create_clinic::CreateClinicCommand;
 use administration::application::invitation_usecase::InvitationUseCases;
@@ -18,7 +19,9 @@ use administration::application::membership_usecase::{
 use administration::domain::invitation::InvitationStatus;
 use administration::domain::organization::Organization;
 use app_core::domain::access::RequestContext;
-use app_core::domain::access::{AccessTarget, MembershipRole, ProtectedAction, authorize};
+use app_core::domain::access::{
+    AccessTarget, MembershipRole, MembershipStatus, ProtectedAction, authorize,
+};
 use std::sync::Arc;
 use tonic::{Request, Response, Status};
 use tracing::debug;
@@ -35,6 +38,7 @@ pub struct ClinicApiImpl {
     user_repository: Arc<dyn UserRepository>,
     exporter: Arc<ClinicExporter>,
     invitations: Arc<InvitationUseCases>,
+    independent: IndependentClinics,
 }
 
 impl ClinicApiImpl {
@@ -45,6 +49,7 @@ impl ClinicApiImpl {
         user_repository: Arc<dyn UserRepository>,
         exporter: Arc<ClinicExporter>,
         invitations: Arc<InvitationUseCases>,
+        independent: IndependentClinics,
     ) -> Self {
         Self {
             create_clinic_use_case,
@@ -53,6 +58,7 @@ impl ClinicApiImpl {
             user_repository,
             exporter,
             invitations,
+            independent,
         }
     }
 
@@ -105,6 +111,23 @@ fn clinic_summary(organization: &Organization) -> grpc::ClinicSummary {
 }
 
 impl ClinicApiImpl {
+    async fn independent_clinics(
+        &self,
+        user: &User,
+    ) -> Result<Response<grpc::IndependentClinics>, Status> {
+        let clinics = self
+            .independent
+            .list(user)
+            .await?
+            .into_iter()
+            .map(|clinic| grpc::IndependentClinic {
+                name: clinic.name,
+                subdomain: clinic.subdomain,
+            })
+            .collect();
+        Ok(Response::new(grpc::IndependentClinics { clinics }))
+    }
+
     async fn invitations_of(
         &self,
         ctx: &RequestContext,
@@ -180,7 +203,7 @@ impl ClinicApi for ClinicApiImpl {
         &self,
         request: Request<grpc::CreateClinicRequest>,
     ) -> Result<Response<grpc::CreateClinicResponse>, Status> {
-        let (_user, ctx) = self.ctx(&request).await?;
+        let (user, ctx) = self.ctx(&request).await?;
         authorize(
             ProtectedAction::CreateClinic,
             &ctx,
@@ -191,7 +214,14 @@ impl ClinicApi for ClinicApiImpl {
         let mut command: CreateClinicCommand = request.into_inner().into();
         // El dueño es siempre la cuenta de la sesión, nunca un dato del cliente.
         command.owner_user_id = ctx.user_id.to_string();
+        if command.given_name.trim().is_empty() {
+            command.given_name = user.person.name().given().join(" ");
+            command.family_name = user.person.name().family().clone();
+            command.email = Some(user.email());
+        }
         debug!("command: {command:?}");
+
+        self.independent.ensure_same_network(&user).await?;
 
         let response = self
             .create_clinic_use_case
@@ -201,6 +231,41 @@ impl ClinicApi for ClinicApiImpl {
             .map_err(to_status)?;
         self.access.invalidate(&ctx.user_id);
         Ok(response)
+    }
+
+    async fn create_independent_clinic(
+        &self,
+        request: Request<grpc::IndependentClinicRequest>,
+    ) -> Result<Response<grpc::IndependentClinics>, Status> {
+        let (user, ctx) = self.ctx(&request).await?;
+        authorize(
+            ProtectedAction::CreateClinic,
+            &ctx,
+            &AccessTarget::default(),
+        )
+        .map_err(|denied| denied_to_status(denied, None))?;
+        let owns_clinic = ctx.memberships.iter().any(|membership| {
+            membership.role == MembershipRole::Owner
+                && membership.status == MembershipStatus::Active
+        });
+        if !owns_clinic {
+            return Err(Status::permission_denied(
+                "Solo quien ya es dueño puede abrir una clínica independiente",
+            ));
+        }
+        let request = request.into_inner();
+        self.independent
+            .create(&user, &request.name, &request.subdomain)
+            .await?;
+        self.independent_clinics(&user).await
+    }
+
+    async fn list_independent_clinics(
+        &self,
+        request: Request<grpc::ListIndependentClinicsRequest>,
+    ) -> Result<Response<grpc::IndependentClinics>, Status> {
+        let (user, _ctx) = self.ctx(&request).await?;
+        self.independent_clinics(&user).await
     }
 
     async fn update_clinic_setup(

@@ -7,7 +7,7 @@ import {
   MEMBERSHIP_STATUS_LABELS as STATUS_LABELS,
 } from "$entities/profile";
 import { loadProfileContext, profileContext, restrictionMessage } from "$entities/session";
-import { RequestMembershipForm, StaffPanel } from "$features/clinic-staff";
+import { NewClinicForm, RequestMembershipForm, StaffPanel } from "$features/clinic-staff";
 import { ExportClinic } from "$features/export-clinic";
 import { runWithRequirements } from "$features/profile";
 import { SupportAccess } from "$features/support-access";
@@ -201,6 +201,10 @@ async function start(membership: Membership, action: MembershipAction) {
         </li>
       {/each}
     </ul>
+  {/if}
+
+  {#if memberships.some((membership) => membership.role === MembershipRole.OWNER && membership.status === MembershipStatus.ACTIVE)}
+    <NewClinicForm />
   {/if}
 
   <section class="mt-8 border-t border-gray-200 pt-6">

@@ -1219,6 +1219,46 @@ export enum Patient_Gender {
  * / del profesional a partir de lo que recibe, conservando la autonomía operativa
  * / de cada clínica.
  *
+ * @generated from protobuf message grpc.IndependentClinicRequest
+ */
+export interface IndependentClinicRequest {
+    /**
+     * @generated from protobuf field: string name = 1
+     */
+    name: string;
+    /**
+     * @generated from protobuf field: string subdomain = 2
+     */
+    subdomain: string;
+}
+/**
+ * @generated from protobuf message grpc.ListIndependentClinicsRequest
+ */
+export interface ListIndependentClinicsRequest {
+}
+/**
+ * @generated from protobuf message grpc.IndependentClinic
+ */
+export interface IndependentClinic {
+    /**
+     * @generated from protobuf field: string name = 1
+     */
+    name: string;
+    /**
+     * @generated from protobuf field: string subdomain = 2
+     */
+    subdomain: string;
+}
+/**
+ * @generated from protobuf message grpc.IndependentClinics
+ */
+export interface IndependentClinics {
+    /**
+     * @generated from protobuf field: repeated grpc.IndependentClinic clinics = 1
+     */
+    clinics: IndependentClinic[];
+}
+/**
  * @generated from protobuf message grpc.CreateClinicRequest
  */
 export interface CreateClinicRequest {
@@ -6614,6 +6654,201 @@ class Patient$Type extends MessageType<Patient> {
  * @generated MessageType for protobuf message grpc.Patient
  */
 export const Patient = new Patient$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class IndependentClinicRequest$Type extends MessageType<IndependentClinicRequest> {
+    constructor() {
+        super("grpc.IndependentClinicRequest", [
+            { no: 1, name: "name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "subdomain", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<IndependentClinicRequest>): IndependentClinicRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.name = "";
+        message.subdomain = "";
+        if (value !== undefined)
+            reflectionMergePartial<IndependentClinicRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: IndependentClinicRequest): IndependentClinicRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string name */ 1:
+                    message.name = reader.string();
+                    break;
+                case /* string subdomain */ 2:
+                    message.subdomain = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: IndependentClinicRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string name = 1; */
+        if (message.name !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.name);
+        /* string subdomain = 2; */
+        if (message.subdomain !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.subdomain);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.IndependentClinicRequest
+ */
+export const IndependentClinicRequest = new IndependentClinicRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ListIndependentClinicsRequest$Type extends MessageType<ListIndependentClinicsRequest> {
+    constructor() {
+        super("grpc.ListIndependentClinicsRequest", []);
+    }
+    create(value?: PartialMessage<ListIndependentClinicsRequest>): ListIndependentClinicsRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        if (value !== undefined)
+            reflectionMergePartial<ListIndependentClinicsRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ListIndependentClinicsRequest): ListIndependentClinicsRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: ListIndependentClinicsRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.ListIndependentClinicsRequest
+ */
+export const ListIndependentClinicsRequest = new ListIndependentClinicsRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class IndependentClinic$Type extends MessageType<IndependentClinic> {
+    constructor() {
+        super("grpc.IndependentClinic", [
+            { no: 1, name: "name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "subdomain", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<IndependentClinic>): IndependentClinic {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.name = "";
+        message.subdomain = "";
+        if (value !== undefined)
+            reflectionMergePartial<IndependentClinic>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: IndependentClinic): IndependentClinic {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string name */ 1:
+                    message.name = reader.string();
+                    break;
+                case /* string subdomain */ 2:
+                    message.subdomain = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: IndependentClinic, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string name = 1; */
+        if (message.name !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.name);
+        /* string subdomain = 2; */
+        if (message.subdomain !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.subdomain);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.IndependentClinic
+ */
+export const IndependentClinic = new IndependentClinic$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class IndependentClinics$Type extends MessageType<IndependentClinics> {
+    constructor() {
+        super("grpc.IndependentClinics", [
+            { no: 1, name: "clinics", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => IndependentClinic }
+        ]);
+    }
+    create(value?: PartialMessage<IndependentClinics>): IndependentClinics {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.clinics = [];
+        if (value !== undefined)
+            reflectionMergePartial<IndependentClinics>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: IndependentClinics): IndependentClinics {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated grpc.IndependentClinic clinics */ 1:
+                    message.clinics.push(IndependentClinic.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: IndependentClinics, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated grpc.IndependentClinic clinics = 1; */
+        for (let i = 0; i < message.clinics.length; i++)
+            IndependentClinic.internalBinaryWrite(message.clinics[i], writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message grpc.IndependentClinics
+ */
+export const IndependentClinics = new IndependentClinics$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class CreateClinicRequest$Type extends MessageType<CreateClinicRequest> {
     constructor() {
@@ -12603,6 +12838,8 @@ export const PlatformAdminApi = new ServiceType("grpc.PlatformAdminApi", [
  */
 export const ClinicApi = new ServiceType("grpc.ClinicApi", [
     { name: "CreateClinic", options: {}, I: CreateClinicRequest, O: CreateClinicResponse },
+    { name: "CreateIndependentClinic", options: {}, I: IndependentClinicRequest, O: IndependentClinics },
+    { name: "ListIndependentClinics", options: {}, I: ListIndependentClinicsRequest, O: IndependentClinics },
     { name: "IssueInvitation", options: {}, I: IssueInvitationRequest, O: IssuedInvitation },
     { name: "ListInvitations", options: {}, I: ListInvitationsRequest, O: Invitations },
     { name: "RevokeInvitation", options: {}, I: RevokeInvitationRequest, O: Invitations },

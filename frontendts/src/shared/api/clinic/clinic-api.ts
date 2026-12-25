@@ -28,6 +28,14 @@ const call = async <T>(run: () => PromiseLike<{ response: T }>): Promise<T> => {
 
 /** Operaciones de clínica y membresía. Todas exigen sesión. */
 export const clinicApi = {
+  /** Otra clínica en la red de quien ya es dueño; el servidor completa sus datos. */
+  createClinic: (name: string, subdomain: string) =>
+    call(() =>
+      clinicApiClient.createClinic({ ownerUserId: "", name, subdomain, givenName: "" }),
+    ),
+  createIndependentClinic: (name: string, subdomain: string) =>
+    call(() => clinicApiClient.createIndependentClinic({ name, subdomain })),
+  listIndependentClinics: () => call(() => clinicApiClient.listIndependentClinics({})),
   /** Soporte temporal de la clínica; solo para su dueño. */
   getSupportAccess: (organizationId: string): Promise<SupportAccess> =>
     call(() => supportAccessApiClient.getSupportAccess({ organizationId })),

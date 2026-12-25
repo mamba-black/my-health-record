@@ -55,6 +55,9 @@ import type { Invitations } from "./api";
 import type { ListInvitationsRequest } from "./api";
 import type { IssuedInvitation } from "./api";
 import type { IssueInvitationRequest } from "./api";
+import type { ListIndependentClinicsRequest } from "./api";
+import type { IndependentClinics } from "./api";
+import type { IndependentClinicRequest } from "./api";
 import type { CreateClinicResponse } from "./api";
 import type { CreateClinicRequest } from "./api";
 import { PlatformAdminApi } from "./api";
@@ -758,6 +761,18 @@ export interface IClinicApiClient {
      */
     createClinic(input: CreateClinicRequest, options?: RpcOptions): UnaryCall<CreateClinicRequest, CreateClinicResponse>;
     /**
+     * / Clínica aparte de la red de quien llama: con su propia cuenta, plan y datos.
+     *
+     * @generated from protobuf rpc: CreateIndependentClinic
+     */
+    createIndependentClinic(input: IndependentClinicRequest, options?: RpcOptions): UnaryCall<IndependentClinicRequest, IndependentClinics>;
+    /**
+     * / Clínicas independientes del mismo dueño.
+     *
+     * @generated from protobuf rpc: ListIndependentClinics
+     */
+    listIndependentClinics(input: ListIndependentClinicsRequest, options?: RpcOptions): UnaryCall<ListIndependentClinicsRequest, IndependentClinics>;
+    /**
      * / El dueño o un administrador crea un código de un solo uso, válido 7 días.
      *
      * @generated from protobuf rpc: IssueInvitation
@@ -872,26 +887,44 @@ export class ClinicApiClient implements IClinicApiClient, ServiceInfo {
         return stackIntercept<CreateClinicRequest, CreateClinicResponse>("unary", this._transport, method, opt, input);
     }
     /**
+     * / Clínica aparte de la red de quien llama: con su propia cuenta, plan y datos.
+     *
+     * @generated from protobuf rpc: CreateIndependentClinic
+     */
+    createIndependentClinic(input: IndependentClinicRequest, options?: RpcOptions): UnaryCall<IndependentClinicRequest, IndependentClinics> {
+        const method = this.methods[1], opt = this._transport.mergeOptions(options);
+        return stackIntercept<IndependentClinicRequest, IndependentClinics>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * / Clínicas independientes del mismo dueño.
+     *
+     * @generated from protobuf rpc: ListIndependentClinics
+     */
+    listIndependentClinics(input: ListIndependentClinicsRequest, options?: RpcOptions): UnaryCall<ListIndependentClinicsRequest, IndependentClinics> {
+        const method = this.methods[2], opt = this._transport.mergeOptions(options);
+        return stackIntercept<ListIndependentClinicsRequest, IndependentClinics>("unary", this._transport, method, opt, input);
+    }
+    /**
      * / El dueño o un administrador crea un código de un solo uso, válido 7 días.
      *
      * @generated from protobuf rpc: IssueInvitation
      */
     issueInvitation(input: IssueInvitationRequest, options?: RpcOptions): UnaryCall<IssueInvitationRequest, IssuedInvitation> {
-        const method = this.methods[1], opt = this._transport.mergeOptions(options);
+        const method = this.methods[3], opt = this._transport.mergeOptions(options);
         return stackIntercept<IssueInvitationRequest, IssuedInvitation>("unary", this._transport, method, opt, input);
     }
     /**
      * @generated from protobuf rpc: ListInvitations
      */
     listInvitations(input: ListInvitationsRequest, options?: RpcOptions): UnaryCall<ListInvitationsRequest, Invitations> {
-        const method = this.methods[2], opt = this._transport.mergeOptions(options);
+        const method = this.methods[4], opt = this._transport.mergeOptions(options);
         return stackIntercept<ListInvitationsRequest, Invitations>("unary", this._transport, method, opt, input);
     }
     /**
      * @generated from protobuf rpc: RevokeInvitation
      */
     revokeInvitation(input: RevokeInvitationRequest, options?: RpcOptions): UnaryCall<RevokeInvitationRequest, Invitations> {
-        const method = this.methods[3], opt = this._transport.mergeOptions(options);
+        const method = this.methods[5], opt = this._transport.mergeOptions(options);
         return stackIntercept<RevokeInvitationRequest, Invitations>("unary", this._transport, method, opt, input);
     }
     /**
@@ -900,7 +933,7 @@ export class ClinicApiClient implements IClinicApiClient, ServiceInfo {
      * @generated from protobuf rpc: RedeemInvitation
      */
     redeemInvitation(input: RedeemInvitationRequest, options?: RpcOptions): UnaryCall<RedeemInvitationRequest, Membership> {
-        const method = this.methods[4], opt = this._transport.mergeOptions(options);
+        const method = this.methods[6], opt = this._transport.mergeOptions(options);
         return stackIntercept<RedeemInvitationRequest, Membership>("unary", this._transport, method, opt, input);
     }
     /**
@@ -910,7 +943,7 @@ export class ClinicApiClient implements IClinicApiClient, ServiceInfo {
      * @generated from protobuf rpc: ExportClinic
      */
     exportClinic(input: ExportClinicRequest, options?: RpcOptions): UnaryCall<ExportClinicRequest, ClinicExport> {
-        const method = this.methods[5], opt = this._transport.mergeOptions(options);
+        const method = this.methods[7], opt = this._transport.mergeOptions(options);
         return stackIntercept<ExportClinicRequest, ClinicExport>("unary", this._transport, method, opt, input);
     }
     /**
@@ -919,7 +952,7 @@ export class ClinicApiClient implements IClinicApiClient, ServiceInfo {
      * @generated from protobuf rpc: UpdateClinicSetup
      */
     updateClinicSetup(input: UpdateClinicSetupRequest, options?: RpcOptions): UnaryCall<UpdateClinicSetupRequest, ClinicSummary> {
-        const method = this.methods[6], opt = this._transport.mergeOptions(options);
+        const method = this.methods[8], opt = this._transport.mergeOptions(options);
         return stackIntercept<UpdateClinicSetupRequest, ClinicSummary>("unary", this._transport, method, opt, input);
     }
     /**
@@ -928,7 +961,7 @@ export class ClinicApiClient implements IClinicApiClient, ServiceInfo {
      * @generated from protobuf rpc: ActivateClinic
      */
     activateClinic(input: ClinicIdRequest, options?: RpcOptions): UnaryCall<ClinicIdRequest, ClinicSummary> {
-        const method = this.methods[7], opt = this._transport.mergeOptions(options);
+        const method = this.methods[9], opt = this._transport.mergeOptions(options);
         return stackIntercept<ClinicIdRequest, ClinicSummary>("unary", this._transport, method, opt, input);
     }
     /**
@@ -937,7 +970,7 @@ export class ClinicApiClient implements IClinicApiClient, ServiceInfo {
      * @generated from protobuf rpc: InviteMember
      */
     inviteMember(input: InviteMemberRequest, options?: RpcOptions): UnaryCall<InviteMemberRequest, Membership> {
-        const method = this.methods[8], opt = this._transport.mergeOptions(options);
+        const method = this.methods[10], opt = this._transport.mergeOptions(options);
         return stackIntercept<InviteMemberRequest, Membership>("unary", this._transport, method, opt, input);
     }
     /**
@@ -946,7 +979,7 @@ export class ClinicApiClient implements IClinicApiClient, ServiceInfo {
      * @generated from protobuf rpc: JoinClinic
      */
     joinClinic(input: MembershipIdRequest, options?: RpcOptions): UnaryCall<MembershipIdRequest, Membership> {
-        const method = this.methods[9], opt = this._transport.mergeOptions(options);
+        const method = this.methods[11], opt = this._transport.mergeOptions(options);
         return stackIntercept<MembershipIdRequest, Membership>("unary", this._transport, method, opt, input);
     }
     /**
@@ -955,7 +988,7 @@ export class ClinicApiClient implements IClinicApiClient, ServiceInfo {
      * @generated from protobuf rpc: ActivatePractitioner
      */
     activatePractitioner(input: MembershipIdRequest, options?: RpcOptions): UnaryCall<MembershipIdRequest, Membership> {
-        const method = this.methods[10], opt = this._transport.mergeOptions(options);
+        const method = this.methods[12], opt = this._transport.mergeOptions(options);
         return stackIntercept<MembershipIdRequest, Membership>("unary", this._transport, method, opt, input);
     }
     /**
@@ -964,7 +997,7 @@ export class ClinicApiClient implements IClinicApiClient, ServiceInfo {
      * @generated from protobuf rpc: ConfirmLicense
      */
     confirmLicense(input: MembershipIdRequest, options?: RpcOptions): UnaryCall<MembershipIdRequest, Membership> {
-        const method = this.methods[11], opt = this._transport.mergeOptions(options);
+        const method = this.methods[13], opt = this._transport.mergeOptions(options);
         return stackIntercept<MembershipIdRequest, Membership>("unary", this._transport, method, opt, input);
     }
     /**
@@ -974,7 +1007,7 @@ export class ClinicApiClient implements IClinicApiClient, ServiceInfo {
      * @generated from protobuf rpc: SuspendMembership
      */
     suspendMembership(input: MembershipIdRequest, options?: RpcOptions): UnaryCall<MembershipIdRequest, Membership> {
-        const method = this.methods[12], opt = this._transport.mergeOptions(options);
+        const method = this.methods[14], opt = this._transport.mergeOptions(options);
         return stackIntercept<MembershipIdRequest, Membership>("unary", this._transport, method, opt, input);
     }
     /**
@@ -984,7 +1017,7 @@ export class ClinicApiClient implements IClinicApiClient, ServiceInfo {
      * @generated from protobuf rpc: RequestMembership
      */
     requestMembership(input: RequestMembershipRequest, options?: RpcOptions): UnaryCall<RequestMembershipRequest, Membership> {
-        const method = this.methods[13], opt = this._transport.mergeOptions(options);
+        const method = this.methods[15], opt = this._transport.mergeOptions(options);
         return stackIntercept<RequestMembershipRequest, Membership>("unary", this._transport, method, opt, input);
     }
     /**
@@ -993,7 +1026,7 @@ export class ClinicApiClient implements IClinicApiClient, ServiceInfo {
      * @generated from protobuf rpc: ApproveMembership
      */
     approveMembership(input: MembershipIdRequest, options?: RpcOptions): UnaryCall<MembershipIdRequest, Membership> {
-        const method = this.methods[14], opt = this._transport.mergeOptions(options);
+        const method = this.methods[16], opt = this._transport.mergeOptions(options);
         return stackIntercept<MembershipIdRequest, Membership>("unary", this._transport, method, opt, input);
     }
     /**
@@ -1003,7 +1036,7 @@ export class ClinicApiClient implements IClinicApiClient, ServiceInfo {
      * @generated from protobuf rpc: ListClinicMembers
      */
     listClinicMembers(input: ClinicIdRequest, options?: RpcOptions): UnaryCall<ClinicIdRequest, ClinicMembers> {
-        const method = this.methods[15], opt = this._transport.mergeOptions(options);
+        const method = this.methods[17], opt = this._transport.mergeOptions(options);
         return stackIntercept<ClinicIdRequest, ClinicMembers>("unary", this._transport, method, opt, input);
     }
 }

@@ -33,6 +33,7 @@ use tracing::info;
 use user::application::integration::service::token_service::TokenService;
 
 pub mod export;
+pub mod independent;
 pub mod cli;
 pub mod grpc;
 pub mod http;
@@ -404,6 +405,14 @@ pub async fn build_services(
         Arc::clone(&user_di.user_repository),
         Arc::new(export::ClinicExporter::connect(&resolved_url).await?),
         Arc::clone(&administration.invitation_use_cases),
+        independent::IndependentClinics {
+            users: Arc::clone(&user_di.user_repository),
+            organizations: Arc::clone(&administration.state.organization_repository),
+            root_organizations: Arc::clone(&administration.root_organization_use_case),
+            create_clinic: Arc::clone(&administration.create_clinic_use_case),
+            person_links: Arc::clone(&user_di.person_links),
+            memberships: Arc::clone(&administration.membership_use_cases),
+        },
     );
     let patient_api = PatientApiImpl::new(
         Arc::clone(&administration.state.patient_repository),
